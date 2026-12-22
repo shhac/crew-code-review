@@ -34,3 +34,18 @@ func TestHandleConfigNamesTheResolvedTheme(t *testing.T) {
 		}
 	}
 }
+
+func TestHandleConfigSendsTheDayAndSeed(t *testing.T) {
+	for configured, dated := range map[string]bool{"": true, config.ThemeAuto: true, config.ThemeAurora: false, config.ThemeNone: false} {
+		s := newTestServer(&fakeStore{}, config.Config{Dashboard: config.DashboardSettings{Theme: configured}})
+		s.themeSeed = 4294967295
+		_, resp := doJSON(t, s.handleConfig, http.MethodGet, "/api/config", "")
+		day, _ := resp["theme_day"].(string)
+		if (len(day) == len("12-22")) != dated {
+			t.Errorf("theme %q: day %q, want one: %v", configured, day, dated)
+		}
+		if resp["theme_seed"] != float64(4294967295) {
+			t.Errorf("theme %q: seed %v", configured, resp["theme_seed"])
+		}
+	}
+}

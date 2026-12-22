@@ -101,6 +101,17 @@ func TestDashboardThemeOffSeason(t *testing.T) {
 	}
 }
 
+// The day goes out only with a set the calendar picked, in the clock's own
+// zone, leap day included.
+func TestDashboardThemeDay(t *testing.T) {
+	leap := time.Date(2028, time.February, 29, 23, 59, 0, 0, time.FixedZone("AEDT", 11*60*60))
+	for theme, want := range map[string]string{"": "02-29", ThemeAuto: "02-29", ThemeNone: "", ThemeAurora: "", "typo": ""} {
+		if got := (Config{Dashboard: DashboardSettings{Theme: theme}}).DashboardThemeDay(leap); got != want {
+			t.Errorf("%q: day %q, want %q", theme, got, want)
+		}
+	}
+}
+
 // An unrecognised value shows nothing, in season or out.
 func TestDashboardThemeUnknown(t *testing.T) {
 	for _, theme := range []string{"xmas", "Halloween", "typo"} {

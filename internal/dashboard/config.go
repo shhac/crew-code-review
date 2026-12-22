@@ -133,6 +133,11 @@ type configResp struct {
 	// daemon's clock rather than the viewer's, which is close enough for a
 	// pumpkin.
 	Theme string `json:"theme"`
+	// ThemeDay is the day of the year to draw it at ("12-22"), empty for a
+	// set chosen by name. ThemeSeed is what makes this installation's scene
+	// its own; it is random and says nothing about the machine.
+	ThemeDay  string `json:"theme_day"`
+	ThemeSeed uint32 `json:"theme_seed"`
 	// DiscoveryStatus is what discovery last managed for each watched repo.
 	// Absent when no sweep has been recorded.
 	DiscoveryStatus *discoveryStatusResp `json:"discovery_status,omitempty"`
@@ -196,6 +201,7 @@ type authorsResp struct {
 // the resolved dials (with defaults applied), not the raw file.
 func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	cfg := s.config()
+	now := time.Now()
 	ctx, cancel := reqCtx(r, 10*time.Second)
 	defer cancel()
 	repos := make([]configRepoResp, 0, len(cfg.Repos))
@@ -219,8 +225,10 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 			SteeringHold:         cfg.SteeringHold().String(),
 			ErrorBackoff:         cfg.ErrorBackoff().String(),
 		},
-		Scoring: scoringResp(cfg),
-		Theme:   cfg.DashboardTheme(time.Now()),
+		Scoring:   scoringResp(cfg),
+		Theme:     cfg.DashboardTheme(now),
+		ThemeDay:  cfg.DashboardThemeDay(now),
+		ThemeSeed: s.themeSeed,
 		// No usage floor here: it is per engine now, so there is no one
 		// schedule-wide number to publish. The Engine usage panel reports
 		// each engine's own floor when it trips.

@@ -115,6 +115,9 @@ type Server struct {
 	// discoveryStatus is where the daemon records discovery's per-repo
 	// health; empty means there is none to show.
 	discoveryStatus string
+
+	// themeSeed places this installation's seasonal scenery.
+	themeSeed uint32
 }
 
 // Deps is everything a Server is built from, matching scheduler.Deps. A struct
@@ -148,6 +151,10 @@ type Deps struct {
 	// DiscoveryStatus is the path the daemon records each repo's discovery
 	// health at. Empty shows none, which is what tests get without asking.
 	DiscoveryStatus string
+
+	// ThemeSeed places this installation's seasonal scenery
+	// (config.ThemeSeed).
+	ThemeSeed uint32
 }
 
 // NewServer builds a Server from d, filling unset optional fields.
@@ -161,6 +168,7 @@ func NewServer(d Deps) *Server {
 		manualCandidate:    d.ManualCandidate,
 		trustProxyIdentity: d.TrustProxyIdentity,
 		discoveryStatus:    d.DiscoveryStatus,
+		themeSeed:          d.ThemeSeed,
 	}
 }
 

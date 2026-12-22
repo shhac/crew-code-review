@@ -50,6 +50,16 @@ var seasonalThemes = map[time.Month]string{
 // ValidTheme reports whether s names a dashboard theme.
 func ValidTheme(s string) bool { return slices.Contains(Themes, s) }
 
+// DashboardThemeDay is the day of the year the theme should show at now, as
+// "12-22", for sets that change from day to day. Empty unless the calendar
+// picked the set: one chosen by name looks the same whenever it is looked at.
+func (c Config) DashboardThemeDay(now time.Time) string {
+	if c.Dashboard.Theme != "" && c.Dashboard.Theme != ThemeAuto {
+		return ""
+	}
+	return now.Format("01-02")
+}
+
 // DashboardTheme is the decoration set to show at now: auto resolved against
 // the calendar, a named set as named.
 //

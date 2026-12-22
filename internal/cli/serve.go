@@ -108,6 +108,10 @@ func runServe(ctx context.Context, opts serveOpts) error {
 	logBootDiagnostics(shutdown.Force, cfg, logf)
 	usageCache := startPolls(shutdown.Graceful, cfg, s, logf)
 
+	themeSeed, err := config.ThemeSeed(config.ThemeSeedPath())
+	if err != nil {
+		logf("theme seed: %v (the dashboard's scenery is this run's only)", err)
+	}
 	running := runningLoops(opts, cfg)
 	dash := dashboard.NewServer(dashboard.Deps{
 		Store:              s,
@@ -119,6 +123,7 @@ func runServe(ctx context.Context, opts serveOpts) error {
 		Version:            opts.version,
 		TrustProxyIdentity: trustsProxyIdentity(opts.tailscaleMode),
 		DiscoveryStatus:    config.DiscoveryStatusPath(),
+		ThemeSeed:          themeSeed,
 	})
 	// Bind BEFORE the scheduler starts: the port doubles as the "one daemon
 	// per address" guard, and the loops fire immediately on start; an
