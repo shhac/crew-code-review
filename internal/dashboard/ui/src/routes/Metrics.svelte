@@ -44,7 +44,7 @@
   onMount(reload);
 </script>
 
-<section class="hero metrics-hero">
+<section class="hero metrics-hero" data-ledge="rule">
   <div><p class="eyebrow">Review intelligence</p><h1>Metrics</h1><p>Operational volume, outcomes, and review-engine provenance.</p></div>
   <div class="metrics-filters">
     <label>Range <select bind:value={range} on:change={changed}><option value="7d">7 days</option><option value="30d">30 days</option><option value="90d">90 days</option></select></label>
@@ -56,16 +56,16 @@
 {#if data}
   <div class="metrics-stack">
     <section class="metric-kpis">
-      <div><strong>{data.summary.reviews}</strong><span>reviews completed</span></div>
-      <div title="Every recorded row, including precheck skips and errors. Reviews are the subset where the engine actually posted."><strong>{data.summary.outcomes}</strong><span>outcomes recorded</span></div>
-      <div><strong>{tokens(data.summary.fresh_tokens) || '0'}</strong><span>tokens processed</span></div>
-      <div><strong>{durSecs(data.summary.median_duration_secs) || '–'}</strong><span>median duration</span></div>
-      <div title={costTip}><strong>{usd(data.summary.median_cost_usd) || '–'}</strong><span>median cost{#if data.summary.max_cost_usd > 0}{' · peak '}{usd(data.summary.max_cost_usd)}{/if}</span></div>
-      <div title={costTip}><strong>{usd(data.summary.cost_usd) || '–'}</strong><span>total cost{#if estShare}{' · '}{estShare} est.{/if}</span></div>
+      <div data-ledge="card"><strong>{data.summary.reviews}</strong><span>reviews completed</span></div>
+      <div data-ledge="card" title="Every recorded row, including precheck skips and errors. Reviews are the subset where the engine actually posted."><strong>{data.summary.outcomes}</strong><span>outcomes recorded</span></div>
+      <div data-ledge="card"><strong>{tokens(data.summary.fresh_tokens) || '0'}</strong><span>tokens processed</span></div>
+      <div data-ledge="card"><strong>{durSecs(data.summary.median_duration_secs) || '–'}</strong><span>median duration</span></div>
+      <div data-ledge="card" title={costTip}><strong>{usd(data.summary.median_cost_usd) || '–'}</strong><span>median cost{#if data.summary.max_cost_usd > 0}{' · peak '}{usd(data.summary.max_cost_usd)}{/if}</span></div>
+      <div data-ledge="card" title={costTip}><strong>{usd(data.summary.cost_usd) || '–'}</strong><span>total cost{#if estShare}{' · '}{estShare} est.{/if}</span></div>
     </section>
     <div class="metrics-grid">
       <MetricsActivity activity={data.activity} />
-      <section class="surface metric-panel verdict-panel">
+      <section class="surface metric-panel verdict-panel" data-ledge="card">
         <div class="section-head"><h2>Verdicts</h2><span>{verdictTotal} total</span></div>
         <div class="ring" style={`background:${ring}`}><b>{verdictTotal}</b></div>
         <div class="verdict-list">
@@ -76,7 +76,7 @@
       </section>
     </div>
     <MetricsScatter scatter={data.scatter} />
-    <section class="surface metric-panel">
+    <section class="surface metric-panel" data-ledge="card">
       <div class="section-head"><h2>Model + effort breakdown</h2><span>expand a row for its CLI versions</span></div>
       <div class="metric-table">
         <p class="metric-table-head"><b></b><b>Model</b><b>Effort</b><b>Reviews</b><b>Tokens</b><b>Cached</b><b>Median time</b><b>Median cost</b><b>Total cost</b></p>

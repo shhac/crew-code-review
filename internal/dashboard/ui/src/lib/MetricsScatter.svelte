@@ -23,7 +23,7 @@
 <!-- Line breaks fall only between the children of a flex container or
      between absolutely positioned elements, where they cannot render as a
      space. Text beside an element stays on that element's line. -->
-<section class="surface metric-panel scatter-panel">
+<section class="surface metric-panel scatter-panel" data-ledge="card">
   <div class="section-head">
     <div><h2>Duration vs. tokens</h2><span>Each point is one completed review. Tokens exclude cached re-reads, so engines compare.</span></div>
     <label class="colour-control">Colour by <select bind:value={colour}><option value="verdict">verdict</option><option value="model">model</option></select></label>

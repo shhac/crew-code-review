@@ -17,7 +17,7 @@ export function createSnowDrawing() {
     if (samples === previous && tick === previousTick
       && feet.length === previousFeet.length && feet.every((x, i) => x === previousFeet[i])) return drawing;
     const rendered = renderSnow(samples, tick, feet);
-    drawing = { cover: snowPath(rendered), shadow: snowPath(rendered.map(s => ({ x: s.x, depth: Math.min(.65, s.depth) }))) };
+    drawing = { cover: snowPath(rendered), shadow: snowPath(rendered.map(s => ({ ...s, depth: Math.min(.65, s.depth) }))) };
     previous = samples;
     previousFeet = [...feet];
     previousTick = tick;

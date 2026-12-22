@@ -78,15 +78,15 @@
   onMount(withFeed(load));
 </script>
 
-<section class="page-head">
+<section class="page-head" data-ledge="rule">
   <p class="eyebrow">Read-only</p>
   <h1>Prompt assembly</h1>
   <p>Edit the review section of config.json.</p>
 </section>
 {#if promptData}
   <div class="stack">
-    <section class="surface"><div class="section-head"><h2>Main prompt</h2></div><PromptBox text={promptData.main_prompt || '(no main prompt configured)'} /></section>
-    <section class="surface">
+    <section class="surface" data-ledge="card"><div class="section-head"><h2>Main prompt</h2></div><PromptBox text={promptData.main_prompt || '(no main prompt configured)'} /></section>
+    <section class="surface" data-ledge="card">
       <div class="section-head"><h2>Post-outcome instructions</h2><span>what the agent does after landing on each outcome</span></div>
       {#if outcomes.length}
         {#each outcomes as [k, v]}
@@ -96,7 +96,7 @@
         <div class="empty">None configured.</div>
       {/if}
     </section>
-    <section class="surface">
+    <section class="surface" data-ledge="card">
       <div class="section-head"><h2>Rules</h2><span>extra instructions when their condition matches</span></div>
       {#if promptData.rules?.length}
         {#each promptData.rules as r}
@@ -116,7 +116,7 @@
         <div class="empty">No rules configured.</div>
       {/if}
     </section>
-    <section class="surface">
+    <section class="surface" data-ledge="card">
       <div class="section-head"><h2>Assembled preview</h2><span>{promptData.note}</span></div>
       <div class="preview-controls">
         <select class="repo-select" bind:value={author} title="Preview as a real rostered author: their group is read from the roster and their overrides fire">

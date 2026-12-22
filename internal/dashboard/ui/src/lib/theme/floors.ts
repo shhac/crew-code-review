@@ -1,11 +1,16 @@
 import { finite, holds, meets, type Box } from './box';
 import type { Floor } from './scene';
 
-// Only actual cards have walls. A layout section (notably the KPI grid) must
-// not bridge the gaps between its children with an invisible platform.
-const CARD_TOPS = 'main .surface, main .queue-board, main .context section, main .terminal, main .metric-kpis > div, main .panel';
-// Page headings sit on a rule; the spider walks along the rule, not the text.
-const HEADING_RULES = 'main .hero, main .page-head';
+// A page says which of its elements have edges a theme can use, and what kind,
+// with data-ledge, so no theme knows any page's own markup:
+// card, a box with a top to stand on and sides;
+// top, only the top of one (a table's rules, say, with nothing at its sides);
+// rule, the line along the bottom of a heading.
+// It marks the boxes themselves, never a layout around them: that would
+// bridge the gaps between them with an invisible platform.
+const TOPS_ONLY = '[data-ledge="top"]';
+const CARD_TOPS = `main [data-ledge="card"], main ${TOPS_ONLY}`;
+const HEADING_RULES = 'main [data-ledge="rule"]';
 
 // box.ts has the algebra; Box is still exported from here for the callers
 // that have not moved to it yet.
@@ -71,7 +76,9 @@ const SAME_EDGE = 8;
 // headroom is narrower: the gap up to the nearest floor overlapping it from
 // above, which is what runs through a creature standing there. Each creature
 // decides for itself how much it needs.
-export type Ledge = Floor & { room: number; headroom: number; kind?: 'card' | 'heading' };
+// round is the radius of a card's corners, where it has any: whatever lies
+// right up to its ends follows them (corners.ts).
+export type Ledge = Floor & { room: number; headroom: number; kind?: 'card' | 'heading'; round?: number };
 
 // What measuring needs from the page: the document, or a fake one in tests.
 type Bounds = Box & { width: number; height: number };
@@ -105,23 +112,32 @@ function roomAbove(f: Floor, blocks: Bounds[]): number {
   return above.length ? f.y - Math.max(...above) : Infinity;
 }
 
+// The radius a box's corners are drawn with, the larger of the top two.
+function roundOf(el: Measurable, r: Bounds): number {
+  if (typeof Element === 'undefined' || !(el instanceof Element)) return 0;
+  const { borderTopLeftRadius, borderTopRightRadius } = getComputedStyle(el);
+  const px = (v: string) => (v.endsWith('%') ? (parseFloat(v) / 100) * r.width : parseFloat(v)) || 0;
+  return Math.min(r.width / 2, r.height / 2, Math.max(px(borderTopLeftRadius), px(borderTopRightRadius)));
+}
+
 // Every floor on the page right now, keyed by an id stable for the life of
 // its element, in viewport coordinates.
 export function measureFloors(root: Page = document): Map<number, Ledge> {
   const floors = new Map<number, Floor>();
   const rooms = new Map<number, number>();
   const kinds = new Map<number, Ledge['kind']>();
+  const rounds = new Map<number, number>();
   const blocks: Bounds[] = [];
   const add = (el: Measurable, edge: 'top' | 'bottom') => {
     const r = el.getBoundingClientRect();
     if (r.width < MIN_WIDTH || r.height === 0) return;
     blocks.push(r);
-    // The leaderboard's panel is a set of horizontal table rules, not a box
-    // with solid side walls. Heading rules have no walls either.
-    const floor = { left: r.left, right: r.right, y: r[edge], base: el.matches?.('.panel') ? r[edge] : r.bottom };
+    const floor = { left: r.left, right: r.right, y: r[edge], base: el.matches?.(TOPS_ONLY) ? r[edge] : r.bottom };
     if ([...floors.values()].some((f) => overlaps(f, floor))) return;
     floors.set(idOf(el), floor);
     kinds.set(idOf(el), edge === 'top' ? 'card' : 'heading');
+    const round = edge === 'top' ? roundOf(el, r) : 0;
+    if (round) rounds.set(idOf(el), round);
     if (edge === 'bottom') rooms.set(idOf(el), roomInside(el, r));
   };
   // Document order lists a parent before its children, so the outer card
@@ -133,7 +149,7 @@ export function measureFloors(root: Page = document): Map<number, Ledge> {
     [...floors]
       // A ledge with no headroom stays: its walls and its own decorations do
       // not depend on what can stand on it.
-      .map(([id, f]) => [id, { ...f, kind: kinds.get(id), headroom: headroom(f, all), room: rooms.get(id) ?? roomAbove(f, blocks) }]),
+      .map(([id, f]) => [id, { ...f, ...(rounds.has(id) && { round: rounds.get(id) }), kind: kinds.get(id), headroom: headroom(f, all), room: rooms.get(id) ?? roomAbove(f, blocks) }]),
   );
 }
 

@@ -17,6 +17,7 @@
   .brand img { width: 48px; height: 48px; }
   .rail nav { display: flex; overflow-x: auto; }
   .feed { display: none; }
+  .rail-foot { gap: 14px; }
   main { padding: 20px 14px 42px; }
   .hero { display: grid; }
   .add { grid-template-columns: 1fr; }

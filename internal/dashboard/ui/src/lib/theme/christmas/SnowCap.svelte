@@ -1,4 +1,6 @@
 <script lang="ts">
+  // The snow on one ledge, lit from above. The page's snow gradient is
+  // defined once, by whoever draws the ledges.
   import { createSnowDrawing } from './snow-drawing';
   import type { Snow } from './wipe';
   export let id: number;
@@ -10,10 +12,9 @@
   $: paths = draw(samples, now, feet, reduced);
 </script>
 
-<path data-snow={id} d={paths.cover} />
+<path data-snow={id} d={paths.cover} fill="url(#winter-snow)" />
 <path class="shadow" d={paths.shadow} />
 
 <style>
-  path { fill: #eaf0ec; }
-  .shadow { fill: #b9cbd0; }
+  .shadow { fill: #8fa9b8; }
 </style>

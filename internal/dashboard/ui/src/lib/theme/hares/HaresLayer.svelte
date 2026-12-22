@@ -1,59 +1,26 @@
 <script lang="ts">
   // Mad March hares over the page: grass and daffodil shoots along the
-  // ledges, and brown hares grazing, boxing and chasing ledge to ledge. The
-  // layer takes no pointer events.
+  // ledges, and brown hares among them. The layer takes no pointer events.
   import { onMount } from 'svelte';
-  import { samePage, type Ledge, type PageMap } from '../floors';
+  import type { Ledge } from '../floors';
   import Geometry from '../Geometry.svelte';
-  import { ledgeScene, placeTroupe } from '../layout';
-  import type { Cursor } from '../pointer';
-  import { easeGazes } from '../rig/gaze';
-  import Rig from '../rig/Rig.svelte';
-  import { bladePath, brush, leanOf, reconcileMeadows, BUD_TOP, type Meadow } from './grass';
-  import { gazeAt, hareRig } from './hare-rig';
-  import { createHares, hareViews, reconcileHares, restingHares, stepHares, type HareView, type Hares } from './hares';
+  import { ledgeScene } from '../layout';
+  import { brush, reconcileMeadows, type Meadow } from './grass';
+  import HareTroupe from './HareTroupe.svelte';
+  import MeadowArt from './MeadowArt.svelte';
 
   let floors: ReadonlyMap<number, Ledge> = new Map();
-  let scene: PageMap = { floors, obstacles: [], width: 0, height: 0 };
   let meadows: ReadonlyMap<number, Meadow> = new Map();
-  let group: Hares | null = null;
   let now = 0;
   let reduced = false;
-  // How far each hare's head is turned toward the cursor, eased so it turns
-  // smoothly rather than snapping.
-  let gazes: ReadonlyMap<number, number> = new Map();
-  // Poses that look about; the others keep their heads to what they do.
-  const LOOKING = new Set(['sit', 'alert']);
-
-  $: views = group ? hareViews(group, scene) : [];
-  $: shown = views.map((view) => ({ view, pose: hareRig({ pose: view.pose, walked: view.hare.walked, seed: view.hare.seed, leapt: view.leapt }, { now, gaze: gazes.get(view.hare.id) ?? 0, still: reduced }) }));
-
-  function gazing(list: readonly HareView[], cursor: Cursor | null, dt: number): ReadonlyMap<number, number> {
-    return easeGazes(list, (v) => v.hare.id, (v) => (LOOKING.has(v.pose) ? gazeAt(v.dir, v, cursor) : 0), gazes, dt);
-  }
-
-  // Leaving reduced motion brings fresh hares; entering it sits these ones
-  // where they are.
-  const troupe = placeTroupe({ create: createHares, reconcile: reconcileHares, resting: restingHares });
-
-  // Two greens for the grass, two blue-greens for the shoots, so the blades
-  // of a tuft read as separate.
-  const green = (shoot: boolean, tone: number) => (shoot ? (tone < 0.5 ? '#4f8a52' : '#62a065') : tone < 0.5 ? '#6fa83c' : '#8cc152');
 
   onMount(() => ledgeScene({
-    motion(still) { reduced = still; group = troupe.motion(group, still); },
-    measured(page, previous, time) {
-      scene = page;
+    motion(still) { reduced = still; },
+    measured(page) {
       floors = page.floors;
       meadows = reconcileMeadows(floors, page.obstacles, meadows);
-      group = troupe.place(group, page, samePage(page, previous), time, reduced);
     },
-    frame(time, step) {
-      now = time;
-      if (!step) return;
-      group = group && stepHares(group, scene, time, step.dt, Math.random, step.cursor);
-      gazes = gazing(group ? hareViews(group, scene) : [], step.cursor, step.dt);
-    },
+    frame(time) { now = time; },
     stroke(segment) { meadows = brush(meadows, floors, segment); },
   }));
 </script>
@@ -65,26 +32,14 @@
       {@const f = floors.get(id)}
       {#if f && meadow.length}
         <g transform="translate({f.left} {f.y})">
-          {#each meadow as p (p.key)}
-            <g data-plant={p.kind} transform="translate({p.x} 0) rotate({reduced ? 0 : leanOf(p, f.left + p.x, now)})">
-              {#each p.blades as b}<path d={bladePath(b)} fill={green(p.kind === 'shoot', b.tone)} />{/each}
-              {#if p.bud}
-                <path class="stalk" d="M0 0V{-BUD_TOP + 2}" />
-                <ellipse class="bud" cx="0" cy={-BUD_TOP + 1.6} rx=".9" ry="1.6" />
-              {/if}
-            </g>
-          {/each}
+          <MeadowArt {meadow} left={f.left} {now} {reduced} />
         </g>
       {/if}
     {/each}
   </svg>
-  {#each shown as { view, pose } (view.hare.id)}
-    <Rig {pose} x={view.x} y={view.y} dir={view.dir} opacity={view.opacity} data-hare={view.hare.mode} data-pose={view.pose} data-id={view.hare.id} />
-  {/each}
+  <HareTroupe />
 </div>
 
 <style>
   svg { position: absolute; inset: 0; }
-  .stalk { stroke: #4f8a52; stroke-width: .8; fill: none; }
-  .bud { fill: #d9cf5a; }
 </style>

@@ -1,5 +1,10 @@
 # December scene: design 1
 
+> Since 2026-12-22 Christmas is part of one winter
+> ([the year loop](../decisions/2026-12-the-year-loop.md)): the shelf and layer
+> named below are now `lib/theme/winter/`, and the birds
+> `christmas/Robins.svelte`. The robin's own rig is unchanged.
+
 Studied design-docs/halloween and its originals, config/theme.go, App's rail and
 scene, floors.ts, HalloweenLayer, Spider, spiderwalk and strands. Halloween
 separates illustrated art from movement and silk. Stable element IDs, clearance

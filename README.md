@@ -510,7 +510,7 @@ deliberately.
 - **Logs**: a live tail of the daemon's own log.
 
 **Seasonal themes.** `dashboard.theme` adds decorations to the dashboard: `auto` (the
-default) switches a set on in its season: the northern lights in January, Valentine's in February, Mad March hares in March, an Easter egg hunt in April, a bluebell wood in May, a village fete in June, summer tennis in July, the seaside in August, a harvest in September, Halloween in October, Bonfire Night in November and Christmas throughout December. `none` turns
+default) switches a set on in its season: a winter that changes daily from December to February, Mad March hares in March, an Easter egg hunt in April, a bluebell wood in May, a village fete in June, summer tennis in July, the seaside in August, a harvest in September, Halloween in October and Bonfire Night in November. `none` turns
 decorations off, and naming a set (`aurora`, `valentine`, `hares`, `easter`, `bluebells`, `fete`, `wimbledon`, `seaside`, `harvest`, `halloween`, `bonfire` or `christmas`) forces it on. They are purely cosmetic and
 never block a click. Reduced-motion users get the decorations without the
 animation. To preview a set whatever the date, add `?theme=halloween` to the
@@ -521,15 +521,28 @@ labelled with its headroom in pixels; each creature decides how much it needs
 (a spider, 34). A dashed box marks the rail's sky, where the fireworks and the
 aurora play. The overlay also passes clicks through.
 
-December uses quiet snow on measured card tops and heading rules, one interactive
-robin and a small rail holly sprig. Preview with `?theme=christmas`; set
-`dashboard.theme=none` to opt out. Moving a mouse or hovering pen clears snow
-along the full stroke; it waits 1.5 seconds and recovers with a four-second
-half-life. The robin alerts to nearby movement and takes safe hops or flights
-away, never across cards, charts or text. Touch and contact gestures do nothing.
-Reduced motion shows seeded snow, a safe perched robin and holly, without
-interaction or animation. Scene state is ephemeral and never written to disk.
-Design and phase boundaries: [Christmas scene](design-docs/christmas/README.md).
+A page says which of its boxes a theme can use, with `data-ledge`: `card` (a
+box with a top and sides), `top` (only its top) or `rule` (the line under a
+heading). Everything else, corner radii included, is measured, so a new or
+rearranged page needs no change to any theme.
+
+December to the end of February is one winter that changes a little every day,
+not three sets. Snow deepens towards New Year, thaws into snowdrops and then
+crocuses; icicles grow, then drip; the sidebar's night sky goes from snowfall
+through New Year fireworks and the northern lights to a rose dusk, over a tree
+that is decorated, bare, in bud and in catkin. Robins live on the ledges, then
+Arctic foxes, then cupids for the week of Valentine's Day, then hares, each
+arriving while the last are still about. Each installation's page is laid out
+differently, from a random seed kept in its state directory.
+
+It plays with the cursor: brush the snow off, snap an icicle, shake the tree,
+join up the stars, or sit still and a robin comes to look. It leaves you alone
+while you are typing. `?theme-day=02-03` previews a day, `?theme-seed=7`
+another machine's page, and `?theme-tour` adds a slider for the whole winter.
+Under `auto` the day is today; `christmas`, `aurora` and `valentine` by name
+hold it at 20 December, 18 January and 12 February. Reduced motion shows the
+day's scene, still. Design notes:
+[the year loop](design-docs/decisions/2026-12-the-year-loop.md).
 
 November is Bonfire Night: a bonfire with its guy and toffee apples on the
 rail, with occasional quiet fireworks in the rail's empty space above (never
@@ -540,27 +553,6 @@ they come out one at a time, potter about on stepping legs, sniff and blink,
 and one curls into a ball if the cursor comes close. Reduced motion shows the
 hedgehogs sat by their pile, one still firework and motionless flames. Preview with `?theme=bonfire`; design notes:
 [Bonfire Night](design-docs/bonfire/README.md).
-
-January brings the northern lights: a thermos, bobble hat, mittens and cocoa on
-the rail, with the aurora rippling slowly in the rail's empty space above
-(hidden with the shelf on small screens). Frost rims the ledges, tinted by the
-aurora's colour, and glints as the cursor passes. Two or three Arctic foxes
-sleep curled on the ledges, well apart: an ear twitches at a passing cursor, a
-cursor that lingers wakes one and it trots off on stepping legs to sleep
-elsewhere while the others look up, and now and then one pounces at something
-in the snow. Reduced motion shows a still aurora and the foxes asleep.
-Preview with `?theme=aurora`; design notes:
-[Northern lights](design-docs/aurora/README.md).
-
-February is Valentine's: a box of chocolates, a single rose and a
-heart-shaped card on the rail, and a few rose petals along the ledges. Two or
-three cupids hover in the page's open air, never over text, controls, charts
-or cards, and now and then flit to another spot. When the cursor goes still,
-one draws its bow, aims and shoots: the arrow arcs into the ledge nearest the
-cursor, pops into a few hearts and stays stuck there, wobbling, before it
-fades. A cursor whipping past makes a cupid dodge. Reduced motion shows the
-cupids hovering still. Preview with `?theme=valentine`; design notes:
-[Valentine's](design-docs/valentine/README.md).
 
 March is Mad March hares: a pot of daffodils on the rail, and tufts of grass
 and daffodil shoots along the ledges, swaying in a breeze and parting where

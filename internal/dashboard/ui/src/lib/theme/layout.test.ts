@@ -8,8 +8,9 @@ it('observes dashboard changes passively and removes every subscription', () => 
   const disconnect = vi.fn();
   const add = vi.fn();
   const remove = vi.fn();
-  const main = {};
   const rail = {};
+  const main: { parentElement?: { children: object[] } } = {};
+  main.parentElement = { children: [rail, main] };
   let mutation: (() => void) | undefined;
   vi.stubGlobal('MutationObserver', class {
     constructor(callback: () => void) { mutation = callback; }
@@ -24,7 +25,7 @@ it('observes dashboard changes passively and removes every subscription', () => 
     observe = sized;
     disconnect = unsized;
   });
-  vi.stubGlobal('document', { querySelector: (selector: string) => (selector === 'main' ? main : selector === '.rail' ? rail : null) });
+  vi.stubGlobal('document', { querySelector: (selector: string) => (selector === 'main' ? main : null) });
   vi.stubGlobal('addEventListener', add);
   vi.stubGlobal('removeEventListener', remove);
   const changed = vi.fn();
@@ -32,7 +33,7 @@ it('observes dashboard changes passively and removes every subscription', () => 
   mutation?.();
   expect(changed).toHaveBeenCalledOnce();
   expect(observe).toHaveBeenCalledWith(main, { subtree: true, childList: true, attributes: true, characterData: true });
-  expect(add).toHaveBeenCalledWith('scroll', changed, { capture: true, passive: true });
+  expect(add).toHaveBeenCalledWith('scroll', expect.any(Function), { capture: true, passive: true });
   // A phone's rail sits above main: its height moves every ledge.
   expect(sized).toHaveBeenCalledWith(rail, { box: 'border-box' });
   resize?.();
@@ -40,8 +41,8 @@ it('observes dashboard changes passively and removes every subscription', () => 
   stop();
   expect(disconnect).toHaveBeenCalledOnce();
   expect(unsized).toHaveBeenCalledOnce();
-  expect(remove).toHaveBeenCalledWith('scroll', changed, true);
-  expect(remove).toHaveBeenCalledWith('resize', changed);
+  expect(remove).toHaveBeenCalledWith('scroll', expect.any(Function), true);
+  expect(remove).toHaveBeenCalledWith('resize', expect.any(Function));
 });
 
 describe('placeTroupe', () => {

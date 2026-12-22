@@ -3,18 +3,32 @@ import { sceneLoop } from './lifecycle';
 import { hovering, observePointer, pointerTracker, type Cursor, type Segment } from './pointer';
 import type { Rand } from './seed';
 
+// The page as last measured, shared by every scene drawn in the same frame
+// and by the once-a-second check, and dropped as soon as anything says the
+// layout changed.
+let shared: { page: PageMap; frame: number; at: number } | null = null;
+const RECENT = 50;
+export function measureShared(frame: number): PageMap {
+  if (shared?.frame !== frame) shared = { page: measurePage(), frame, at: performance.now() };
+  return shared.page;
+}
+const recentPage = (): PageMap => (shared && performance.now() - shared.at < RECENT ? shared.page : measureShared(NaN));
+
 // Both seasonal scenes invalidate layout on the same dashboard changes.
 // Callers decide when to measure; invalidations never read layout themselves.
-// On a phone the rail stacks above main, so the rail changing height moves
-// every ledge with nothing in main changing; its whole box is watched too,
-// padding and border as well as content.
-export function observeLayout(changed: () => void): () => void {
+// Whatever is beside main can be above it instead on a phone, so that
+// changing height moves every ledge with nothing in main changing; the whole
+// box of each is watched too, padding and border as well as content.
+export function observeLayout(onChange: () => void): () => void {
+  shared = null;
+  const changed = () => { shared = null; onChange(); };
   const observer = new MutationObserver(changed);
   const main = document.querySelector('main');
   if (main) observer.observe(main, { subtree: true, childList: true, attributes: true, characterData: true });
   const resized = new ResizeObserver(changed);
-  const rail = document.querySelector('.rail');
-  if (rail) resized.observe(rail, { box: 'border-box' });
+  for (const el of main?.parentElement?.children ?? []) {
+    if (el !== main) resized.observe(el, { box: 'border-box' });
+  }
   addEventListener('scroll', changed, { capture: true, passive: true });
   addEventListener('resize', changed);
   return () => {
@@ -34,7 +48,7 @@ export function watchPage(changed: () => void, last: () => { scene: PageMap; at:
   const timer = window.setInterval(() => {
     const { scene, at } = last();
     if (document.hidden || performance.now() - at < 1000) return;
-    if (!samePage(measurePage(), scene)) changed();
+    if (!samePage(recentPage(), scene)) changed();
   }, 1000);
   return () => { stopObserving(); clearInterval(timer); };
 }
@@ -65,7 +79,7 @@ export function ledgeScene(scene: LedgeScene): () => void {
     if (still !== reduced) { reduced = still; scene.motion(still); dirty = true; }
     if (dirty) {
       const previous = page;
-      page = measurePage();
+      page = measureShared(time);
       dirty = false; measuredAt = performance.now();
       scene.measured(page, previous, time);
     }

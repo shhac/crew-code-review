@@ -39,7 +39,7 @@
   onMount(withFeed(load));
 </script>
 
-<section class="page-head">
+<section class="page-head" data-ledge="rule">
   <p class="eyebrow">Read-only</p>
   <h1>Configuration</h1>
   <p>Edit via the <code>repos</code> / <code>authors</code> CLIs and config.json. Run <code>authors who &lt;handle&gt; --repo &lt;owner/name&gt;</code> to see which layer decided what.</p>
@@ -58,7 +58,7 @@
   </div>
   <div class="stack" role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} tabindex="-1">
     {#if tab === 'roster'}
-    <section class="surface">
+    <section class="surface" data-ledge="card">
       <div class="section-head"><h2>Watched repos</h2></div>
       {#if configData.repos?.length}
         <ul class="repo-list">
@@ -79,7 +79,7 @@
     </section>
     {/if}
     {#if tab === 'settings'}
-    <section class="surface">
+    <section class="surface" data-ledge="card">
       <div class="section-head"><h2>Settings</h2></div>
       <div class="settings">
         {#each groups as group}
@@ -93,7 +93,7 @@
       </div>
     </section>
     {#if scoringDialsShown(configData)}
-      <section class="surface">
+      <section class="surface" data-ledge="card">
         <div class="section-head">
           <h2>Score shape</h2>
           <span>what a PR earns for its shape</span>
@@ -125,14 +125,14 @@
     {/if}
     {#if tab === 'tuning'}
       {#if scoringDialsShown(configData)}
-        <section class="surface">
+        <section class="surface" data-ledge="card">
           <div class="section-head">
             <h2>Score calculator</h2>
             <span>live global policy; the draft below does not change this calculator</span>
           </div>
           <ScoreCalculator />
         </section>
-        <section class="surface">
+        <section class="surface" data-ledge="card">
           <div class="section-head">
             <h2>Score shape</h2>
             <span>what a policy would pay, before you ship it</span>

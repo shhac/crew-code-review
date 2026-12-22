@@ -1,0 +1,1 @@
+function o(r,a,s=t=>t){const t=new Map(r?.map(e=>[e.key,e]));return a.map(e=>{const n=t.get(e.key);return n&&n.x===e.x?s(n,e):e})}function c(r,a){const s=Math.max(0,...r.map(t=>t.length));return new Set(Array.from({length:s},(t,e)=>r.flatMap(n=>n.slice(e,e+1))).flat().slice(0,a))}export{o as k,c as s};

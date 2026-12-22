@@ -39,7 +39,9 @@ function boxSpots(scene: PageMap): { floor: number; mid: number; length: number 
 // Newly placed: where the page has room to box, the jill and a jack face
 // each other there, the first bout soon after; else each sits on the
 // roomiest free stretch. Three where three fit, else two.
-export function createHares(scene: PageMap, now: number, rand: Rand): Hares {
+// alone: just the one, come as a guest among other animals.
+export function createHares(scene: PageMap, now: number, rand: Rand, { alone = false } = {}): Hares {
+  if (alone) return { target: 1, hares: placeIds<Hare>([0], (others, id) => placeHare(scene, now, rand, others, fresh(id))), runs: [], bout: null, nextBout: now + between(rand, 8000, 15000) };
   const spot = boxSpots(scene).sort((a, b) => b.length - a.length)[0];
   const f = spot && scene.floors.get(spot.floor);
   const pair = spot && f ? [
@@ -164,8 +166,8 @@ function clamped(h: Hare, scene: PageMap): Hare | null {
 // spot stays clear, so a scroll never moves it; else in the middle of a
 // free stretch clear of every other hare (those still to come as they
 // were, so it never lands on one).
-export function restingHares(scene: PageMap, previous: Hares | null): Hares {
-  const target = previous?.target ?? createHares(scene, 0, () => 0.5).target;
+export function restingHares(scene: PageMap, previous: Hares | null, party = {}): Hares {
+  const target = previous?.target ?? createHares(scene, 0, () => 0.5, party).target;
   const still = (h: Hare): Hare => ({ ...sitUp({ ...h, mode: 'sit' }, scene, 0, () => 0.5), until: Infinity });
   const place = (others: Hare[], id: number) => {
     const here = placeHare(scene, 0, () => 0.5, others, fresh(id), true);

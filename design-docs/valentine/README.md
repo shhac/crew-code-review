@@ -1,5 +1,10 @@
 # Valentine's (2026-10-10)
 
+> Since 2026-12-22 Valentine's is a week of one winter
+> ([the year loop](../decisions/2026-12-the-year-loop.md)): the shelf and layer
+> named below are now `lib/theme/winter/`, and the cupids
+> `valentine/Cupids.svelte`.
+
 **Pins**: written against `ea7e9d5` (the hedgehog rebuilt from one drawing).
 Code-internal.
 

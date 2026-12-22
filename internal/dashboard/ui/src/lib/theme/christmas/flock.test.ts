@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { advanceFlock, createFlock, reconcileFlock } from './flock';
-import { advanceBird, birdPose, createBird, position, safeRoute, type Scene } from './robin';
+import { advanceFlock, answerFlock, createFlock, reconcileFlock } from './flock';
+import { advanceBird, birdPose, createBird, position, safeRoute, type Bird, type Scene } from './robin';
 import { clearFlight, flightRoute, routePoint } from './flight-route';
 import { createRobinPlayback } from './robin-playback';
 import { partsLayers } from './parts-pose';
@@ -118,4 +118,41 @@ it('uses all live animations independently, takes turns flying, and keeps flight
   }
   for (const animations of seen) expect([...animations].sort()).toEqual(['blink', 'breathing', 'flight', 'hop', 'peck', 'tail', 'tilt']);
   for (const states of wingStates) expect(states.size).toBe(8);
+});
+
+it('sends one bird over to something worth seeing, to stand near it and not on it', () => {
+  const flock = createFlock(scene, 0, random);
+  const point = { x: 440, y: 430 };
+  const from = (p: { x: number; y: number }) => Math.hypot(p.x - point.x, p.y - point.y);
+  const after = answerFlock(flock, scene, 1000, random, point);
+  const [came] = after.filter((bird) => bird.action);
+  expect(after.filter((bird) => bird.action)).toHaveLength(1);
+  expect(came.action?.kind).toBe('flight');
+  expect(clearFlight(came.action!.route!, scene)).toBe(true);
+  expect(from(came.action!.to)).toBeGreaterThanOrEqual(55);
+  expect(from(came.action!.to)).toBeLessThan(from(came.action!.from) - 79);
+  // One already on its way is enough.
+  expect(answerFlock(after, scene, 1100, random, point)).toBe(after);
+});
+
+it('comes along its ledge to what it cannot fly to, and stops short of it', () => {
+  const flock = createFlock(scene, 0, random);
+  const point = { x: 790, y: 20 };
+  const came = answerFlock(flock, scene, 1000, random, point);
+  const at = came.findIndex((bird) => bird.action);
+  expect(came[at].action?.kind).toBe('hop');
+  const after = Array.from({ length: 1500 }, (_, i) => 1000 + i * 16).reduce<readonly Bird[]>((birds, now) => {
+    const moving = birds[at].action !== null;
+    const next = advanceFlock(birds, scene, now, random);
+    return moving ? next : birds;
+  }, came);
+  const x = position(after[at].perch!, scene).x;
+  expect(after[at].action).toBeNull();
+  expect(x).toBeGreaterThan(position(flock[at].perch!, scene).x + 100);
+  expect(x).toBeLessThanOrEqual(point.x - 55);
+});
+
+it('leaves the birds be when what there is to see is far below them', () => {
+  const flock = createFlock(scene, 0, random);
+  expect(answerFlock(flock, { ...scene, floors: new Map([...scene.floors].slice(0, 1)) }, 1000, random, { x: 400, y: 5000 })).toBe(flock);
 });

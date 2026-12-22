@@ -2,14 +2,13 @@ import { expect, test, type Page } from '@playwright/test';
 import { coveredContent } from './content';
 import { arrived, CATCH_UP } from './seasonal';
 
-// Valentine's: a shelf of chocolates, a rose and a card, rose petals on the
-// ledges, and cupids hovering in the page's open air that shoot at a still
+// Winter's middle of February: cupids hovering in the page's open air that shoot at a still
 // cursor. What every set keeps is seasonal.spec.ts's; this is Valentine's
 // own. Flits, dodges and the airspace rules over long runs are timed and
 // random, so the models' unit tests cover those; this checks the page as a
 // browser lays it out.
 
-const cupids = (page: Page) => page.locator('[data-valentine] svg.rig');
+const cupids = (page: Page) => page.locator('[data-cupid]');
 
 // Every box a cupid's drawing covers that falls inside a card's own box:
 // unlike the walkers, a flier keeps out of the cards altogether.
@@ -35,11 +34,11 @@ async function watchShot(page: Page) {
   const seen = { arrow: false, hearts: false, covered: [] as string[] };
   for (let i = 0; i < 60 && !(seen.arrow && seen.hearts); i++) {
     await page.waitForTimeout(80);
-    const arrows = page.locator('[data-valentine] [data-arrow] path');
-    const hearts = page.locator('[data-valentine] [data-heart]');
+    const arrows = page.locator('[data-species] [data-arrow] path');
+    const hearts = page.locator('[data-species] [data-heart]');
     if (await arrows.count()) seen.arrow = true;
     if (await hearts.count()) seen.hearts = true;
-    seen.covered.push(...await coveredContent(page, [['[data-valentine] [data-arrow] path', 'path'], ['[data-valentine] [data-heart]', 'path']]));
+    seen.covered.push(...await coveredContent(page, [['[data-species] [data-arrow] path', 'path'], ['[data-species] [data-heart]', 'path']]));
   }
   return seen;
 }
@@ -55,7 +54,7 @@ test('a cupid shoots at a still cursor, into a ledge, and neither arrow nor hear
   expect(seen.hearts).toBe(true);
   expect(seen.covered).toEqual([]);
   // The spent arrow stays stuck in its ledge a while.
-  await expect(page.locator('[data-valentine] [data-arrow="stuck"]')).toHaveCount(1);
+  await expect(page.locator('[data-species] [data-arrow="stuck"]').first()).toBeAttached();
 });
 
 test('a cursor whipping past a cupid makes it dodge', async ({ page }) => {
@@ -91,5 +90,5 @@ test('reduced motion never shoots at a still cursor', async ({ page }) => {
   await page.mouse.move(680, 280);
   await page.mouse.move(620, 230, { steps: 4 });
   await page.waitForTimeout(2500);
-  await expect(page.locator('[data-valentine] [data-arrow]')).toHaveCount(0);
+  await expect(page.locator('[data-species] [data-arrow]')).toHaveCount(0);
 });

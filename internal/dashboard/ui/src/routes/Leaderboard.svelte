@@ -33,7 +33,7 @@
   onMount(reload);
 </script>
 
-<section class="hero">
+<section class="hero" data-ledge="rule">
   <div>
     <p class="eyebrow">Author standings</p>
     <h1>Leaderboard</h1>
@@ -52,13 +52,13 @@
 </section>
 
 {#if frozen}
-  <section class="panel"><p class="empty">{frozen}</p></section>
+  <section class="panel" data-ledge="top"><p class="empty">{frozen}</p></section>
 {/if}
 
 {#if empty}
-  <section class="panel"><p class="empty">{empty}</p></section>
+  <section class="panel" data-ledge="top"><p class="empty">{empty}</p></section>
 {:else}
-  <section class="panel board">
+  <section class="panel board" data-ledge="top">
     <p class="board-head">
       <span>Rank</span><span>Author</span>
       {#each columns as c}

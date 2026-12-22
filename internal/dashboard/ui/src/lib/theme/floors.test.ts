@@ -8,7 +8,7 @@ import { fits } from './spiderwalk/model';
 type Box = { left: number; right: number; top: number; bottom: number };
 const el = (r: Box) => ({ getBoundingClientRect: () => ({ ...r, width: r.right - r.left, height: r.bottom - r.top }) });
 const page = (cards: Box[], rules: Box[] = []) => ({
-  querySelectorAll: (sel: string) => (sel.includes('.hero') ? rules : cards).map(el),
+  querySelectorAll: (sel: string) => (sel.includes('"rule"') ? rules : cards).map(el),
 });
 const ys = (root: ReturnType<typeof page>) => [...measureFloors(root).values()].filter(fits).map((f) => f.y).sort((a, b) => a - b);
 
@@ -17,7 +17,7 @@ describe('measureFloors', () => {
     let scroll = 0;
     const card = { getBoundingClientRect: () => ({ left: 0, right: 200, top: 200 - scroll, bottom: 400 - scroll, width: 200, height: 200 }) };
     const heading = { ...el({ left: 0, right: 200, top: 40, bottom: 100 }), children: [el({ left: 0, right: 180, top: 40, bottom: 98 })] };
-    const root = { querySelectorAll: (sel: string) => sel.includes('.hero') ? [heading] : [card] };
+    const root = { querySelectorAll: (sel: string) => sel.includes('"rule"') ? [heading] : [card] };
     const before = measureFloors(root);
     const id = [...before].find(([, f]) => f.kind === 'card')![0];
     expect([...before.values()].find((f) => f.kind === 'heading')?.room).toBe(2);
@@ -57,16 +57,15 @@ describe('measureFloors', () => {
     expect(fits(ledge)).toBe(true);
   });
 
-  it('measures physical cards rather than the layout section between them', () => {
+  it('takes only the edges a page marks, and none of its own classes', () => {
     let selected = '';
-    measureFloors({ querySelectorAll: (sel) => { if (!sel.includes('.hero')) selected = sel; return []; } });
-    expect(selected).toContain('.metric-kpis > div');
-    expect(selected).not.toMatch(/main section(?:,|$)/);
+    measureFloors({ querySelectorAll: (sel) => { if (!sel.includes('"rule"')) selected = sel; return []; } });
+    expect(selected.split(', ')).toEqual(['main [data-ledge="card"]', 'main [data-ledge="top"]']);
   });
 
   it('does not invent side walls for a borderless table panel', () => {
-    const panel = { ...el({ left: 0, right: 600, top: 200, bottom: 700 }), matches: () => true };
-    const root = { querySelectorAll: (sel: string) => sel.includes('.hero') ? [] : [panel] };
+    const panel = { ...el({ left: 0, right: 600, top: 200, bottom: 700 }), matches: (sel: string) => sel === '[data-ledge="top"]' };
+    const root = { querySelectorAll: (sel: string) => sel.includes('"rule"') ? [] : [panel] };
     expect([...measureFloors(root).values()][0]).toMatchObject({ y: 200, base: 200 });
   });
 

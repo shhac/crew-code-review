@@ -1,5 +1,10 @@
 # Northern lights (2026-10-08)
 
+> Since 2026-12-22 January is part of one winter
+> ([the year loop](../decisions/2026-12-the-year-loop.md)): the shelf and layer
+> named below are now `lib/theme/winter/`, the foxes `aurora/Foxes.svelte`, and
+> the curtains are drawn as separate rays.
+
 **Pins**: written against `3505bd7` (Bonfire Night and its structure pass).
 Code-internal.
 
@@ -53,8 +58,8 @@ in `lib/theme/sky.ts`, measured in one place (`measureRailSky`):
   `sky WxH`, in the same `Geometry.svelte` overlay as the ledges.
 
 `BonfireShelf.svelte` moved onto it unchanged in behaviour (its e2e suite
-passes as before). Each sky effect keeps its own minimum size (`roomy`):
-fireworks need 120x90, the aurora 120x60.
+passes as before). The fireworks keep a minimum size
+(`roomy`, 120x90); the aurora fits whatever sky winter's shelf gives it.
 
 ### Aurora policy
 

@@ -19,23 +19,22 @@
   color: #f0f0f0; background: rgba(255,255,255,.06); border-color: var(--accent-edge);
 }
 
-/* The rail's footer stack: the identity chip takes the auto margin that used
-   to sit on .feed, so the two push to the bottom together. Kept here because
-   it is a statement about the rail's layout, not about either component. */
-.rail .viewer-chip { margin-top: auto; }
-/* A seasonal shelf (lib/theme) sits on the chip, so it takes the auto margin
+/* The rail's footer stack, who is looking and whether the page is live,
+   pushed to the bottom together. */
+.rail-foot { margin-top: auto; display: flex; flex-direction: column; gap: 26px; }
+/* A seasonal shelf (lib/theme) sits on the foot, so it takes the auto margin
    instead; it is only shown where the rail has room to spare. */
 /* When the rail is just above the hide boundary, let the footer allocation
    shrink instead of pushing the identity down. Keep full-sized art on the
    bottom of that allocation, above the chip rather than overflowing onto it. */
 .rail .theme-shelf { margin-top: auto; min-height: 0; align-items: flex-end; }
-.rail .theme-shelf + .viewer-chip { margin-top: 0; }
+.rail .theme-shelf + .rail-foot { margin-top: 0; }
 /* .shell raises it over the shelf's own scoped display rule. */
 @media (max-height: 640px), (max-width: 760px) {
   .shell .rail .theme-shelf { display: none; }
   /* A hidden shelf cannot own the footer's free space. Return it to the
-     identity chip, exactly as when no seasonal shelf is mounted. */
-  .shell .rail .theme-shelf + .viewer-chip { margin-top: auto; }
+     foot, exactly as when no seasonal shelf is mounted. */
+  .shell .rail .theme-shelf + .rail-foot { margin-top: auto; }
 }
 
 .feed {

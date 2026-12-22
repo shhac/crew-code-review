@@ -1,16 +1,16 @@
 import { expect, test } from '@playwright/test';
 import {
   CATCH_UP, ROOMY, ROUTES, SETS, WIDTHS, accentOf, animals, catching, coveredBy, coversOf, framesCoveredBy, knownAt, landsOnDecoration,
-  modesOf, present, sceneOf, seedRandom, serveTheme, settled, watchCovered, type Width,
+  modesOf, present, queryOf, sceneOf, seedRandom, serveTheme, settled, titleOf, watchCovered, type Width,
 } from './seasonal';
 
 // The overlay contract, run for every seasonal set with animals (see
 // seasonal.ts). Each set's own spec covers only its own behaviour.
 
 for (const set of SETS) {
-  test.describe(set.theme, () => {
+  test.describe(titleOf(set), () => {
     test('the daemon-resolved set decorates the page and takes its palette', async ({ page }) => {
-      await serveTheme(page, set.theme);
+      await serveTheme(page, set.theme, set.day);
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto('/');
       await expect(page.locator(set.overlay)).toBeAttached();
@@ -22,7 +22,7 @@ for (const set of SETS) {
 
     test('nothing takes pointer events, it all sits below dialogs, and it is hidden from assistive tech', async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto(`/?theme=${set.theme}`);
+      await page.goto(`/?${queryOf(set)}`);
       const animal = animals(page, set).first();
       // Out and drawn, so its drawing is checked too.
       await expect(animal).toBeVisible({ timeout: 20_000 });
@@ -44,7 +44,7 @@ for (const set of SETS) {
         await seedRandom(page);
         await page.setViewportSize({ width, height: 900 });
         for (const route of ROUTES) {
-          await page.goto(`${route}?theme=${set.theme}`);
+          await page.goto(`${route}?${queryOf(set)}`);
           await expect(page.locator(set.overlay)).toBeAttached();
           if (ROOMY.includes(route)) {
             await expect(page.locator(set.shelf)).toBeVisible({ visible: width !== 390 });
@@ -69,7 +69,7 @@ for (const set of SETS) {
             test.setTimeout(60_000);
             await seedRandom(page);
             await page.setViewportSize({ width, height: 900 });
-            await page.goto(`${k.route}?theme=${set.theme}`);
+            await page.goto(`${k.route}?${queryOf(set)}`);
             await settled(page, set);
             await page.waitForTimeout(CATCH_UP);
             // Watched for longer, so a bug that shows only in some moments
@@ -83,7 +83,7 @@ for (const set of SETS) {
     test('reduced motion shows a still scene that a cursor cannot wake', async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto(`/?theme=${set.theme}`);
+      await page.goto(`/?${queryOf(set)}`);
       await expect.poll(() => animals(page, set).count()).toBeGreaterThanOrEqual(set.min[1440]);
       await settled(page, set);
       const before = await sceneOf(page, set);
@@ -98,7 +98,7 @@ for (const set of SETS) {
     test('reduced motion switched on mid-visit stills the scene', async ({ page }) => {
       test.setTimeout(60_000);
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto(`/?theme=${set.theme}`);
+      await page.goto(`/?${queryOf(set)}`);
       await expect.poll(() => animals(page, set).count(), { timeout: 20_000 }).toBeGreaterThanOrEqual(set.min[1440]);
       await settled(page, set);
       await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -113,7 +113,7 @@ for (const set of SETS) {
       test.setTimeout(120_000);
       await seedRandom(page);
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto(`/?theme=${set.theme}`);
+      await page.goto(`/?${queryOf(set)}`);
       await expect.poll(() => animals(page, set).count(), { timeout: 20_000 }).toBeGreaterThanOrEqual(set.min[1440]);
       // Each step, and the width and page it leaves the visit on.
       const steps: { name: string; go: () => Promise<unknown>; width: Width; route: string }[] = [
@@ -140,7 +140,7 @@ for (const set of SETS) {
       test('a resize to 1024px mid-flight keeps the content clear every frame, and the animals come back', async ({ page }) => {
         test.setTimeout(90_000);
         await page.setViewportSize({ width: 1440, height: 900 });
-        await page.goto(`/?theme=${set.theme}&theme-cue=${cue.name}`);
+        await page.goto(`/?${queryOf(set)}&theme-cue=${cue.name}`);
         // Looked for every frame: what shows a flight under way can be drawn
         // for less than half a second (May's last dash at the wall), which an
         // assertion's polls, half a second apart and slower under load, can

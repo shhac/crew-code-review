@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { auroraRgb, curtains, PEAK, rays, roomy, STILL } from './aurora';
+import { auroraRgb, curtains, PEAK, rays, STILL } from './aurora';
 
 const sky = { width: 220, height: 200 };
 const alpha = (now: number) => curtains(sky, now).map((c) => c.opacity);
@@ -21,10 +21,11 @@ describe('aurora', () => {
     }
   });
 
-  it('shimmers its rays slowly and unevenly across the whole sky', () => {
+  it('shimmers its rays slowly and unevenly, edge to edge across the whole sky', () => {
     const a = rays(sky, 0), b = rays(sky, 16);
-    expect(Math.max(...a.map((r) => r.x + r.width))).toBeGreaterThan(sky.width - 8);
-    expect(new Set(a.map((r) => r.width.toFixed(2))).size).toBeGreaterThan(a.length / 2);
+    a.slice(1).forEach((r, i) => expect(r.x).toBe(a[i].x + a[i].width));
+    expect([a[0].x, a.at(-1)!.x + a.at(-1)!.width]).toEqual([0, sky.width]);
+    expect(new Set(a.map((r) => r.width)).size).toBeGreaterThan(3);
     expect(Math.max(...a.map((r, i) => Math.abs(r.opacity - b[i].opacity)))).toBeLessThan(0.02);
   });
 
@@ -35,17 +36,11 @@ describe('aurora', () => {
     expect(Math.max(...steps)).toBeLessThan(0.2 / 60);
   });
 
-  it('draws inside the sky', () => {
-    for (const c of curtains(sky, STILL)) {
-      const ys = [...c.d.matchAll(/[ML]([\d.]+) ([\d.-]+)/g)].map((m) => Number(m[2]));
-      expect(Math.min(...ys)).toBeGreaterThanOrEqual(0);
-      expect(Math.max(...ys)).toBeLessThanOrEqual(sky.height);
+  it('draws inside the sky, and thins out to its sides', () => {
+    for (const { folds } of curtains(sky, STILL)) {
+      expect(Math.min(...folds.map((f) => f.y))).toBeGreaterThanOrEqual(0);
+      expect(Math.max(...folds.map((f) => f.y + f.height))).toBeLessThanOrEqual(sky.height);
+      expect(Math.max(folds[0].opacity, folds.at(-1)!.opacity)).toBeLessThan(0.05);
     }
-  });
-
-  it('needs room for the curtains', () => {
-    expect(roomy({ width: 120, height: 60 })).toBe(true);
-    expect(roomy({ width: 119, height: 200 })).toBe(false);
-    expect(roomy({ width: 220, height: 59 })).toBe(false);
   });
 });

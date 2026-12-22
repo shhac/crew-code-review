@@ -4,7 +4,7 @@ import type { Cursor } from '../pointer';
 import { CARDS, clearOfContent, dashboardPage, fixed, scene, seeded, spacedAfterRelayout, steps } from '../test-scene';
 import { foxView, POSES, type Fox } from './fox';
 import { asleep, card, rule, still } from './fox-fixtures';
-import { createFoxes, reconcileFoxes, restingFoxes, stepFoxes, type Foxes } from './foxes';
+import { createFoxes, heed, reconcileFoxes, restingFoxes, stepFoxes, type Foxes } from './foxes';
 
 describe('foxes together', () => {
   const wide = { ...rule, left: 100, right: 900 };
@@ -21,6 +21,32 @@ describe('foxes together', () => {
     expect(g.target).toBe(2);
     expect(g.foxes.length).toBeLessThanOrEqual(2);
     expect(createFoxes(scene([]), 0, fixed(0.5)).foxes).toEqual([]);
+  });
+
+  it('has the last of them up within a few seconds, for whoever is only looking in', () => {
+    const { foxes } = createFoxes(scene([[1, wide], [2, lower]]), 1000, fixed(0.5));
+    expect(foxes.slice(0, -1).every((f) => f.until > 15_000)).toBe(true);
+    expect(foxes.at(-1)!.until).toBeLessThan(5100);
+  });
+
+  it('is one alone as a guest, through layout changes and at rest', () => {
+    const page = scene([[1, wide], [2, lower]]);
+    const alone = createFoxes(page, 0, fixed(0.5), { alone: true });
+    expect([alone.target, alone.foxes.length]).toEqual([1, 1]);
+    expect(reconcileFoxes(alone, scene([[2, lower]]), 0, fixed(0.5)).foxes).toHaveLength(1);
+    expect(restingFoxes(page, null, { alone: true }).foxes).toHaveLength(1);
+    // With nowhere to be it waits, and comes once there is.
+    const waiting = createFoxes(scene([]), 0, fixed(0.5), { alone: true });
+    expect(waiting.foxes).toEqual([]);
+    expect(reconcileFoxes(waiting, page, 0, fixed(0.5)).foxes).toHaveLength(1);
+  });
+
+  it('look up at something worth a look, turned toward it, and settle again', () => {
+    const s = scene([[1, wide]]);
+    const g = heed(pair({}, { mode: 'trot', target: 600 }), s, 1000, { x: 900, y: 100 });
+    expect(foxView(g.foxes[0], s, 1500)).toMatchObject({ pose: 'alert', dir: 1 });
+    expect(foxView(g.foxes[0], s, 4000)?.pose).toBe('curled');
+    expect(g.foxes[1].look).toBe(0);
   });
 
   it('spreads them over different ledges first, and keeps those sharing one well apart', () => {

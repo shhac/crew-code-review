@@ -36,14 +36,22 @@ export function pointerTracker() {
     },
   };
 }
+// Nothing plays with the cursor this long after a keystroke: someone filling
+// in a field is not to be distracted by it.
+const TYPING = 3000;
 export function observePointer(move: (e: PointerEvent) => void, reset: () => void): () => void {
-  addEventListener('pointermove', move, { passive: true });
+  let typed = -Infinity;
+  const moved = (e: PointerEvent) => { if (performance.now() - typed >= TYPING) move(e); };
+  const typing = () => { typed = performance.now(); reset(); };
+  addEventListener('pointermove', moved, { passive: true });
+  addEventListener('input', typing);
   const events = ['pointerdown', 'pointercancel', 'blur', 'pointerleave'] as const;
   events.forEach((name) => addEventListener(name, reset));
   const exit = (e: PointerEvent) => { if (!e.relatedTarget) reset(); };
   addEventListener('pointerout', exit);
   return () => {
-    removeEventListener('pointermove', move);
+    removeEventListener('pointermove', moved);
+    removeEventListener('input', typing);
     events.forEach((name) => removeEventListener(name, reset));
     removeEventListener('pointerout', exit);
   };

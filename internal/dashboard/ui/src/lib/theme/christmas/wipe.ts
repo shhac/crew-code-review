@@ -1,16 +1,17 @@
 import type { Ledge } from '../floors';
+import { clamp01 } from '../math';
 import { distance, type Segment } from '../pointer';
 import { footClearance, snowProfile, type Sample } from './snow';
 export type Snow = Sample & { seed: number; wiped: number; at: number };
 export function depth(s: Snow, now: number): number {
   return s.seed - (s.seed - s.wiped) * 2 ** (-Math.max(0, now - s.at - 1500) / 4000);
 }
-export function reconcileSnow(floors: ReadonlyMap<number, Ledge>, old: ReadonlyMap<number, Snow[]> = new Map()): Map<number, Snow[]> {
+export function reconcileSnow(floors: ReadonlyMap<number, Ledge>, old: ReadonlyMap<number, Snow[]> = new Map(), profile: (id: number, f: Ledge) => Sample[] = (id, f) => snowProfile(id, f)): Map<number, Snow[]> {
   return new Map([...floors].map(([id, f]) => {
     const previous = new Map(old.get(id)?.map((s) => [s.x, s]));
-    return [id, snowProfile(id, f).map((s) => {
+    return [id, profile(id, f).map((s) => {
       const held = previous.get(s.x);
-      return held && held.seed === s.depth ? held : { ...s, seed: s.depth, wiped: s.depth, at: 0 };
+      return held && held.seed === s.depth && held.drop === s.drop ? held : { ...s, seed: s.depth, wiped: s.depth, at: 0 };
     })];
   }));
 }
@@ -19,12 +20,12 @@ export function wipeSnow(snow: ReadonlyMap<number, Snow[]>, floors: ReadonlyMap<
     const f = floors.get(id);
     if (!f) return [id, samples];
     return [id, samples.map((s) => {
-      const strength = Math.max(0, Math.min(1, (32 - distance({ x: f.left + s.x, y: f.y - s.seed / 2 }, stroke.from, stroke.to)) / 8));
+      const strength = clamp01((32 - distance({ x: f.left + s.x, y: f.y + (s.drop ?? 0) - s.seed / 2 }, stroke.from, stroke.to)) / 8);
       if (!strength || !s.seed) return s;
-      return { ...s, wiped: Math.min(depth(s, stroke.at), s.seed * (1 - strength)), at: stroke.at };
+      return { ...s, wiped: Math.max(s.least ?? 0, Math.min(depth(s, stroke.at), s.seed * (1 - strength))), at: stroke.at };
     })];
   }));
 }
 export function renderSnow(samples: readonly Snow[], now: number, foot?: number | readonly number[]): Sample[] {
-  return samples.map((s) => ({ x: s.x, depth: depth(s, now) * footClearance(s.x, foot) }));
+  return samples.map((s) => ({ x: s.x, depth: depth(s, now) * footClearance(s.x, foot), ...(s.drop && { drop: s.drop }) }));
 }

@@ -23,12 +23,12 @@
   poll(withFeed(refresh), 5000);
 </script>
 
-<section class="page-head">
+<section class="page-head" data-ledge="rule">
   <p class="eyebrow">Daemon</p>
   <h1>Server logs</h1>
   <p>{logsAvailable ? `${logEntries.length} captured lines · in-memory tail` : 'log capture is not enabled in this process'}</p>
 </section>
-<section class="terminal" bind:this={logPane}>
+<section class="terminal" data-ledge="card" bind:this={logPane}>
   {#if logEntries.length}
     {#each logEntries as e}
       <p><time title={when(e.at)}>{new Date(e.at).toLocaleTimeString()}</time><span>{e.line}</span></p>

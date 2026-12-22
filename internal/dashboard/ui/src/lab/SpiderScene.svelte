@@ -3,13 +3,11 @@
   // heading rule, a stack of cards (wall climbs between them), cards side by
   // side across a narrow gap (jumps), one sitting higher than its neighbour
   // (a jump up), and one running past the bottom of the window (a way out).
-  import ChristmasLayer from '../lib/theme/christmas/ChristmasLayer.svelte';
-  import LegacyChristmasShelf from './LegacyChristmasShelf.svelte';
+  import WinterLayer from '../lib/theme/winter/WinterLayer.svelte';
   import ViewerChip from '../lib/ViewerChip.svelte';
-  import { sceneOf } from '../lib/theme/scenes';
-  import { markTheme, resolveTheme, THEMES } from '../lib/theme/theme';
+  import { NO_SCENE, sceneLoader, type Scene } from '../lib/theme/scenes';
+  import { markTheme, resolveSeason, resolveTheme, season, THEMES } from '../lib/theme/theme';
   let theme = resolveTheme('halloween');
-  const legacyShelf = new URLSearchParams(location.search).get('shelf') === 'holly';
   let empty = false;
   let clicks = 0;
   // Lab-only deterministic simulation; no daemon or API is involved.
@@ -17,8 +15,12 @@
   let elapsed = 0;
   let randomValue = .5;
   let blocked = false;
+  // As the page has it, but following the lab's own choice of set.
+  let scene: Scene = NO_SCENE;
+  const load = sceneLoader((loaded) => { scene = loaded; });
   $: markTheme(theme);
-  $: scene = sceneOf(theme);
+  $: $season = { ...resolveSeason({ theme }), theme };
+  $: void load(theme);
   import type { Ledge } from '../lib/theme/floors';
   import HalloweenLayer from '../lib/theme/halloween/HalloweenLayer.svelte';
   import { away, pose, type Choice, type Spider, type World } from '../lib/theme/spiderwalk';
@@ -71,16 +73,14 @@
         <a href="#lab">{label}</a>
       {/each}
     </nav>
-    {#if theme === 'christmas' && legacyShelf}
-      <LegacyChristmasShelf />
-    {:else}
-      <svelte:component this={scene.Shelf} />
-    {/if}
-    <ViewerChip />
-    <div class="feed"><span class="signal"></span><span>synthetic</span><small>no daemon connection</small></div>
+    <svelte:component this={scene.Shelf} />
+    <div class="rail-foot">
+      <ViewerChip />
+      <div class="feed"><span class="signal"></span><span>synthetic</span><small>no daemon connection</small></div>
+    </div>
   </aside>
   <main>
-    <header class="hero" style:display={empty ? 'none' : undefined}>
+    <header class="hero" data-ledge="rule" style:display={empty ? 'none' : undefined}>
       <div>
         <p class="eyebrow">spider lab</p>
         <h1>Scene</h1>
@@ -94,7 +94,7 @@
         {/each}
       {/if}
       {#each empty ? [] : cards as c}
-        <section class="surface card" style="left: {c.left}%; top: {c.top}px; width: {c.width}%; height: {c.height}px">
+        <section class="surface card" data-ledge="card" style="left: {c.left}%; top: {c.top}px; width: {c.width}%; height: {c.height}px">
           <h3>{c.label}</h3><button on:click={() => clicks++}>Click through {clicks}</button>
         </section>
       {/each}
@@ -127,7 +127,7 @@
 {#if theme === 'halloween'}
 <HalloweenLayer {timeScale} prefer={prefer || undefined} bind:world bind:floors />
 {:else if theme === 'christmas' && manual}
-<ChristmasLayer clock={() => elapsed} random={() => randomValue} />
+<WinterLayer clock={() => elapsed} random={() => randomValue} lively={false} />
 {:else}
 <svelte:component this={scene.Layer} />
 {/if}

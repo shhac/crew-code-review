@@ -58,19 +58,22 @@ for (const width of [1440, 480]) {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/lab/scene.html?theme=christmas');
-    await expect(page.locator('[data-christmas]')).toHaveCount(1);
+    await expect(page.locator('[data-species]')).toHaveCount(1);
     await expect(page.locator('.robin')).toHaveCount(2);
-    await expect(page.locator('.christmas-shelf img')).toHaveCount(2);
-    if (width > 760) await expect(page.locator('.christmas-shelf')).toBeVisible();
-    else await expect(page.locator('.christmas-shelf')).toBeHidden();
+    // The tree and the presents, and nothing at all in a rail too short.
+    await expect(page.locator('.winter-shelf img')).toHaveCount(width > 760 ? 2 : 0);
+    if (width > 760) await expect(page.locator('.winter-shelf')).toBeVisible();
+    else await expect(page.locator('.winter-shelf')).toBeHidden();
     const bounds = await page.locator('[data-snow]').evaluateAll((els) => els.map((el) => {
       if (!(el instanceof SVGGraphicsElement)) throw new Error("snow must be SVG geometry");
       const box = el.getBBox();
       return { y: box.y, bottom: box.y + box.height };
     }));
     for (const box of bounds) {
-      expect(box.y).toBeGreaterThanOrEqual(-9);
-      expect(box.bottom).toBeCloseTo(0);
+      expect(box.y).toBeGreaterThanOrEqual(-12);
+      // Level with its ledge, but for going down round a card's corners.
+      expect(box.bottom).toBeGreaterThanOrEqual(0);
+      expect(box.bottom).toBeLessThan(6);
     }
     // Drawn at 0.35 of its 128px art cell (44.8px); browsers may snap it to a whole pixel.
     const robinWidth = await page.locator('.robin').first().evaluate((el) => el.getBoundingClientRect().width);
@@ -88,7 +91,7 @@ for (const width of [1440, 480]) {
     for (let i = 0; i < 3; i++) {
       // The select sits inside its label, so its accessible name also carries its value.
     await page.locator('label', { hasText: /^theme/ }).locator('select').selectOption('none');
-      await expect(page.locator('[data-christmas]')).toHaveCount(0);
+      await expect(page.locator('[data-species]')).toHaveCount(0);
       await page.locator('label', { hasText: /^theme/ }).locator('select').selectOption('christmas');
       await expect(page.locator('.robin')).toHaveCount(2);
     }
@@ -164,6 +167,7 @@ test('a cursor chasing a rendered robin triggers flight after two hops', async (
     const cards = [200, 450].map(top => {
       const card = document.createElement('section');
       card.className = 'surface';
+      card.dataset.ledge = 'card';
       card.style.cssText = `position:fixed;left:200px;top:${top}px;width:600px;height:100px`;
       return card;
     });
@@ -172,9 +176,12 @@ test('a cursor chasing a rendered robin triggers flight after two hops', async (
   await page.locator('label', { hasText: /^theme/ }).locator('select').selectOption('christmas');
   await expect(page.locator('.robin')).toHaveCount(2);
   const bird = page.locator('[data-robin="0"]');
-  const clock = page.getByLabel('Scene elapsed (ms)', { exact: true });
-  const advance = async (time: number) => {
-    await clock.fill(String(time));
+  // By its buttons: filling the clock in is typing, and birds pay a cursor no
+  // attention while someone types.
+  const press = (name: string, times: number) => page.getByRole('button', { name, exact: true }).evaluate((el, n) => { for (let i = 0; i < n; i++) el.dispatchEvent(new MouseEvent('click', { bubbles: true })); }, times);
+  const advance = async (ms: number) => {
+    await press('Advance 1s', Math.floor(ms / 1000));
+    await press('Advance 100ms', (ms % 1000) / 100);
     await bird.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   };
   const chase = async () => {
@@ -185,15 +192,19 @@ test('a cursor chasing a rendered robin triggers flight after two hops', async (
     await page.mouse.move(position.x - 10, position.y);
     await page.mouse.move(position.x - 9, position.y);
   };
+  // Left where it is, it would bring the other robin over to see it.
+  const leave = () => page.evaluate(() => dispatchEvent(new PointerEvent('pointerout', { relatedTarget: null })));
   await advance(100);
   await chase();
   await expect(bird).toHaveAttribute('data-action', 'hop');
-  await advance(400);
-  await advance(2400);
+  await leave();
+  await advance(300);
+  await advance(2000);
   await chase();
   await expect(bird).toHaveAttribute('data-action', 'hop');
-  await advance(2700);
-  await advance(4700);
+  await leave();
+  await advance(300);
+  await advance(2000);
   await chase();
   await expect(bird).toHaveAttribute('data-action', 'flight');
 });
@@ -206,6 +217,8 @@ test(`Christmas fast strokes, recovery, rejection and teardown at ${width}px`, a
   await page.goto('/lab/scene.html?theme=christmas&clock=manual');
   const snow = page.locator('[data-snow]').first();
   await expect(snow).toHaveAttribute('d', /^M/);
+  // Theirs is the only other mark on it: it is bare where they stand.
+  await expect(page.locator('.robin')).toHaveCount(2);
   const original = await snow.getAttribute('d');
   const bounds = await snow.evaluate((el) => el.parentElement!.getBoundingClientRect().toJSON());
   const y = bounds.y;
@@ -217,10 +230,8 @@ test(`Christmas fast strokes, recovery, rejection and teardown at ${width}px`, a
   await expect.poll(() => snow.getAttribute('d')).not.toBe(original);
   const cleared = await snow.getAttribute('d');
   await captureScene(page, info.outputPath(`christmas-wiped-${width}.png`));
-  await page.getByRole('button', { name: 'Advance 1s', exact: true }).click();
-  await expect(page.locator('[data-scene-time]')).toHaveText('1000');
+  // It lies bare a moment, then drifts back.
   await expect(snow).toHaveAttribute('d', cleared!);
-  await page.getByRole('button', { name: 'Advance 1s', exact: true }).click();
   await expect.poll(() => snow.getAttribute('d')).not.toBe(cleared);
   await captureScene(page, info.outputPath(`christmas-recovery-${width}.png`));
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -265,12 +276,12 @@ test(`Christmas fast strokes, recovery, rejection and teardown at ${width}px`, a
   await page.getByRole('button', { name: 'Click through 0' }).first().click();
   await expect(page.getByRole('button', { name: 'Click through 1' }).first()).toBeVisible();
   await page.getByLabel('empty', { exact: true }).check();
-  await expect(bird).toHaveCount(0); await expect(page.locator('[data-snow]')).toHaveCount(0);
+  await expect(bird).toHaveCount(0); await expect(page.locator('[data-species] [data-snow]')).toHaveCount(0);
   for (let i = 0; i < 3; i++) {
     await page.locator('label', { hasText: /^theme/ }).locator('select').selectOption('none');
-    await expect(page.locator('[data-christmas]')).toHaveCount(0);
+    await expect(page.locator('[data-species]')).toHaveCount(0);
     await page.locator('label', { hasText: /^theme/ }).locator('select').selectOption('christmas');
-    await expect(page.locator('[data-christmas]')).toHaveCount(1);
+    await expect(page.locator('[data-species]')).toHaveCount(1);
   }
   expect(api).toEqual([]);
 });
@@ -296,8 +307,8 @@ for (const width of [1440, 480]) {
         const { measureObstacles } = await import(floorsModule);
         const robinModule = '/src/lib/theme/christmas/robin.ts';
         const { safeRoute } = await import(robinModule);
-        const snowModule = '/src/lib/theme/christmas/snow.ts';
-        const { ROBIN } = await import(snowModule);
+        const perchModule = '/src/lib/theme/christmas/perch.ts';
+        const { ROBIN } = await import(perchModule);
         const p = { x: Number.parseFloat((el as HTMLElement).style.left) + ROBIN.anchorX,
           y: Number.parseFloat((el as HTMLElement).style.top) + ROBIN.anchorY - .01 }; // Allow CSS coordinate rounding at a ledge.
         return safeRoute(p, p, 0, { floors: new Map(), obstacles: measureObstacles(), width: innerWidth, height: innerHeight },
@@ -344,7 +355,8 @@ test('each theme shelf sits above identity and hides on cramped rails', async ({
   const shelved = await page.evaluate(async () => {
     const registry = '/src/lib/theme/scenes.ts';
     const { scenes } = await import(registry);
-    return Object.keys(scenes).filter((name) => scenes[name].Shelf);
+    const named = await Promise.all(Object.keys(scenes).map(async (name) => ({ name, scene: (await scenes[name]()).default })));
+    return named.filter(({ scene }) => scene.Shelf).map(({ name }) => name);
   });
   expect(shelved).toEqual(expect.arrayContaining(['halloween', 'bonfire', 'christmas', 'aurora', 'valentine']));
   for (const theme of shelved) {
@@ -352,12 +364,12 @@ test('each theme shelf sits above identity and hides on cramped rails', async ({
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(`/lab/scene.html?theme=${theme}`);
       const shelf = page.locator('.shell .rail > .theme-shelf');
-      const identity = page.locator('.rail > .viewer-chip');
+      const identity = page.locator('.rail .viewer-chip');
       await expect(shelf).toBeVisible();
       await expect(identity).toBeVisible();
-      expect(await shelf.evaluate((el) => el.nextElementSibling?.classList.contains('viewer-chip'))).toBe(true);
+      expect(await shelf.evaluate((el) => el.nextElementSibling?.classList.contains('rail-foot'))).toBe(true);
       const position = await shelf.evaluate((el) => {
-        const chip = el.nextElementSibling;
+        const chip = el.nextElementSibling?.querySelector('.viewer-chip');
         const nav = el.previousElementSibling;
         if (!chip || !nav) throw new Error('missing rail footer siblings');
         const bounds = el.getBoundingClientRect();
@@ -368,8 +380,11 @@ test('each theme shelf sits above identity and hides on cramped rails', async ({
           identityMargin: getComputedStyle(chip).marginTop,
         };
       });
+      // Winter's fills the rail between the nav and identity.
+      const winter = ['christmas', 'aurora', 'valentine'].includes(theme);
       expect(position.aboveIdentity).toBeCloseTo(position.gap, 0);
-      expect(position.spaceBelowNav).toBeGreaterThan(position.gap + 40);
+      if (winter) expect(position.spaceBelowNav).toBeCloseTo(position.gap, 0);
+      else expect(position.spaceBelowNav).toBeGreaterThan(position.gap + 40);
       expect(position.identityMargin).toBe('0px');
       for (const viewport of [
         { width: 1440, height: 640 },

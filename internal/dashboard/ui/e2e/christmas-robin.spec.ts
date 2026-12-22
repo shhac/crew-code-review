@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { arrived, coveredBy, coversOf, SETS } from './seasonal';
 
 for (const width of [1440, 390]) {
   test(`shipped Christmas robin stays registered and click-through at ${width}px`, async ({ page }, info) => {
@@ -28,20 +29,23 @@ for (const width of [1440, 390]) {
     await page.screenshot({ path: info.outputPath(`christmas-dashboard-${width}.png`) });
     await page.getByRole('link', { name: 'History', exact: true }).click();
     await expect(page).toHaveURL(/\/history/);
-    await expect(page.locator('[data-christmas]')).toBeAttached();
+    await expect(page.locator('[data-species]')).toBeAttached();
     await expect(page.locator('[data-robin-atlas], .raised-wing')).toHaveCount(0);
     await page.goto('/?theme=none');
-    await expect(page.locator('[data-christmas], .robin')).toHaveCount(0);
+    await expect(page.locator('[data-species], .robin')).toHaveCount(0);
   });
 }
 
-test('a crowded mobile heading keeps snow without covering queue controls', async ({ page }) => {
+test('on a crowded phone the snow and the robins keep off the queue and its controls', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/?theme=christmas');
-  await expect(page.locator('[data-christmas]')).toBeAttached();
+  await expect(page.locator('[data-species]')).toBeAttached();
   await expect(page.locator('[data-snow]').first()).toBeAttached();
-  await expect(page.locator('.robin')).toHaveCount(0);
+  await arrived(page);
+  await page.waitForTimeout(400);
+  const christmas = SETS.find((set) => set.theme === 'christmas')!;
+  expect(await coveredBy(page, christmas, coversOf(christmas))).toEqual([]);
 });
 
 test('live data updates preserve breathing and resting pecks in the shipped renderer', async ({ page }) => {

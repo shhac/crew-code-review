@@ -16,8 +16,9 @@
   import Overview from './routes/Overview.svelte';
   import Prompt from './routes/Prompt.svelte';
   import ReviewLog from './routes/ReviewLog.svelte';
-  import { sceneOf } from './lib/theme/scenes';
-  import { markTheme, resolveTheme } from './lib/theme/theme';
+  import { NO_SCENE, sceneLoader, type Scene } from './lib/theme/scenes';
+  import { markTheme, resolveSeason, season } from './lib/theme/theme';
+  import { touring } from './lib/theme/tour';
 
   type Route = 'overview' | 'history' | 'metrics' | 'leaderboard' | 'config' | 'prompt' | 'logs' | 'review';
 
@@ -31,9 +32,12 @@
 
   // Decorations wait for the config rather than guessing: a set that flashed
   // up and vanished on load would be worse than one arriving a beat late.
-  let theme = resolveTheme('none');
+  $season = resolveSeason({ theme: 'none' });
+  let scene: Scene = NO_SCENE;
+  const load = sceneLoader((loaded) => { scene = loaded; });
+  $: theme = $season.theme;
   $: markTheme(theme);
-  $: scene = sceneOf(theme);
+  $: void load(theme);
 
   const allNav: { route: Route; label: string; path: string }[] = [
     { route: 'overview', label: 'Queue', path: '/' },
@@ -84,7 +88,7 @@
     try {
       const cfg = await getConfig();
       leaderboardVisible = cfg.scoring.leaderboard_visible;
-      theme = resolveTheme(cfg.theme);
+      $season = resolveSeason(cfg);
     } catch {
       // An unreachable API is the feed indicator's job to report. Leaving the
       // entry visible is the better failure: a page that says scoring is off
@@ -112,11 +116,13 @@
       {/each}
     </nav>
     <svelte:component this={scene.Shelf} />
-    <ViewerChip viewer={$viewer} />
-    <div class:stale={!$feed.ok} class="feed">
-      <span class="signal"></span>
-      <span>{$feed.ok ? 'live' : 'stale'}</span>
-      <small>{$feed.detail}</small>
+    <div class="rail-foot">
+      <ViewerChip viewer={$viewer} />
+      <div class:stale={!$feed.ok} class="feed">
+        <span class="signal"></span>
+        <span>{$feed.ok ? 'live' : 'stale'}</span>
+        <small>{$feed.detail}</small>
+      </div>
     </div>
   </aside>
 
@@ -144,3 +150,6 @@
 </div>
 
 <svelte:component this={scene.Layer} />
+{#if touring}
+  {#await import('./lib/theme/Tour.svelte') then { default: Tour }}<Tour />{/await}
+{/if}

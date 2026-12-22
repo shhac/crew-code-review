@@ -2,7 +2,7 @@ import type { PageMap } from '../floors';
 import { inTurn, placeIds, regroup, troupeSize } from '../group';
 import { pageOf } from '../ledges';
 import { apart } from '../math';
-import type { Cursor } from '../pointer';
+import type { Cursor, Point } from '../pointer';
 import { between, type Rand } from '../seed';
 import { createFox, fresh, reconcileFox, restingFox, stepFox, type Fox } from './fox';
 
@@ -17,10 +17,16 @@ const LOOK_REACH = 220;
 // they were placed), and each one.
 export type Foxes = { target: number; foxes: Fox[] };
 
-export function createFoxes(scene: PageMap, now: number, rand: Rand): Foxes {
-  const three = placeIds<Fox>([0, 1, 2], (others, id) => createFox(scene, now, rand, others, fresh(id)));
-  const target = troupeSize(three);
-  return { target, foxes: three.slice(0, target) };
+// The last of them wakes soon after it is first seen, so a short visit sees
+// one up and about.
+const EARLY = { min: 1800, max: 4000 };
+
+// alone: just the one, come as a guest among other animals.
+export function createFoxes(scene: PageMap, now: number, rand: Rand, { alone = false } = {}): Foxes {
+  const placed = placeIds<Fox>(alone ? [0] : [0, 1, 2], (others, id) => createFox(scene, now, rand, others, fresh(id)));
+  const target = alone ? 1 : troupeSize(placed);
+  const foxes = placed.slice(0, target);
+  return { target, foxes: foxes.map((fox, i) => (i === foxes.length - 1 ? { ...fox, until: now + between(rand, EARLY.min, EARLY.max) } : fox)) };
 }
 
 // Each kept where it can be (group.ts's regroup), one that must move placed
@@ -31,8 +37,8 @@ export function reconcileFoxes(group: Foxes, scene: PageMap, now: number, rand: 
 }
 
 // Reduced motion: all asleep, each kept where it lay where it still can be.
-export function restingFoxes(scene: PageMap, previous: Foxes | null): Foxes {
-  const group = previous ?? { target: createFoxes(scene, 0, () => 0.5).target, foxes: [] };
+export function restingFoxes(scene: PageMap, previous: Foxes | null, party = {}): Foxes {
+  const group = previous ?? { target: createFoxes(scene, 0, () => 0.5, party).target, foxes: [] };
   const foxes = regroup(group.foxes, group.target, (fox, settled, all) => restingFox(scene, fox, settled, fox, all), (others, id) => restingFox(scene, null, others, fresh(id)));
   return { ...group, foxes };
 }
@@ -48,4 +54,14 @@ export function stepFoxes(group: Foxes, scene: PageMap, now: number, dt: number,
     return at && there && apart(at, there) <= LOOK_REACH ? { ...other, look: now + between(rand, 1200, 2000) } : other;
   };
   return { ...group, foxes: inTurn(group.foxes, step, lookUp) };
+}
+
+// Something worth a look: those asleep within sight of it raise their heads.
+const SIGHT = 700;
+const HEED = 2500;
+export function heed(group: Foxes, scene: PageMap, now: number, point: Point): Foxes {
+  return { ...group, foxes: group.foxes.map((fox) => {
+    const at = fox.mode === 'asleep' ? pageOf(scene, fox) : null;
+    return at && apart(at, point) <= SIGHT ? { ...fox, look: now + HEED, dir: point.x >= at.x ? 1 : -1 } : fox;
+  }) };
 }

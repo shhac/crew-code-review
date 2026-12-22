@@ -3,10 +3,12 @@
   import ActivityChart from '../lib/ActivityChart.svelte';
   import { getQueue, getReviews, getStats, getUsage, preflightPR, queuePR } from '../lib/api';
   import { withFeed } from '../lib/feed';
-  import { isReview, rel, tokens, when, windowName } from '../lib/format';
+  import { isReview, keyOf, rel, tokens, when, windowName } from '../lib/format';
+  import { tick } from 'svelte';
   import { poll } from '../lib/poll';
   import QueueBoard from '../lib/QueueBoard.svelte';
   import SteerAndQueue from '../lib/SteerAndQueue.svelte';
+  import { pointOfInterest } from '../lib/theme/interest';
   import type { Bucket, Candidate, QueueCounts, QueuePreflight, Review, UsageResponse, UsageSnapshot } from '../lib/types';
 
   let queue: Candidate[] = [];
@@ -64,12 +66,21 @@
     buckets = st.buckets || [];
   }
 
+  // Refreshes after an add, and points out the row that was not there before.
+  async function showAdded() {
+    const before = new Set(queue.map(keyOf));
+    await withFeed(refresh)();
+    await tick();
+    const added = queue.find((c) => !before.has(keyOf(c)));
+    if (added) pointOfInterest(document.querySelector(`[data-pr="${CSS.escape(keyOf(added))}"]`));
+  }
+
   async function addToQueue() {
     addErr = '';
     try {
       await queuePR(addInput.trim());
       addInput = '';
-      await withFeed(refresh)();
+      await showAdded();
     } catch (e) {
       addErr = errText(e);
     }
@@ -98,13 +109,13 @@
   async function steerQueued(note: string) {
     addInput = '';
     addErr = note;
-    await withFeed(refresh)();
+    await showAdded();
   }
 
   poll(withFeed(refresh), 15000);
 </script>
 
-<section class="hero">
+<section class="hero" data-ledge="rule">
   <div>
     <p class="eyebrow">Review dispatch</p>
     <h1>Queue</h1>
@@ -128,7 +139,7 @@
   <QueueBoard {queue} {counts} {reviews} bind:dragging onchanged={refresh} onerror={(msg) => (addErr = msg)} />
 
   <aside class="context">
-    <section>
+    <section data-ledge="card">
       <h2>Now</h2>
       <div class="now-grid">
         <div><strong>{counts.reviewing}</strong><span>reviewing now</span></div>
@@ -141,7 +152,7 @@
       {/if}
     </section>
 
-    <section>
+    <section data-ledge="card">
       <div class="section-head compact"><h2>Engine usage</h2><span>{engineUsages.length} engines</span></div>
       {#each engineUsages as eu (eu.engine)}
         <div class="engine-usage" class:inactive={!eu.active}>

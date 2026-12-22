@@ -31,11 +31,28 @@ it('listens passively, resets on exits/gestures and removes all listeners', () =
   vi.stubGlobal('addEventListener', add); vi.stubGlobal('removeEventListener', remove);
   const reset = vi.fn(), move = vi.fn();
   const stop = observePointer(move, reset);
-  expect(add).toHaveBeenCalledWith('pointermove', move, { passive: true });
+  expect(add).toHaveBeenCalledWith('pointermove', expect.any(Function), { passive: true });
   for (const name of ['pointerdown', 'pointercancel', 'blur', 'pointerleave']) listeners.get(name)!();
   listeners.get('pointerout')!({ relatedTarget: {} }); expect(reset).toHaveBeenCalledTimes(4);
   listeners.get('pointerout')!({ relatedTarget: null }); expect(reset).toHaveBeenCalledTimes(5);
   stop(); expect(listeners.size).toBe(0);
+});
+it('leaves the cursor out of it while somebody types, and for a few seconds after', () => {
+  const listeners = new Map<string, (e?: unknown) => void>();
+  const clock = { now: 10_000 };
+  vi.stubGlobal('performance', { now: () => clock.now });
+  vi.stubGlobal('addEventListener', (name: string, fn: (e?: unknown) => void) => listeners.set(name, fn));
+  vi.stubGlobal('removeEventListener', () => {});
+  const reset = vi.fn(), move = vi.fn();
+  observePointer(move, reset);
+  listeners.get('pointermove')!({});
+  expect(move).toHaveBeenCalledTimes(1);
+  listeners.get('input')!();
+  expect(reset).toHaveBeenCalledTimes(1);
+  clock.now += 2900; listeners.get('pointermove')!({});
+  expect(move).toHaveBeenCalledTimes(1);
+  clock.now += 200; listeners.get('pointermove')!({});
+  expect(move).toHaveBeenCalledTimes(2);
 });
 describe('how fast a stroke went', () => {
   it('is its length over the time since the last, a millisecond at least', () => {

@@ -3,7 +3,7 @@ import { coveredContent } from './content';
 
 // The shared surfaces the debug overlay draws (?theme-debug=1), read back off
 // the real layout: each drawing must agree with the elements it was measured
-// from. Halloween is used for the page surfaces and the aurora for the rail,
+// from. Halloween is used for the page surfaces and the hares for the rail,
 // but the overlay is the same under every set.
 
 const rectOf = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => {
@@ -20,7 +20,7 @@ const drawn = (page: Page, selector: string) => page.locator(selector).first().e
 test('the rail air runs from the sky down through the shelf, and only where the shelf shows', async ({ page }, info) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/?theme=aurora&theme-debug=1');
+  await page.goto('/?theme=hares&theme-debug=1');
   await expect(page.locator('.theme-shelf')).toBeVisible();
   await expect(page.locator('[data-rail-air] rect')).toBeAttached();
   // The shelf's art settles after the first measurement; the overlay follows.

@@ -48,7 +48,7 @@ release-check:
 	@! git rev-parse -q --verify "refs/tags/$(VERSION)" >/dev/null || (echo "tag $(VERSION) already exists"; exit 1)
 	@test -z "$$(git status --short)" || (echo "working tree is dirty"; git status --short; exit 1)
 	$(MAKE) dashboard
-	@git diff --exit-code -- internal/dashboard/assets
+	@test -z "$$(git status --porcelain -- internal/dashboard/assets)" || (echo "internal/dashboard/assets is stale"; git status --short -- internal/dashboard/assets; exit 1)
 	$(MAKE) test
 	go vet ./...
 	npm --prefix internal/dashboard/ui test

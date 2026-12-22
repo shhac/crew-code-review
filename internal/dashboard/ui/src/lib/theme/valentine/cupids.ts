@@ -31,6 +31,9 @@ export type Cupids = {
   shotAt: number;
   // Where the cursor was still when a cupid began to draw at it.
   stillAt: Point | null;
+  // Whether the bow now drawn is at something other than the cursor, which
+  // the cursor moving off does not lower.
+  called: boolean;
   count: number;
 };
 
@@ -53,7 +56,7 @@ const LAUNCH = { x: 12, y: -6 };
 const NEAREST = 24;
 const RISES = [0.25, 0.4, 0.12, 0.6];
 
-const empty = (target: number, cupids: Cupid[]): Cupids => ({ target, cupids, flying: null, stuck: [], bursts: [], lastShot: -Infinity, shotAt: -Infinity, stillAt: null, count: 0 });
+const empty = (target: number, cupids: Cupid[]): Cupids => ({ target, cupids, flying: null, stuck: [], bursts: [], lastShot: -Infinity, shotAt: -Infinity, stillAt: null, called: false, count: 0 });
 // The group with one cupid changed.
 const withCupid = (group: Cupids, id: number, change: (c: Cupid) => Cupid): Cupids => ({ ...group, cupids: group.cupids.map((c) => (c.id === id ? change(c) : c)) });
 const lowerBow = (c: Cupid): Cupid => ({ ...c, mode: 'hover', target: null });
@@ -213,7 +216,7 @@ function loose(group: Cupids, air: Air, c: Cupid, now: number, rand: Rand): Cupi
 export function stepCupids(group: Cupids, air: Air, now: number, dt: number, rand: Rand, cursor: Cursor | null): Cupids {
   const point = cursor && { x: cursor.x, y: cursor.y };
   const stepped = { ...group, cupids: inTurn(group.cupids, (c, others) => stepCupid(c, air, now, dt, rand, point, others)) };
-  const lowered = movedOff(group, cursor) ? { ...stepped, cupids: stepped.cupids.map((c) => (bowRaised(c) ? lowerBow(c) : c)) } : stepped;
+  const lowered = !group.called && movedOff(group, cursor) ? { ...stepped, cupids: stepped.cupids.map((c) => (bowRaised(c) ? lowerBow(c) : c)) } : stepped;
   const loosed = looseAimed(lowered, air, now, rand);
   const landed = flyOn(loosed, air, now);
   return shootIfStill(landed, air, now, cursor);
@@ -236,7 +239,15 @@ function shootIfStill(group: Cupids, air: Air, now: number, cursor: Cursor | nul
   const busy = group.flying || group.cupids.some(shooting);
   const ready = cursor && !busy && now - cursor.at >= STILL && cursor.at !== group.shotAt && now - group.lastShot >= COOLDOWN;
   if (ready) return startShot({ ...group, stillAt: null }, air, now, cursor);
-  return { ...group, stillAt: group.cupids.some(shooting) ? group.stillAt : null };
+  const drawn = group.cupids.some(shooting);
+  return { ...group, stillAt: drawn ? group.stillAt : null, called: drawn && group.called };
+}
+
+// Something worth a look: whoever can shoots an arrow at the ledge by it.
+export function call(group: Cupids, air: Air, now: number, point: Point): Cupids {
+  if (group.flying || group.cupids.some(shooting)) return group;
+  const drawn = startShot(group, air, now, { ...point, at: group.shotAt });
+  return { ...drawn, stillAt: null, called: drawn.cupids.some(shooting) };
 }
 
 // The arrow flown on; landed, it sticks in its ledge and pops into hearts.

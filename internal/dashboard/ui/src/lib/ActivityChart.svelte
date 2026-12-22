@@ -15,7 +15,7 @@
   }
 </script>
 
-<section>
+<section data-ledge="card">
   <div class="section-head compact"><h2>Activity</h2><span>{chart.total ? `${chart.total} total · peak ${chart.max}/h` : '24h'}</span></div>
   {#if chart.total}
     <div class="bars" style={`--peak:${chart.max}`}>

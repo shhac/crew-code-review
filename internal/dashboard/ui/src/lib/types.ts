@@ -262,6 +262,10 @@ export type ConfigResponse = {
   workspace_retention: string;
   // The decoration set to draw, already resolved by the daemon.
   theme: string;
+  // The day of the year to draw it at ("12-22"), empty for a set chosen by
+  // name, and the number that makes this installation's scene its own.
+  theme_day: string;
+  theme_seed: number;
   reviewing_as?: string;
   repos: ConfigRepo[];
   candidates: {

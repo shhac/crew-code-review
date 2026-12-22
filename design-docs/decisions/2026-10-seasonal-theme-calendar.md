@@ -1,5 +1,8 @@
 # A seasonal theme for every month, on one shared page geometry
 
+> December to February now follow [2026-12-the-year-loop.md](2026-12-the-year-loop.md);
+> the other months follow this until their season moves over.
+
 **Date**: 2026-10-08
 **Pins**: written against `b903337`. Code-internal; nothing external to pin.
 **Status**: built: every month has its set, switched on in its season; each

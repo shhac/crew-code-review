@@ -106,7 +106,7 @@
   }
 </script>
 
-<section class="queue-board">
+<section class="queue-board" data-ledge="card">
   <div class="section-head">
     <div>
       <p class="eyebrow">Worklist</p>
@@ -124,6 +124,7 @@
           class:settled={settledKey === keyOf(c)}
           class:up-next={i === reviewingItems.length && reviewingItems.length > 0 && queuedItems.length > 0}
           class="ticket"
+          data-pr={keyOf(c)}
           animate:flip={{ duration: 160 }}
           on:dragover={(e) => dragOverRow(e, c)}
         >

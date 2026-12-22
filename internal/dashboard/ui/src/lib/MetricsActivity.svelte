@@ -15,7 +15,7 @@
 <!-- Every line break below falls between the children of a flex or grid
      container, or between absolutely positioned elements, so none of it can
      render as a space. -->
-<section class="surface metric-panel activity-panel">
+<section class="surface metric-panel activity-panel" data-ledge="card">
   <div class="section-head"><h2>Completed reviews + tokens processed</h2><span>daily</span></div>
   <div class="activity-plot">
     <span class="activity-axis left title">reviews</span>

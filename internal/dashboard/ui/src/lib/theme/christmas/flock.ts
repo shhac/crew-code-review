@@ -1,5 +1,5 @@
-import type { Segment } from '../pointer';
-import { advanceBird, createBird, position, reconcileBird, type Bird, type Scene } from './robin';
+import type { Point, Segment } from '../pointer';
+import { advanceBird, answer, createBird, position, reconcileBird, STANDING, type Bird, type Scene } from './robin';
 import { curveBounds } from './flight-route';
 
 function reservedScene(scene: Scene, others: readonly Bird[]): Scene {
@@ -8,14 +8,14 @@ function reservedScene(scene: Scene, others: readonly Bird[]): Scene {
     for (const perch of [bird.perch, bird.action?.target]) {
       if (!perch || !scene.floors.has(perch.floor)) continue;
       const p = position(perch, scene);
-      obstacles.push({ left: p.x - 30, right: p.x + 30, top: p.y - 37, bottom: p.y + 1 });
+      obstacles.push({ left: p.x - STANDING.half, right: p.x + STANDING.half, top: p.y - STANDING.tall, bottom: p.y + 1 });
     }
     if (bird.action) {
       if (bird.action.route) obstacles.push(...bird.action.route.map(curveBounds));
       else {
         const a = bird.action;
-        obstacles.push({ left: Math.min(a.from.x, a.to.x) - 30, right: Math.max(a.from.x, a.to.x) + 30,
-          top: Math.min(a.from.y, a.to.y) - a.rise - 37, bottom: Math.max(a.from.y, a.to.y) });
+        obstacles.push({ left: Math.min(a.from.x, a.to.x) - STANDING.half, right: Math.max(a.from.x, a.to.x) + STANDING.half,
+          top: Math.min(a.from.y, a.to.y) - a.rise - STANDING.tall, bottom: Math.max(a.from.y, a.to.y) });
       }
     }
   }
@@ -45,4 +45,14 @@ export function advanceFlock(birds: readonly Bird[], scene: Scene, now: number, 
     next[i] = advanceBird(next[i], available, now, random, cursor, !others.some(bird => bird.action?.kind === 'flight'));
   }
   return next;
+}
+
+// Whichever bird can comes to see something, unless one is already flying.
+export function answerFlock(birds: readonly Bird[], scene: Scene, now: number, random: () => number, point: Point): readonly Bird[] {
+  if (birds.some((bird) => bird.action?.kind === 'flight')) return birds;
+  for (const [i, bird] of birds.entries()) {
+    const came = answer(bird, reservedScene(scene, birds.filter((_, j) => j !== i)), now, random, point);
+    if (came) return birds.map((other, j) => (j === i ? came : other));
+  }
+  return birds;
 }

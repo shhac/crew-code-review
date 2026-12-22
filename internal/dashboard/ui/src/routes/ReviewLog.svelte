@@ -62,7 +62,7 @@
     kind === 'tokens' ? 'meta' : isAgentKind(kind) ? 'agent' : kind;
 </script>
 
-<section class="page-head">
+<section class="page-head" data-ledge="rule">
   <p class="eyebrow">Review agent</p>
   <h1 class="review-log-heading">
     <a class="plain-link" href={prHref(reviewRef.repo, reviewRef.number, pr?.url)} target="_blank" rel="noopener">#{reviewRef.number}</a>
@@ -95,7 +95,7 @@
     {/if}
   </p>
 </section>
-<section class="terminal review-log" bind:this={pane}>
+<section class="terminal review-log" data-ledge="card" bind:this={pane}>
   {#if content && events && !showRaw}
     <div class="log-events">
       {#each events as ev}

@@ -357,3 +357,16 @@ describe('reduced motion', () => {
     }
   });
 });
+
+describe('a hare alone, come as a guest', () => {
+  it('stays the only one, grazing, sitting up and bolting from a cursor', () => {
+    const alone = createHares(page(), 0, seeded(3), { alone: true });
+    expect([alone.target, alone.hares.length]).toEqual([1, 1]);
+    const after = run(alone, page(), 0, 40_000, seeded(3), (now) => (now > 30_000 ? { x: hareViews(alone, page())[0].x, y: 150, at: now } : null), (g) => {
+      expect(g.hares).toHaveLength(1);
+      expect(g.bout).toBeNull();
+    });
+    expect(reconcileHares(after, page(), 40_000, seeded(3)).hares).toHaveLength(1);
+    expect(restingHares(page(), null, { alone: true }).hares).toHaveLength(1);
+  });
+});

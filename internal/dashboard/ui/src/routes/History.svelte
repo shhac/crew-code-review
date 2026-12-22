@@ -113,13 +113,13 @@
   poll(withFeed(refresh), 15000);
 </script>
 
-<section class="page-head">
+<section class="page-head" data-ledge="rule">
   <p class="eyebrow">Archive</p>
   <h1>Review history</h1>
   <p>Every recorded outcome: approvals, comments, change requests, skips, and errors. Newest first.</p>
 </section>
 <div class="stack">
-  <section class="surface">
+  <section class="surface" data-ledge="card">
     <div class="section-head">
       <div>
         <p class="eyebrow">Outcomes</p>

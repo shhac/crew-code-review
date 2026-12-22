@@ -5,7 +5,7 @@ import { quadratic, samples } from '../curves';
 import type { Cursor } from '../pointer';
 import { clearOfContent, seeded } from '../test-scene';
 import { cupidView, footprintOf, where } from './cupid';
-import { arrowArc, arrowAt, createCupids, dash, reconcileCupids, restingCupids, stepCupids, type Cupids } from './cupids';
+import { arrowArc, arrowAt, call, createCupids, dash, reconcileCupids, restingCupids, stepCupids, type Cupids } from './cupids';
 import { airFor, page, still } from './fixtures';
 import { FOOTPRINTS } from './footprints';
 
@@ -54,6 +54,19 @@ describe('the cupids', () => {
     // One shot, not one every few seconds, for one still cursor.
     const { g: later } = run(after, 6000, still(620, 230, 0), 4000);
     expect(later.count).toBe(1);
+  });
+
+  it('shoot at something worth a look with no cursor there at all, and only once', () => {
+    const air = airFor();
+    const g = call(createCupids(air, 0, seeded(2)), air, 0, { x: 620, y: 230 });
+    expect(g.called).toBe(true);
+    const { g: after, seen } = run(g, 6000, null);
+    expect(seen.some((s) => s.g.flying)).toBe(true);
+    expect(after.count).toBe(1);
+    expect(after.called).toBe(false);
+    // Busy with one shot, they start no other.
+    const busy = seen.find((s) => s.g.flying)!.g;
+    expect(call(busy, air, 2000, { x: 620, y: 230 })).toBe(busy);
   });
 
   it('never fly an arrow over text, controls or charts, at any moment of its flight', () => {

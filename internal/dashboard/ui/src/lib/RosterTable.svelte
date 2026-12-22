@@ -37,7 +37,7 @@
   ];
 </script>
 
-<section class="surface">
+<section class="surface" data-ledge="card">
   <div class="section-head">
     <h2>Author roster</h2>
     <span>

@@ -77,7 +77,9 @@ jobs:
       - run: npm run check --prefix internal/dashboard/ui
       - run: npm test --prefix internal/dashboard/ui
       - run: npm run build --prefix internal/dashboard/ui
-      - run: git diff --exit-code -- internal/dashboard/assets
+      # status, not diff: a scene fetched on demand is a file of its own, and
+      # diff says nothing of one that was never committed.
+      - run: git status --porcelain -- internal/dashboard/assets | tee /dev/stderr | (! grep -q .)
 
   # Layout and identity rules that only hold once a browser lays the page out:
   # a stylesheet rule reaching into the wrong subtree, a grid whose columns

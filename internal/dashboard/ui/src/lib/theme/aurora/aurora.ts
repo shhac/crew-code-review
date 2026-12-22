@@ -1,8 +1,9 @@
+import { smooth } from '../math';
 import { hash } from '../seed';
 import type { SkySize } from '../sky';
 
-// The northern lights in the rail's sky: three curtains, each a rippling
-// lower edge with rays fading upward, coloured from one slow cycle. Kept
+// The northern lights in the rail's sky: three curtains of rays that hang to
+// a rippling foot and fade upward, coloured from one slow cycle. Kept
 // deliberately calm: everything changes over many seconds, nothing jumps,
 // and no curtain is ever more than PEAK opaque.
 
@@ -31,7 +32,11 @@ export function mixRgb(a: Rgb, b: Rgb, k: number): Rgb {
 
 export const rgb = ([r, g, b]: Rgb) => `rgb(${r}, ${g}, ${b})`;
 
-export type Curtain = { d: string; colour: string; opacity: number };
+// A curtain is a row of folds side by side, each lit from nothing at its top
+// to its brightest near its foot and out again, so no edge of it is ever a
+// line across the sky.
+export type Fold = { x: number; width: number; y: number; height: number; opacity: number };
+export type Curtain = { colour: string; opacity: number; folds: Fold[] };
 
 // Each curtain's shape and pace: where its lower edge hangs (as a share of
 // the sky's height), how tall its rays are, how far it ripples, and how fast.
@@ -40,35 +45,46 @@ const CURTAINS = [
   { base: 0.64, rays: 0.36, ripple: 7, wave: 110, drift: 13000, breathe: 13000, phase: 2.1 },
   { base: 0.78, rays: 0.3, ripple: 6, wave: 190, drift: 17000, breathe: 17000, phase: 4.2 },
 ];
-const STEP = 6;
-
-// A sky too small to hold the curtains gets none.
-export const roomy = (sky: SkySize) => sky.width >= 120 && sky.height >= 60;
 
 export function curtains(sky: SkySize, now: number): Curtain[] {
-  const xs = Array.from({ length: Math.ceil(sky.width / STEP) + 1 }, (_, i) => Math.min(sky.width, i * STEP));
+  const lit = rays(sky, now);
   return CURTAINS.map((c, n) => {
     const swing = (2 * Math.PI * now) / c.drift + c.phase;
     const edge = (x: number) => sky.height * c.base + c.ripple * (Math.sin((2 * Math.PI * x) / c.wave + swing) + 0.4 * Math.sin((2 * Math.PI * x) / (c.wave * 0.45) - swing * 1.3));
     // The rays' tops wave less than the edge, which reads as folds.
     const top = (x: number) => edge(x) - sky.height * c.rays * (0.85 + 0.15 * Math.sin((2 * Math.PI * x) / (c.wave * 0.7) + swing * 0.6));
-    const lower = xs.map((x) => `${x.toFixed(1)} ${edge(x).toFixed(1)}`);
-    const upper = [...xs].reverse().map((x) => `${x.toFixed(1)} ${Math.max(0, top(x)).toFixed(1)}`);
     const opacity = PEAK * (0.6 + 0.4 * Math.sin((2 * Math.PI * now) / c.breathe + c.phase));
-    return { d: `M${lower.join('L')}L${upper.join('L')}Z`, colour: rgb(auroraRgb(now + (n * CYCLE) / 9)), opacity };
+    const folds = lit.map(({ x, width, opacity: ray }): Fold => {
+      const at = x + width / 2, y = Math.max(0, top(at));
+      return { x, width, y, height: Math.min(sky.height, edge(at)) - y, opacity: ray * thinning(at / sky.width) };
+    });
+    return { folds, colour: rgb(auroraRgb(now + (n * CYCLE) / 9)), opacity };
   });
 }
 
-// The rays inside the curtains: seeded stripes, each shimmering on its own
-// slow beat, so they never line up into a regular pattern.
-export type Ray = { x: number; width: number; opacity: number };
-const RAY_SPACING = 5;
+// The curtains thin out toward the sides of the sky rather than stop there.
+const SIDES = 0.22;
+const thinning = (across: number) => smooth(Math.min(1, across / SIDES, (1 - across) / SIDES));
+
+// The rays inside the curtains: seeded stripes, edge to edge, each shimmering
+// on its own slow beat, so they never line up into a regular pattern.
+type Ray = { x: number; width: number; opacity: number };
+const RAY = { least: 3, most: 7 };
 
 export function rays(sky: SkySize, now: number): Ray[] {
-  return Array.from({ length: Math.ceil(sky.width / RAY_SPACING) }, (_, i) => {
-    const seed = i * 7.31;
+  return raysAcross(sky.width).map(({ x, width, seed }) => {
     const beat = 4000 + 7000 * hash(seed + 1);
     const glow = 0.5 + 0.5 * Math.sin((2 * Math.PI * now) / beat + 6.3 * hash(seed + 2));
-    return { x: RAY_SPACING * (i + hash(seed)), width: 1.2 + 2.6 * hash(seed + 3), opacity: 0.25 + 0.75 * glow * hash(seed + 4) };
+    return { x, width, opacity: 0.4 + 0.6 * glow * hash(seed + 4) };
   });
+}
+
+// Whole pixels, so neighbours meet with no line between them.
+function raysAcross(sky: number): { x: number; width: number; seed: number }[] {
+  const most = Math.ceil(sky / RAY.least);
+  const widths = Array.from({ length: most }, (_, i) => RAY.least + Math.round((RAY.most - RAY.least) * hash(i * 7.31 + 3)));
+  return widths.reduce<{ x: number; width: number; seed: number }[]>((placed, width, i) => {
+    const last = placed.at(-1), x = last ? last.x + last.width : 0;
+    return x >= sky ? placed : [...placed, { x, width: Math.min(width, Math.ceil(sky - x)), seed: i * 7.31 }];
+  }, []);
 }

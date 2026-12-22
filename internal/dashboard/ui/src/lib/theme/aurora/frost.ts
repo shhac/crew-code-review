@@ -1,4 +1,5 @@
 import { keepByKey, shareOut } from '../decor';
+import { dropAt, steepTo } from '../corners';
 import { clearRuns, type Ledge, type Obstacle, type Run } from '../floors';
 import { distance, type Segment } from '../pointer';
 import { hash } from '../seed';
@@ -32,7 +33,7 @@ export type Rime = { d: string; glints: Glint[] };
 
 export function rimeOn(id: number, f: Ledge, obstacles: readonly Obstacle[]): Rime {
   const runs = clearRuns(f, obstacles, CLEAR, { inset: INSET });
-  return { d: runs.map((r) => rimPath(id, r)).join(''), glints: runs.flatMap((r) => glintsOn(id, r)) };
+  return { d: runs.map((r) => rimPath(id, f, r)).join(''), glints: runs.flatMap((r) => glintsOn(id, r)) };
 }
 
 // The slots of a run spacing apart, for seeded decorations.
@@ -40,13 +41,25 @@ const slots = (r: Run, spacing: number) => Array.from({ length: Math.floor((r.hi
 
 // The rim along a run, and crystals in small seeded clusters, a fan of three,
 // rather than in a row, which would read as grass or stitching.
-function rimPath(id: number, r: Run): string {
+function rimPath(id: number, f: Ledge, r: Run): string {
   const clusters = slots(r, CLUSTER_SPACING).flatMap((i) => {
     const seed = id * 17 + Math.round(r.lo) + i * 5;
     if (hash(seed) < 0.35) return [];
     return [fan(r.lo + CLUSTER_SPACING * (i + 0.2 + 0.6 * hash(seed + 1)), 2 + (TALL - 2) * hash(seed + 2))];
   });
-  return `M${r.lo} -0.5H${r.hi}${clusters.join('')}`;
+  return `${rimAlong(f, r)}${clusters.join('')}`;
+}
+
+// The rim itself: a run that reaches an end of the ledge goes on round its
+// corner.
+function rimAlong(f: Ledge, r: Run): string {
+  const length = f.right - f.left, round = f.round ?? 0, step = 2;
+  if (!round) return `M${r.lo} -0.5H${r.hi}`;
+  const from = r.lo <= INSET + step ? steepTo(f) : r.lo;
+  const to = r.hi >= length - INSET - 2 * step ? length - steepTo(f) : r.hi;
+  const bend = (lo: number, hi: number) => Array.from({ length: Math.max(0, Math.ceil((hi - lo) / step)) }, (_, i) => lo + i * step);
+  const xs = [from, ...bend(from + step, Math.min(round, to)), ...bend(Math.max(from, length - round), to), to];
+  return `M${xs.map((x) => `${Number(x.toFixed(2))} ${Number((dropAt(f, x) - 0.5).toFixed(2))}`).join('L')}`;
 }
 
 // Three crystals from about x, the middle one h tall and upright, the outer

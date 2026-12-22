@@ -1,61 +1,78 @@
+import { dropAt, steepTo } from '../corners';
 import type { Ledge } from '../floors';
+import { clamp01 } from '../math';
+import { hash } from '../seed';
 
-export type Perch = { floor: number; x: number; dir: 1 | -1 };
-export type Sample = { x: number; depth: number };
+// drop is how far the card's surface is below its top line there, round a
+// corner; least what always stays there, banked against something.
+export type Sample = { x: number; depth: number; drop?: number; least?: number };
 export function footClearance(x: number, feet?: number | readonly number[]): number {
   const offsets = feet === undefined ? [] : typeof feet === 'number' ? [feet] : feet;
   const distance = Math.min(...offsets.map(foot => Math.abs(x - foot)));
-  return Math.max(0, Math.min(1, (distance - 10) / 4));
+  return clamp01((distance - 10) / 9);
 }
 
-// The bird model checks local text/control clearance before choosing or
-// traversing a perch. Whole-ledge room is only used to limit the snow height.
-// The headroom gate is the spider's, inherited when both shared one flag; it
-// stays at that value until a robin-sized one is chosen deliberately.
-const HEADROOM = 34;
-function eligible(f: Ledge, width: number, height: number, x: number): boolean {
-  const px = f.left + x;
-  return [f.left, f.right, f.y, width, height, x].every(Number.isFinite)
-    && f.headroom >= HEADROOM && f.y >= 42 && f.y <= height - 12
-    && x >= 24 && x <= f.right - f.left - 24 && px >= 24 && px <= width - 24;
+// Snow lies in rounded lumps that run into each other, as deep as a card's
+// gap or a heading's foot has room for.
+const DEEPEST = { card: 12, heading: 6 } as const;
+const LUMP_EVERY = 34;
+const WIDEST = 44;
+const EDGE = 3;
+// How much of the winter's snow it takes to bring a lump to its full height
+// once it starts to show.
+const HEAPING = 0.35;
+
+// Each lump's place, size, and how early the snow gives out there: its share
+// of the winter's snow, so a thaw leaves patches rather than a thinner line.
+function lumpsOn(id: number, length: number, amount: number) {
+  return Array.from({ length: Math.ceil((length + WIDEST) / LUMP_EVERY) }, (_, i) => {
+    const seed = id * 29 + i * 7;
+    const bare = hash(seed + 4) < 0.14;
+    const heaped = bare ? 0 : clamp01((amount * (1 + HEAPING) - hash(seed + 3)) / HEAPING);
+    return { at: LUMP_EVERY * (i + 0.2 + 0.6 * hash(seed)), half: 18 + (WIDEST - 18) * hash(seed + 1), height: heaped * (0.4 + 0.6 * hash(seed + 2)) };
+  }).filter((lump) => lump.height > 0);
 }
 
-// Retain a local offset while safe. Layout changes relocate without a journey.
-export function choosePerch(floors: ReadonlyMap<number, Ledge>, width: number, height: number, previous: Perch | null = null): Perch | null {
-  const held = previous && floors.get(previous.floor);
-  if (previous && held && eligible(held, width, height, previous.x)) return previous;
-  for (const [id, f] of floors) {
-    for (const dir of [1, -1] as const) {
-      const x = dir === 1 ? Math.max(24, 24 - f.left) : Math.min(f.right - f.left - 24, width - 24 - f.left);
-      if (eligible(f, width, height, x)) return { floor: id, x, dir };
-    }
-  }
-  return null;
-}
+export type Fall = {
+  // 0 none to 1 the winter's deepest.
+  amount?: number;
+  // How deep it may be at x, for whatever hangs over that spot.
+  clear?: (x: number) => number;
+  // The least there is at x, where it is banked against something.
+  bank?: (x: number) => number;
+};
 
 // Local sampling keeps the seeded shape fixed when a ledge scrolls or resizes.
-export function snowProfile(id: number, floor: Ledge, foot?: number | readonly number[]): Sample[] {
+export function snowProfile(id: number, floor: Ledge, { amount = 1, clear, bank }: Fall = {}): Sample[] {
   if (![floor.left, floor.right, floor.y].every(Number.isFinite) || Number.isNaN(floor.room)) return [];
-  const end = floor.right - floor.left - 8;
-  const cap = Math.min(floor.kind === 'heading' ? 3 : 7, 9, floor.room - 4);
-  if (end <= 8 || cap < 1) return [];
+  const start = Math.max(EDGE, steepTo(floor));
+  const end = floor.right - floor.left - start;
+  const most = Math.min(DEEPEST[floor.kind ?? 'card'], floor.room - 4);
+  const cap = most * (0.5 + 0.5 * amount);
+  if (end <= start || cap < 1 || amount <= 0) return [];
   const xs: number[] = [];
-  for (let x = 8; x < end; x += 2) xs.push(x);
+  for (let x = start; x < end; x += 2) xs.push(x);
   xs.push(end);
+  const lumps = lumpsOn(id, end, amount);
   return xs.map((x) => {
-    const phase = id * 1.71;
-    const wave = Math.sin(x / 39 + phase) + .35 * Math.sin(x / 17 + phase);
-    const gap = Math.max(0, Math.min(1, (wave + .45) * 3));
-    const taper = Math.min(1, (x - 8) / 12, (end - x) / 12);
-    const patch = footClearance(x, foot);
-    const depth = Math.min(cap, 3 + 4 * (.5 + .5 * Math.sin(x / 27 + phase))) * gap * taper * patch;
-    return { x, depth };
+    // Lumps joined by a high power's mean: the taller wins, softly.
+    const heaped = lumps.reduce((sum, { at, half, height }) => {
+      const across = (x - at) / half;
+      return Math.abs(across) >= 1 ? sum : sum + (height * (1 - across * across) ** 0.8) ** 4;
+    }, 0) ** 0.25;
+    const taper = Math.sqrt(clamp01(Math.min((x - start) / 9, (end - x) / 9)));
+    const banked = Math.min(most, bank?.(x) ?? 0);
+    const lying = Math.max(cap * Math.min(1, heaped), banked);
+    const depth = Math.min(lying, Math.max(0, clear?.(x) ?? Infinity)) * taper;
+    const drop = dropAt(floor, x);
+    return { x, depth, ...(drop && { drop }), ...(banked && { least: Math.min(banked, depth) }) };
   });
 }
 
 export function snowPath(samples: readonly Sample[]): string {
   if (!samples.length) return '';
-  return 'M' + samples.map((s) => `${s.x} ${-s.depth}`).join(' L') + ` L${samples[samples.length - 1].x} 0 L${samples[0].x} 0 Z`;
+  // Back along the surface it lies on: level but for the corners.
+  const last = samples.length - 1;
+  const under = samples.filter((s, i) => s.drop || i === 0 || i === last).reverse();
+  return 'M' + samples.map((s) => `${s.x} ${(s.drop ?? 0) - s.depth}`).join(' L') + under.map((s) => ` L${s.x} ${s.drop ?? 0}`).join('') + ' Z';
 }
-
-export const ROBIN = { width: 128 * .35, height: 112 * .35, anchorX: 64 * .35, anchorY: 102.1 * .35 };

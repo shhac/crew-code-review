@@ -8,11 +8,12 @@ import { coveredContent, watchFrames, type Drawn } from './content';
 
 // The fixture pins dashboard.theme to none; this pretends the daemon
 // resolved a set, as it would by the calendar or by config.
-export async function serveTheme(page: Page, active: string) {
+export async function serveTheme(page: Page, active: string, day = '') {
   await page.route('**/api/config', async (route) => {
     const response = await route.fetch();
     const config = await response.json();
     config.theme = active;
+    config.theme_day = day;
     await route.fulfill({ response, json: config });
   });
 }
@@ -24,12 +25,17 @@ export const WIDTHS: readonly Width[] = [1440, 1024, 390];
 
 export type SeasonalSet = {
   theme: string;
+  // Winter is one scene that changes with the day, so it is held to the
+  // contract on several of them; a set without one is the same all month.
+  day?: string;
   // The overlay's own attribute, as a selector.
   overlay: string;
   shelf: string;
   accent: string;
   // Each animal's rig carries `data-<animal>="<mode>"`.
   animal: string;
+  // Where the mode is, if not in that (`data-robin` says which robin).
+  mode?: string;
   // What an animal's drawing is made of, for coveredContent.
   drawn: string;
   // Ledge decorations that are always there once the page is placed.
@@ -58,11 +64,21 @@ export type SeasonalSet = {
   cue?: { name: string; flying: string; back?: number };
 };
 
+// What winter draws on the page besides its animals, whichever of it a day
+// has. The drift on a card's corner has a check of its own (winter.spec.ts):
+// it wraps round the corner, so no box describes it.
+const WINTER: Pick<SeasonalSet, 'overlay' | 'shelf' | 'drawn' | 'settle' | 'parts'> = {
+  overlay: '[data-species]', shelf: '.winter-shelf', drawn: 'image:not([visibility="hidden"])', settle: 700,
+  parts: [['[data-snow]', 'path'], ['.rime', 'path'], ['[data-icicle]', 'path'], ['[data-flower]', 'image'], ['[data-plant]', 'path, ellipse'], ['.petal', 'path']],
+};
+const ROBINS = { animal: 'robin', mode: 'data-action', still: 'idle', min: { 1440: 2, 1024: 2, 390: 0 } } as const;
+const guest = (animal: string) => [`[data-${animal}]`, 'image'] as const;
+
 export const SETS: readonly SeasonalSet[] = [
-  {
-    theme: 'aurora', overlay: '[data-aurora]', shelf: '.aurora-shelf', accent: 'rgb(114, 224, 207)',
-    animal: 'fox', drawn: 'image', decoration: '.rime', parts: [], min: { 1440: 2, 1024: 2, 390: 2 }, still: 'asleep', settle: 400,
-  },
+  { ...WINTER, ...ROBINS, theme: 'christmas', accent: 'rgb(212, 197, 161)', decoration: '[data-snow]' },
+  { ...WINTER, ...ROBINS, theme: 'aurora', day: '01-04', accent: 'rgb(159, 212, 186)', decoration: '[data-snow]', parts: [...WINTER.parts, guest('fox')] },
+  { ...WINTER, theme: 'aurora', accent: 'rgb(114, 224, 207)', animal: 'fox', decoration: '.rime', min: { 1440: 2, 1024: 2, 390: 2 }, still: 'asleep' },
+  { ...WINTER, ...ROBINS, theme: 'valentine', day: '02-03', accent: 'rgb(185, 180, 194)', decoration: '[data-flower]', parts: [...WINTER.parts, guest('fox')] },
   {
     // The hedgehogs come out of the woodpile one by one once the page is still.
     // Where the home has no room to walk (metrics at 1024 and narrower) they
@@ -75,11 +91,13 @@ export const SETS: readonly SeasonalSet[] = [
     // the heading band beside the page's title, and how many fit there is up
     // to how wide the font sets the title: beside "Review history" Linux's
     // DejaVu Sans leaves room for one, macOS's system font usually for two.
-    theme: 'valentine', overlay: '[data-valentine]', shelf: '.valentine-shelf', accent: 'rgb(244, 143, 184)',
+    ...WINTER, theme: 'valentine', accent: 'rgb(244, 143, 184)',
     animal: 'cupid', drawn: 'image, path', decoration: '.petal',
-    parts: [['.petal', 'path'], ['[data-arrow] path', 'path'], ['[data-heart]', 'path']],
-    min: { 1440: 2, 1024: 2, 390: 1 }, still: 'hover', settle: 400,
+    parts: [...WINTER.parts, ['[data-arrow] path', 'path'], ['[data-heart]', 'path']],
+    min: { 1440: 2, 1024: 2, 390: 1 }, still: 'hover',
   },
+  { ...WINTER, ...ROBINS, theme: 'valentine', day: '02-18', accent: 'rgb(239, 147, 166)', decoration: '[data-flower]', parts: [...WINTER.parts, guest('hare')] },
+  { ...WINTER, theme: 'valentine', day: '02-26', accent: 'rgb(226, 157, 118)', animal: 'hare', decoration: '[data-plant]', min: { 1440: 2, 1024: 2, 390: 2 }, still: 'sit' },
   {
     theme: 'hares', overlay: '[data-hares]', shelf: '.hares-shelf', accent: 'rgb(223, 160, 106)',
     animal: 'hare', drawn: 'image', decoration: '[data-plant]', parts: [['[data-plant]', 'path, ellipse']],
@@ -133,6 +151,10 @@ export const SETS: readonly SeasonalSet[] = [
     min: { 1440: 2, 1024: 2, 390: 1 }, still: 'scan', settle: 400, cue: { name: 'scatter', flying: '[data-crow="depart"]', back: 1 },
   },
 ];
+
+export const titleOf = (set: SeasonalSet) => [set.theme, set.day].filter(Boolean).join(' ');
+export const queryOf = (set: SeasonalSet) => (set.day ? `theme-day=${set.day}` : `theme=${set.theme}`);
+const modeAttribute = (set: SeasonalSet) => set.mode ?? `data-${set.animal}`;
 
 export const ROUTES = ['/', '/history', '/metrics', '/leaderboard', '/config', '/prompt', '/logs'];
 
@@ -241,11 +263,11 @@ export function landsOnDecoration(target: Locator, set: SeasonalSet) {
 // drawing, and the drawing of its always-there decoration.
 export async function sceneOf(page: Page, set: SeasonalSet) {
   return {
-    animals: await animals(page, set).evaluateAll((els, animal) =>
-      els.map((el) => [el.getAttribute(`data-${animal}`), el.getAttribute('data-pose'), el.getBoundingClientRect().toJSON(), el.innerHTML]), set.animal),
+    animals: await animals(page, set).evaluateAll((els, mode) =>
+      els.map((el) => [el.getAttribute(mode), el.getAttribute('data-pose'), el.getBoundingClientRect().toJSON(), el.innerHTML]), modeAttribute(set)),
     decoration: await page.locator(`${set.overlay} ${set.decoration}`).evaluateAll((els) => els.slice(0, 20).map((el) => el.outerHTML)),
   };
 }
 
 export const modesOf = (page: Page, set: SeasonalSet) =>
-  animals(page, set).evaluateAll((els, animal) => [...new Set(els.map((el) => el.getAttribute(`data-${animal}`)))], set.animal);
+  animals(page, set).evaluateAll((els, mode) => [...new Set(els.map((el) => el.getAttribute(mode)))], modeAttribute(set));
