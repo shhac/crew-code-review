@@ -49,10 +49,11 @@ jobs:
       # The store's DuckDB round-trips (hold-upsert CASE, Promote, queue
       # ordering) only run under the integration tag and self-skip without
       # the duckdb CLI; the version check above keeps that dependency loud
-      # so the queue's most intricate SQL is actually exercised in CI. Only
-      # the store package runs here: review/discover
-      # integration tests need codex/gh auth, which CI doesn't have.
-      - run: go test ./internal/store/ -count=1 -tags=integration
+      # so the queue's most intricate SQL is actually exercised in CI. The
+      # CLI's tagged tests need only DuckDB too. The rest do not run here:
+      # review/discover integration tests need codex/gh auth, which CI doesn't
+      # have.
+      - run: go test ./internal/store/ ./internal/cli/ -count=1 -tags=integration
       - uses: golangci/golangci-lint-action@v9
         with:
           version: latest

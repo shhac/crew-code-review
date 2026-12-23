@@ -27,7 +27,7 @@ test-race:
 # Drives the real codex CLI (needs codex on PATH + auth; spends quota) and, if
 # CREW_CODE_REVIEW_TEST_REPO is set, live gh discovery against that repo.
 test-integration:
-	go test ./internal/review/ ./internal/discover/ ./internal/store/ ./internal/usage/ -count=1 -tags=integration -v -timeout 10m
+	go test ./internal/review/ ./internal/discover/ ./internal/store/ ./internal/cli/ ./internal/usage/ -count=1 -tags=integration -v -timeout 10m
 
 lint:
 	golangci-lint run ./...
