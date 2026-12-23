@@ -62,10 +62,14 @@ export function watchPage(changed: () => void, last: () => { scene: PageMap; at:
 
 // What a scene on the page's ledges does at each point of the shared cycle.
 export type LedgeScene = {
+  // What of the page is this scene's; all of it, if left out. Asked at every
+  // measurement, since the day can change the answer.
+  view?(page: PageMap): PageMap;
   // Reduced motion switched on (true) or off, before the page is remeasured.
   motion(reduced: boolean): void;
-  // A fresh measurement, the one before it, and the frame's time.
-  measured(page: PageMap, previous: PageMap, time: number): void;
+  // A fresh measurement, what of it is the scene's and whether that is as it
+  // was, and the frame's time.
+  measured(page: PageMap, its: { view: PageMap; same: boolean }, time: number): void;
   // Every frame. While moving, step carries the time since the last frame
   // (at most 100ms, so a stalled tab does not leap) and the cursor. What it
   // gives back is how long (ms) it can go undrawn: nothing in it is quick.
@@ -88,6 +92,7 @@ const EARLY = 4;
 export function ledgeScene(scene: LedgeScene): () => void {
   const pointer = pointerTracker();
   let page: PageMap = { floors: new Map(), obstacles: [], width: 0, height: 0 };
+  let viewed = page;
   let cursor: Cursor | null = null;
   let reduced: boolean | null = null, dirty = true, measuredAt = -Infinity, last = performance.now(), due = -Infinity;
   const forget = () => { pointer.reset(); cursor = null; };
@@ -95,10 +100,11 @@ export function ledgeScene(scene: LedgeScene): () => void {
     if (!dirty && still === reduced && time < due - EARLY && !(cursor && cursor.at > last)) return;
     if (still !== reduced) { reduced = still; scene.motion(still); dirty = true; }
     if (dirty) {
-      const previous = page;
+      const before = viewed;
       page = measureShared(time);
+      viewed = scene.view?.(page) ?? page;
       dirty = false; measuredAt = performance.now();
-      scene.measured(page, previous, time);
+      scene.measured(page, { view: viewed, same: samePage(viewed, before) }, time);
     }
     if (still) { scene.frame(time, null); return; }
     const dt = Math.min(100, time - last);
@@ -123,18 +129,20 @@ export function ledgeScene(scene: LedgeScene): () => void {
 export type About = 'troupe' | 'alone' | null;
 
 // How a layer's troupe of animals is made, kept and stilled. scene is what
-// they are placed against: the page map, or what a layer makes of it.
+// they are placed against: the page map, or what a layer makes of it. alone:
+// just the one, come as a guest.
 type TroupeModel<T, S> = {
-  create(scene: S, now: number, rand: Rand): T;
+  create(scene: S, now: number, rand: Rand, how: { alone: boolean }): T;
   reconcile(group: T, scene: S, now: number, rand: Rand): T;
-  resting(scene: S, previous: T | null): T;
+  resting(scene: S, previous: T | null, how: { alone: boolean }): T;
   // Entering reduced motion starts afresh too, rather than stilling these
   // ones where they are.
   freshOnEnter?: boolean;
 };
 
 // The troupe's part in the ledge scene's cycle, the same for every layer.
-export function placeTroupe<T, S>(model: TroupeModel<T, S>, rand: Rand = Math.random) {
+export function placeTroupe<T, S>(model: TroupeModel<T, S>, { about = 'troupe', rand = Math.random }: { about?: About; rand?: Rand } = {}) {
+  const how = { alone: about === 'alone' };
   return {
     // Leaving reduced motion brings a fresh troupe; entering it keeps this
     // one, which place then stills where it is.
@@ -143,8 +151,8 @@ export function placeTroupe<T, S>(model: TroupeModel<T, S>, rand: Rand = Math.ra
     // resting troupe is placed here with everything else. same: the page is
     // as it was, so the troupe stays as it is.
     place(current: T | null, scene: S, same: boolean, time: number, reduced: boolean): T {
-      if (reduced) return model.resting(scene, current);
-      if (!current) return model.create(scene, time, rand);
+      if (reduced) return model.resting(scene, current, how);
+      if (!current) return model.create(scene, time, rand, how);
       return same ? current : model.reconcile(current, scene, time, rand);
     },
   };

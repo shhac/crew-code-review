@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PageMap } from '../floors';
 import { dashboardPage, MAIN, seeded } from '../test-scene';
 import { bankOf, DRIFT, driftOf } from './art';
-import { dayIndex, yearAt } from './calendar';
+import { dayIndex, yearAt, type Year } from './calendar';
 import { melting, reconcileFerns, standing, warmFerns } from './ferns';
 import { reconcileFlowers, shownAs, type Flower } from './flowers';
 import { picturesOf, liveOf } from './kits';
@@ -129,17 +129,20 @@ describe('the bank', () => {
 
 describe('what a day loads', () => {
   it('is only what is out on it', () => {
-    const names = (date: string) => partsOf(on(date)).map((p) => p.key.split(' ')[0]);
-    expect(names('12-24')).toEqual([]);
+    const out = (year: Year) => Object.values(partsOf(year)).flat();
+    const names = (date: string) => out(on(date)).map((p) => p.key.split(' ')[0]);
+    expect(names('12-24')).toEqual(['robins']);
     expect(names('08-12')).toEqual(['sand']);
     expect(names('10-31')).toEqual(['embers', 'webs']);
-    expect(Math.max(...every.map((year) => partsOf(year).length))).toBeLessThanOrEqual(4);
+    expect(Math.max(...every.map((year) => out(year).length))).toBeLessThanOrEqual(4);
   });
 
   it('has somebody to draw every animal and every kit', () => {
-    const others = ['robins', 'foxes', 'cupids', 'hares'];
     for (const year of every) {
-      if (!others.includes(year.species)) expect(partsOf(year).filter((p) => p.animals === 'troupe'), year.species).toHaveLength(1);
+      const { under, over } = partsOf(year);
+      const drawn = [...under, ...over].map((p) => p.animals);
+      expect(drawn.filter((a) => a === 'troupe'), year.species).toHaveLength(1);
+      expect(drawn.filter((a) => a === 'alone'), `${year.guest}`).toHaveLength(year.guest ? 1 : 0);
       expect(year.kit === 'none' || liveOf(year.kit) !== null || picturesOf(year.kit).length > 0).toBe(true);
     }
   });

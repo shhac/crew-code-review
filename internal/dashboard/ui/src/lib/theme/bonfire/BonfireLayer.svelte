@@ -3,7 +3,7 @@
   // hedgehogs sharing a small unlit woodpile on one of them, well away from
   // the bonfire on the rail. The layer takes no pointer events.
   import { onMount } from 'svelte';
-  import { samePage, type Ledge, type PageMap } from '../floors';
+  import type { Ledge, PageMap } from '../floors';
   import { ledgeScene, placeTroupe, restOf, type About } from '../layout';
   import type { Cursor } from '../pointer';
   import { easeGazes } from '../rig/gaze';
@@ -52,13 +52,13 @@
   const RESTING: ReadonlySet<string> = new Set(['hidden', 'peek', 'sniff', 'curled']);
 
   onMount(() => ledgeScene({
+    view: (page) => view(page),
     motion(still) { reduced = still; group = troupe.motion(group, still); },
-    measured(page, _previous, time) {
-      const before = scene;
-      scene = view(page);
+    measured(page, its, time) {
+      scene = its.view;
       floors = page.floors;
       embers = reconcileEmbers(floors, embers, amount);
-      group = animals && troupe.place(group, scene, samePage(scene, before), time, reduced);
+      group = animals && troupe.place(group, scene, its.same, time, reduced);
     },
     frame(time, step) {
       now = time;

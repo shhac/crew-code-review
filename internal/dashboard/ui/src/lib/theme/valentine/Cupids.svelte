@@ -6,7 +6,7 @@
   import { onMount } from 'svelte';
   import { airOf, around, type Air } from '../air';
   import { debugOn } from '../cue';
-  import { samePage, type Ledge, type PageMap } from '../floors';
+  import type { Ledge, PageMap } from '../floors';
   import { onInterest } from '../interest';
   import { ledgeScene, placeTroupe, restOf } from '../layout';
   import { strokeSpeed } from '../pointer';
@@ -46,13 +46,13 @@
     // The first arrow soon enough for someone only looking in to see it.
     let opening = performance.now() + between(Math.random, 2000, 4000);
     const stop = ledgeScene({
+      view: (measured) => view(measured),
       motion(still) { reduced = still; group = troupe.motion(group, still); },
-      measured(measured, _previous, time) {
-        const before = page;
-        page = view(measured);
+      measured(_measured, its, time) {
+        page = its.view;
         floors = page.floors;
         air = airOf(page, SPOT);
-        group = troupe.place(group, air, samePage(page, before), time, reduced);
+        group = troupe.place(group, air, its.same, time, reduced);
       },
       frame(time, step) {
         now = time;

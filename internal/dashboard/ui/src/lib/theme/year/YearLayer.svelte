@@ -38,28 +38,14 @@
 </script>
 
 <!-- Under the rest, whose bank and flowers stand in what these lay down. -->
-{#each parts as part (part.key)}
+{#each parts.under as part (part.key)}
   {#await part.load() then { default: Part }}<Part amount={part.amount} animals={part.animals} view={part.animals === 'alone' ? guest : host} />{/await}
 {/each}
 <div class="seasonal-overlay" aria-hidden="true" data-species={year.species} data-guest={year.guest ?? undefined}>
   <Geometry floors={page.floors} />
   <Ground {year} {setting} seed={$season.seed} {lively} bind:page />
   <Landmark {year} {setting} />
-  <!-- Any of the animals changing, these are placed afresh. -->
-  {#key `${year.species} ${year.guest}`}
-    {#if year.guest === 'fox'}
-      {#await import('../aurora/Foxes.svelte') then { default: Foxes }}<Foxes view={guest} alone />{/await}
-    {:else if year.guest === 'hare'}
-      {#await import('../hares/HareTroupe.svelte') then { default: Hares }}<Hares view={guest} alone />{/await}
-    {/if}
-    {#if year.species === 'robins'}
-      {#await import('../christmas/Robins.svelte') then { default: Robins }}<Robins view={host} {clock} {random} {lively} />{/await}
-    {:else if year.species === 'foxes'}
-      {#await import('../aurora/Foxes.svelte') then { default: Foxes }}<Foxes view={host} />{/await}
-    {:else if year.species === 'cupids'}
-      {#await import('../valentine/Cupids.svelte') then { default: Cupids }}<Cupids view={host} />{/await}
-    {:else if year.species === 'hares'}
-      {#await import('../hares/HareTroupe.svelte') then { default: Hares }}<Hares view={host} />{/await}
-    {/if}
-  {/key}
+  {#each parts.over as part (part.key)}
+    {#await part.load() then { default: Part }}<Part animals={part.animals} view={part.animals === 'alone' ? guest : host} {clock} {random} {lively} />{/await}
+  {/each}
 </div>

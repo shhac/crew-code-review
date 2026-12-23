@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PageMap } from './floors';
-import { CALM, ledgeScene, observeLayout, placeTroupe, restOf, type LedgeScene } from './layout';
+import { CALM, ledgeScene, observeLayout, placeTroupe, restOf, type About, type LedgeScene } from './layout';
 
 afterEach(() => vi.unstubAllGlobals());
 it('observes dashboard changes passively and removes every subscription', () => {
@@ -48,16 +48,21 @@ it('observes dashboard changes passively and removes every subscription', () => 
 describe('placeTroupe', () => {
   // A troupe that records how it came to be.
   type Made = { how: string; from?: Made | null };
-  const troupe = (freshOnEnter?: boolean) => placeTroupe<Made, string>({
-    create: (scene, now, rand) => ({ how: `created on ${scene} at ${now} with ${rand()}` }),
+  const troupe = (freshOnEnter?: boolean, about?: About) => placeTroupe<Made, string>({
+    create: (scene, now, rand, { alone }) => ({ how: `created ${alone ? 'alone ' : ''}on ${scene} at ${now} with ${rand()}` }),
     reconcile: (group, scene) => ({ how: `reconciled on ${scene}`, from: group }),
-    resting: (scene, previous) => ({ how: `resting on ${scene}`, from: previous }),
+    resting: (scene, previous, { alone }) => ({ how: `resting ${alone ? 'alone ' : ''}on ${scene}`, from: previous }),
     freshOnEnter,
-  }, () => 0.5);
+  }, { about, rand: () => 0.5 });
   const there = { how: 'there' };
 
   it('places a fresh troupe when there is none', () => {
     expect(troupe().place(null, 'a', true, 7, false)).toEqual({ how: 'created on a at 7 with 0.5' });
+  });
+
+  it('says whether it is one come as a guest', () => {
+    expect(troupe(false, 'alone').place(null, 'a', true, 7, false)).toEqual({ how: 'created alone on a at 7 with 0.5' });
+    expect(troupe(false, 'alone').place(there, 'a', true, 7, true)).toEqual({ how: 'resting alone on a', from: there });
   });
 
   it('keeps the troupe as it is on the same page, and reconciles it on a changed one', () => {
@@ -81,7 +86,7 @@ describe('placeTroupe', () => {
 describe('ledgeScene', () => {
   // A page with nothing on it, a frame clock to run by hand, and the
   // window's listeners to fire.
-  function stage(rest = 0) {
+  function stage(rest = 0, own: Partial<LedgeScene> = {}) {
     const frames = new Map<number, FrameRequestCallback>();
     let id = 0;
     const listeners = new Map<string, (e: unknown) => void>();
@@ -104,6 +109,7 @@ describe('ledgeScene', () => {
       measured: (page: PageMap) => seen.push(`measured ${page.width}`),
       frame: (_, step) => { seen.push('frame'); steps.push(step && { cursor: step.cursor }); return rest; },
       stroke: () => seen.push('stroke'),
+      ...own,
     };
     const stop = ledgeScene(scene);
     const run = (time: number) => {
@@ -121,6 +127,22 @@ describe('ledgeScene', () => {
     const s = stage();
     s.run(16);
     expect(s.seen).toEqual(['motion false', 'measured 1000', 'frame']);
+    s.stop();
+  });
+
+  it('gives a scene its own part of the page, and says when that is as it was', () => {
+    const its: { width: number; same: boolean }[] = [];
+    const part = { of: 1000 };
+    const s = stage(0, {
+      view: (page) => ({ ...page, width: page.width - part.of }),
+      measured: (page, { view, same }) => { its.push({ width: view.width, same }); expect(page.width).toBe(1000); },
+    });
+    s.run(16);
+    s.fire('resize'); s.run(32);
+    part.of = 400;
+    s.fire('resize'); s.run(48);
+    s.fire('resize'); s.run(64);
+    expect(its).toEqual([{ width: 0, same: false }, { width: 0, same: true }, { width: 600, same: false }, { width: 600, same: true }]);
     s.stop();
   });
 

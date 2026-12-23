@@ -7,7 +7,7 @@
   import { fitsAir } from '../air';
   import { cueOf, debugOn } from '../cue';
   import { pageAt } from '../ledges';
-  import { samePage, type Ledge, type PageMap } from '../floors';
+  import type { Ledge, PageMap } from '../floors';
   import { ledgeScene, placeTroupe, restOf, type About } from '../layout';
   import Rig from '../rig/Rig.svelte';
   import { easeGazes } from '../rig/gaze';
@@ -75,11 +75,7 @@
 
   // Leaving reduced motion brings a fresh family; entering it keeps these
   // where they stand.
-  const alone = animals === 'alone';
-  const troupe = placeTroupe<Crows, Field>({
-    create: (f, time, rand) => createCrows(f, time, rand, { alone }), reconcile: reconcileCrows,
-    resting: (f, previous) => restingCrows(f, previous, { alone }),
-  });
+  const troupe = placeTroupe({ create: createCrows, reconcile: reconcileCrows, resting: restingCrows }, { about: animals });
 
   // Each head turns toward a cursor near enough, eased; flying, it looks
   // ahead.
@@ -96,16 +92,16 @@
   const RESTING: ReadonlySet<string> = new Set(['away', 'scan', 'wary']);
 
   onMount(() => ledgeScene({
+    view: (measured) => view(measured),
     motion(still) { reduced = still; group = troupe.motion(group, still); },
-    measured(measured, _previous, time) {
-      const before = page;
-      page = view(measured);
+    measured(measured, its, time) {
+      page = its.view;
       floors = measured.floors;
       chaff = reconcileChaff(floors, measured.obstacles, chaff, amount);
       if (!animals) return;
       field = fieldOf(page, chaff);
       const fresh = !group;
-      group = troupe.place(group, field, samePage(page, before), time, reduced);
+      group = troupe.place(group, field, its.same, time, reduced);
       if (fresh) placedAt = time;
     },
     frame(time, step) {

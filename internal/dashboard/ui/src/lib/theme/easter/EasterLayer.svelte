@@ -5,7 +5,7 @@
   // events, and the hunt is never stored: a reload starts a new one. The
   // rabbits are about for longer than there are eggs to find.
   import { onMount } from 'svelte';
-  import { samePage, type Ledge, type PageMap } from '../floors';
+  import type { Ledge, PageMap } from '../floors';
   import { ledgeScene, placeTroupe, restOf, type About } from '../layout';
   import type { Cursor } from '../pointer';
   import { easeGazes } from '../rig/gaze';
@@ -57,11 +57,7 @@
 
   // Leaving reduced motion lets fresh rabbits loose; entering it sits these
   // ones where they are.
-  const alone = animals === 'alone';
-  const troupe = placeTroupe<Rabbits, PageMap>({
-    create: (page, time, rand) => createRabbits(page, time, rand, { alone }), reconcile: reconcileRabbits,
-    resting: (page, previous) => restingRabbits(page, previous, { alone }),
-  });
+  const troupe = placeTroupe({ create: createRabbits, reconcile: reconcileRabbits, resting: restingRabbits }, { about: animals });
 
   // Each head turns toward a cursor close by, eased so it never snaps.
   function look(rabbits: readonly Rabbit[], cursor: Cursor | null, dt: number): ReadonlyMap<number, number> {
@@ -96,13 +92,13 @@
   const RESTING: ReadonlySet<string> = new Set(['sit', 'alert', 'away']);
 
   onMount(() => ledgeScene({
+    view: (page) => view(page),
     motion(still) { reduced = still; group = troupe.motion(group, still); },
-    measured(page, _previous, time) {
-      const before = scene;
-      scene = view(page);
+    measured(page, its, time) {
+      scene = its.view;
       floors = page.floors;
       hunt = amount > 0 ? hideEggs(hunt, scene) : NO_HUNT;
-      group = animals && troupe.place(group, scene, samePage(scene, before), time, reduced);
+      group = animals && troupe.place(group, scene, its.same, time, reduced);
       brand = measureBrand();
     },
     frame(time, moving) {

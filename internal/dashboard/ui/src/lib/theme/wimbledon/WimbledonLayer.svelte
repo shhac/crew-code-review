@@ -5,7 +5,7 @@
   // cards side by side. The layer takes no pointer events: a hovering
   // cursor volleys the ball and startles the birds, a click never does.
   import { onMount } from 'svelte';
-  import { samePage, type Ledge, type PageMap } from '../floors';
+  import type { Ledge, PageMap } from '../floors';
   import { cueOf } from '../cue';
   import { ledgeScene, placeTroupe, restOf, type About } from '../layout';
   import { strokeSpeed, type Point, type Segment } from '../pointer';
@@ -28,7 +28,7 @@
   export let view: (page: PageMap) => PageMap = (page) => page;
   const CUE = cueOf(['sweep', 'rally'] as const);
   // The lines are at their brightest for the fortnight itself.
-  const how = { tennis: amount >= 1, alone: animals === 'alone' };
+  const tennis = amount >= 1;
 
   let floors: ReadonlyMap<number, Ledge> = new Map();
   let lines: ReadonlyMap<number, Lines> = new Map();
@@ -46,10 +46,10 @@
   const LOOKING = new Set(['stand', 'alert']);
 
   const troupe = placeTroupe<Play, Summer>({
-    create: (s, time, rand) => createPlay(s, time, rand, CUE, how),
-    reconcile: (p, s, time, rand) => reconcilePlay(p, s, time, rand),
-    resting: (s, previous) => restingPlay(s, previous, now, how.alone),
-  });
+    create: (s, time, rand, { alone }) => createPlay(s, time, rand, CUE, { tennis, alone }),
+    reconcile: reconcilePlay,
+    resting: (s, previous, { alone }) => restingPlay(s, previous, now, alone),
+  }, { about: animals });
 
   $: page = summer?.page ?? null;
   $: pigeons = play && page ? play.flock.pigeons.flatMap((p) => {
@@ -65,21 +65,17 @@
     return f ? specksOf(c, now).map((s) => ({ ...s, x: f.left + s.x, y: f.y + s.y })) : [];
   }) : [];
 
-  const measure = (measured: PageMap) => {
-    floors = measured.floors;
-    lines = amount > 0 ? chalkLines(floors, measured.obstacles) : new Map();
-    summer = summerOf(view(measured));
-  };
-
   // Doing nothing quick.
   const RESTING: ReadonlySet<string> = new Set(['stand', 'alert', 'away']);
 
   onMount(() => ledgeScene({
+    view: (measured) => view(measured),
     motion(still) { reduced = still; play = troupe.motion(play, still); },
-    measured(measured, _previous, time) {
-      const before = summer?.page;
-      measure(measured);
-      play = animals && summer && troupe.place(play, summer, !!before && samePage(summer.page, before), time, reduced);
+    measured(measured, its, time) {
+      floors = measured.floors;
+      lines = amount > 0 ? chalkLines(floors, measured.obstacles) : new Map();
+      summer = summerOf(its.view);
+      play = animals && troupe.place(play, summer, its.same, time, reduced);
     },
     frame(time, step) {
       now = time;

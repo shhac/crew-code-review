@@ -7,7 +7,7 @@
   // The layer takes no pointer events.
   import { onMount } from 'svelte';
   import { cueOf, debugOn } from '../cue';
-  import { samePage, type Box, type Ledge, type PageMap } from '../floors';
+  import type { Box, Ledge, PageMap } from '../floors';
   import { ledgeScene, placeTroupe, type About } from '../layout';
   import type { Cursor } from '../pointer';
   import { easeGazes, gazeFrom } from '../rig/gaze';
@@ -86,15 +86,15 @@
 
   onMount(() => {
     const stopScene = ledgeScene({
+      view: (measured) => view(measured),
       motion(still) { reduced = still; group = troupe.motion(group, still); },
-      measured(measured, _previous, time) {
-        const before = page;
-        page = view(measured);
+      measured(measured, its, time) {
+        page = its.view;
         floors = measured.floors;
         wood = growMoss(floors, measured.obstacles, amount);
         if (!animals) return;
         const railed = railNow(measured);
-        const same = samePage(page, before) && sameRail(railed, rail);
+        const same = its.same && sameRail(railed, rail);
         rail = railed;
         railStale = false;
         meadow = meadowFor();

@@ -4,7 +4,7 @@
   // eyeing the cursor and swooping at one left still. The layer takes no
   // pointer events.
   import { onMount } from 'svelte';
-  import { samePage, type Ledge, type Obstacle, type PageMap } from '../floors';
+  import type { Ledge, Obstacle, PageMap } from '../floors';
   import { cueOf, debugOn } from '../cue';
   import { ledgeScene, placeTroupe, restOf, type About } from '../layout';
   import type { Cursor, Point } from '../pointer';
@@ -75,11 +75,7 @@
 
   // Leaving reduced motion brings fresh gulls; entering it stands these
   // ones where they are (or where a flier was landing).
-  const alone = animals === 'alone';
-  const troupe = placeTroupe<Gulls, PageMap>({
-    create: (page, time, rand) => createGulls(page, time, rand, { alone }), reconcile: reconcileGulls,
-    resting: (page, previous) => restingGulls(page, previous, { alone }),
-  });
+  const troupe = placeTroupe({ create: createGulls, reconcile: reconcileGulls, resting: restingGulls }, { about: animals });
 
   const curve = (c: { from: Point; c1: Point; c2: Point; to: Point }) => `M${c.from.x} ${c.from.y}C${c.c1.x} ${c.c1.y} ${c.c2.x} ${c.c2.y} ${c.to.x} ${c.to.y}`;
 
@@ -87,13 +83,13 @@
   const RESTING: ReadonlySet<string> = new Set(['away', 'stand', 'eye']);
 
   onMount(() => ledgeScene({
+    view: (page) => view(page),
     motion(still) { reduced = still; group = troupe.motion(group, still); },
-    measured(page, _previous, time) {
-      const before = scene;
-      scene = view(page);
+    measured(page, its, time) {
+      scene = its.view;
       floors = page.floors;
       obstacles = page.obstacles;
-      group = animals && troupe.place(group, scene, samePage(scene, before), time, reduced);
+      group = animals && troupe.place(group, scene, its.same, time, reduced);
     },
     frame(time, step) {
       now = time;

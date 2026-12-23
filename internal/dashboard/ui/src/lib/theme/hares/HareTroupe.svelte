@@ -2,17 +2,17 @@
   // The hares themselves, grazing, boxing and chasing ledge to ledge, or one
   // alone among other animals.
   import { onMount } from 'svelte';
-  import { samePage, type PageMap } from '../floors';
-  import { ledgeScene, placeTroupe, restOf } from '../layout';
+  import type { PageMap } from '../floors';
+  import { ledgeScene, placeTroupe, restOf, type About } from '../layout';
   import type { Cursor } from '../pointer';
   import { easeGazes } from '../rig/gaze';
   import Rig from '../rig/Rig.svelte';
   import { gazeAt, hareRig } from './hare-rig';
   import { createHares, hareViews, reconcileHares, restingHares, stepHares, type HareView, type Hares } from './hares';
 
-  // What of the page is theirs.
+  // Whether it is all of them or one, and what of the page is theirs.
+  export let animals: About = 'troupe';
   export let view: (page: PageMap) => PageMap = (page) => page;
-  export let alone = false;
 
   let scene: PageMap = { floors: new Map(), obstacles: [], width: 0, height: 0 };
   let group: Hares | null = null;
@@ -33,21 +33,17 @@
 
   // Leaving reduced motion brings fresh hares; entering it sits these ones
   // where they are.
-  const troupe = placeTroupe<Hares, PageMap>({
-    create: (page, time, rand) => createHares(page, time, rand, { alone }),
-    reconcile: reconcileHares,
-    resting: (page, previous) => restingHares(page, previous, { alone }),
-  });
+  const troupe = placeTroupe({ create: createHares, reconcile: reconcileHares, resting: restingHares }, { about: animals });
 
   // Doing nothing quick.
   const RESTING: ReadonlySet<string> = new Set(['graze', 'sit', 'standoff']);
 
   onMount(() => ledgeScene({
+    view: (page) => view(page),
     motion(still) { reduced = still; group = troupe.motion(group, still); },
-    measured(page, _previous, time) {
-      const before = scene;
-      scene = view(page);
-      group = troupe.place(group, scene, samePage(scene, before), time, reduced);
+    measured(_page, its, time) {
+      scene = its.view;
+      group = troupe.place(group, scene, its.same, time, reduced);
     },
     frame(time, step) {
       now = time;
