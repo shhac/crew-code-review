@@ -2,6 +2,7 @@ package config
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -139,6 +140,76 @@ func TestRepoExcludePathsReplace(t *testing.T) {
 	}
 	if got := c.ExcludePaths("owner/other"); len(got) != 1 || got[0] != "global/**" {
 		t.Errorf("ExcludePaths = %v, want the global list", got)
+	}
+}
+
+// An empty list is a setting: a repo can want nothing excluded where the
+// global policy excludes something. The hash proves it is the same policy as
+// never having had a list.
+func TestRepoCanClearTheGlobalExcludePaths(t *testing.T) {
+	var c Config
+	doc := `{"scoring":{"exclude_paths":["b/**","a/**"],"repos":{"owner/name":{"exclude_paths":[]}}}}`
+	if err := json.Unmarshal([]byte(doc), &c); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.ResolveScoring("owner/name"); len(got.ExcludePaths) != 0 || got.Hash() != score.DefaultRules().Hash() {
+		t.Errorf("rules = %+v, want the shipped defaults with nothing excluded", got)
+	}
+	if got := c.ResolveScoring("owner/other").ExcludePaths; !slices.Equal(got, []string{"a/**", "b/**"}) {
+		t.Errorf("ExcludePaths = %v, want the global list, sorted", got)
+	}
+	if got := c.Scoring.ExcludePaths; !slices.Equal(got, []string{"b/**", "a/**"}) {
+		t.Errorf("resolving reordered the operator's own list: %v", got)
+	}
+}
+
+// mode and the older enabled switch can be set at either level, and mode wins
+// wherever it was written: a repo's enabled does not outrank a global mode.
+func TestScoringModeAcrossLayers(t *testing.T) {
+	for name, tc := range map[string]struct {
+		global, repo ScoringSettings
+		want         string
+	}{
+		"nothing set":                      {ScoringSettings{}, ScoringSettings{}, ScoringEnabled},
+		"repo mode over global mode":       {ScoringSettings{Mode: ScoringDisabled}, ScoringSettings{Mode: ScoringLeaderboardOnly}, ScoringLeaderboardOnly},
+		"global mode inherited":            {ScoringSettings{Mode: ScoringLeaderboardOnly}, ScoringSettings{}, ScoringLeaderboardOnly},
+		"repo enabled over global enabled": {ScoringSettings{Enabled: b(false)}, ScoringSettings{Enabled: b(true)}, ScoringEnabled},
+		"global enabled inherited":         {ScoringSettings{Enabled: b(false)}, ScoringSettings{}, ScoringDisabled},
+		"repo mode over global enabled":    {ScoringSettings{Enabled: b(false)}, ScoringSettings{Mode: ScoringEnabled}, ScoringEnabled},
+		"global mode over repo enabled":    {ScoringSettings{Mode: ScoringEnabled}, ScoringSettings{Enabled: b(false)}, ScoringEnabled},
+		"mode over enabled in one place":   {ScoringSettings{}, ScoringSettings{Mode: ScoringEnabled, Enabled: b(false)}, ScoringEnabled},
+		"unrecognised mode reads as on":    {ScoringSettings{Mode: ScoringDisabled}, ScoringSettings{Mode: "of"}, ScoringEnabled},
+		"unrecognised mode hides enabled":  {ScoringSettings{Mode: "of"}, ScoringSettings{Enabled: b(false)}, ScoringEnabled},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := Config{Scoring: tc.global}
+			c.Scoring.Repos = map[string]ScoringSettings{"owner/name": tc.repo}
+			if got := c.ScoringMode("owner/name"); got != tc.want {
+				t.Errorf("mode = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// A problem in the global block is in force for every repo that inherits it,
+// so it is reported against each of them as well as where it was written.
+func TestInheritedScoringProblemsAreReportedPerRepo(t *testing.T) {
+	c := Config{Scoring: ScoringSettings{
+		Mode: "of", AttemptDecay: f(5),
+		Repos: map[string]ScoringSettings{
+			"owner/fixed": {Mode: ScoringEnabled, AttemptDecay: f(0.4)},
+			"owner/name":  {},
+		},
+	}}
+	problems := c.ValidateScoring()
+	want := []string{"scoring.mode is", "scoring: ", "scoring.repos.owner/name.mode is", "scoring.repos.owner/name: "}
+	if len(problems) != len(want) {
+		t.Fatalf("problems = %q, want one starting with each of %q", problems, want)
+	}
+	for i, prefix := range want {
+		if !strings.HasPrefix(problems[i], prefix) {
+			t.Errorf("problem %d = %q, want prefix %q", i, problems[i], prefix)
+		}
 	}
 }
 
