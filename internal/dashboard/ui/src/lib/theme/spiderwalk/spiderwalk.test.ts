@@ -422,12 +422,24 @@ describe('the page\'s controls', () => {
     expect(Math.max(...trail.flatMap((r) => (r.poses[0]?.drawing === 'walk' ? [r.poses[0].x] : [])))).toBeLessThan(480 - 30);
   });
 
-  it('comes down only where nothing is in the way, or waits', () => {
+  it('comes down from the top only where nothing is in the way', () => {
     const covered = [{ left: 0, right: 1200, top: 100, bottom: 130 }];
-    expect(spiders(run(away(fixed(0)), column, 30, { rand: mulberry32(3), controls: () => covered })).every((s) => s.kind === 'away')).toBe(true);
+    expect(spiders(run(away(fixed(0)), column, 30, { rand: mulberry32(3), controls: () => covered })).some((s) => s.kind === 'dangle' && s.from === null)).toBe(false);
     const gap = [{ left: 0, right: 500, top: 100, bottom: 130 }, { left: 700, right: 1200, top: 100, bottom: 130 }];
     const first = spiders(run(away(fixed(0)), column, 30, { rand: mulberry32(3), controls: () => gap })).find((s) => s.kind === 'dangle');
     expect(first?.kind === 'dangle' && first.x > 540 && first.x < 660).toBe(true);
+  });
+
+  it('climbs out over a card when controls block the way down and in from the side', () => {
+    // A box to type in right across, and buttons at each end of the card.
+    const controls: Box[] = [{ left: 0, right: 1200, top: 100, bottom: 140 }, { left: 300, right: 340, top: 340, bottom: 380 }, { left: 860, right: 900, top: 340, bottom: 380 }];
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const trail = run(away(fixed(0)), new Map([[1, card(400)]]), 4, { rand: mulberry32(seed), controls: () => controls });
+      const seen = trail.flatMap((r) => r.poses[0] ?? []);
+      expect(seen[0], `seed ${seed}`).toMatchObject({ fade: 0 });
+      expect(seen.some((p) => p.fade === 1 && p.y === 400)).toBe(true);
+      expect(seen.some((p) => overControl(p, controls))).toBe(false);
+    }
   });
 
   it('hops in from the side of a narrow window when a control blocks the whole way down', () => {

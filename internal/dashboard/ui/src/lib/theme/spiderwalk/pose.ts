@@ -35,6 +35,7 @@ function tweenPose(s: Act, floors: Floors, frame: Frame): Pose | null {
     x: end.x + tween.dx * left,
     y: end.y + tween.dy * left,
     rotate: end.rotate + tween.rotate * left,
+    ...(tween.emerges && { fade: p }),
     moving: true,
   };
 }

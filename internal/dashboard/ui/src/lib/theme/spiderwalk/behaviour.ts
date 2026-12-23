@@ -39,12 +39,25 @@ function hopsIn(ctx: Context, id: number, f: Floor): (() => Spider)[] {
   });
 }
 
+// With no way in by the side either, it climbs out from behind a card, over
+// its top, somewhere clear to stand.
+function climbsOut(ctx: Context, id: number, f: Floor): (() => Spider)[] {
+  const [lo, hi] = [INSET * 2, f.right - f.left - INSET * 2];
+  return Array.from({ length: Math.max(0, Math.floor((hi - lo) / TRY_EVERY) + 1) }, (_, i) => lo + i * TRY_EVERY).flatMap((x) => DIRS.flatMap((dir) => {
+    const walk: Walk = { kind: 'walk', floor: id, x, dir, left: between(ctx.rand, 1.5, 4), goal: null };
+    const out = tweenTo(walk, { name: 'climb-out', dur: 0.6, ease: 'out', dx: 0, dy: 22, rotate: 90 * dir, drawing: 'walk', emerges: true });
+    const clear = [0, 0.1, 0.25, 0.6].every((t) => { const p = pose({ ...out, t }, ctx.floors, ctx.frame); return !!p && !overControl(p, ctx.controls); });
+    return clear ? [() => out] : [];
+  }));
+}
+
 function arrive(ctx: Context): Spider {
   const floors = [...ctx.floors].filter(([, f]) => welcoming(f, ctx.frame) && f.right - f.left >= INSET * 6);
   const candidates = floors.map(([id, f]) => ({ id, xs: landings(ctx, f) })).filter((c) => c.xs.length > 0);
   if (candidates.length === 0) {
     const hops = floors.flatMap(([id, f]) => hopsIn(ctx, id, f));
-    return hops[Math.floor(ctx.rand() * hops.length)]?.() ?? away(ctx.rand, 2, 4);
+    const ways = hops.length > 0 ? hops : floors.flatMap(([id, f]) => climbsOut(ctx, id, f));
+    return ways[Math.floor(ctx.rand() * ways.length)]?.() ?? away(ctx.rand, 2, 4);
   }
   const { id, xs } = candidates[Math.floor(ctx.rand() * candidates.length)];
   const x = xs[Math.floor(ctx.rand() * xs.length)];

@@ -84,9 +84,10 @@ export type Climb = { kind: 'climb'; route: Route; along: number; dir: Dir; hurr
 // back from wherever `next` is now, so it follows the page if it scrolls
 // mid-way. `web` is a tween into nothing (into a corner web, or fading where
 // it is, then away): it
-// holds an absolute start, as there is no next pose to measure from.
+// holds an absolute start, as there is no next pose to measure from. `emerges`
+// is one out of nothing, fading in as it goes.
 export type Tween = {
-  name: 'grab' | 'settle' | 'pull-over' | 'turn-up' | 'turn-over' | 'leap' | 'into-web' | 'slip-away';
+  name: 'grab' | 'settle' | 'pull-over' | 'turn-up' | 'turn-over' | 'leap' | 'into-web' | 'slip-away' | 'climb-out';
   dur: number;
   ease: 'out' | 'overshoot' | 'linear';
   dx: number;
@@ -94,6 +95,7 @@ export type Tween = {
   rotate: number;
   drawing: 'walk' | 'hang';
   jump?: boolean;
+  emerges?: boolean;
   web?: { hold: Pose };
 };
 export type Act = { kind: 'act'; tween: Tween; t: number; next: Spider };
