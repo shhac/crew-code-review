@@ -1,7 +1,7 @@
 import manifest from './robin-parts/manifest.json' with { type: 'json' };
 import { smooth } from '../math';
 import { jointBeside } from '../rig/limb';
-import { transformPoint } from './parts-affine';
+import { transformPoint } from '../rig/skeleton/affine';
 
 const pulse = (time: number, start: number, duration: number) => {
   const progress = (time - start) / duration;

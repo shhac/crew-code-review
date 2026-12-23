@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { svgMatrix } from '../../christmas/parts-affine';
 import type { Point } from '../../pointer';
 import { transformOf, turnAbout, turned, type Layer } from '../rig';
 import { foreshortening, type Stroke, type WingArt, type WingPose } from '../wings';
-import { applied, product, type Affine } from './affine';
+import { applied, product, svgMatrix, type Affine } from './affine';
 import { forward, local } from './forward';
 import type { JointSpec, PoseSpec, Skeleton } from './types';
 

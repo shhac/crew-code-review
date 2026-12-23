@@ -18,8 +18,8 @@ registerHooks({
   },
 });
 const { partsPose, partsLayers, partsViewport } = await import('../../../../internal/dashboard/ui/src/lib/theme/christmas/parts-pose.ts');
-const { svgMatrix } = await import('../../../../internal/dashboard/ui/src/lib/theme/christmas/parts-affine.ts');
-// SVG's matrix product, as parts-affine.ts composes transforms.
+const { svgMatrix } = await import('../../../../internal/dashboard/ui/src/lib/theme/rig/skeleton/affine.ts');
+// SVG's matrix product, as affine.ts composes transforms.
 const multiply = (a, b) => [
   a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1],
   a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3],

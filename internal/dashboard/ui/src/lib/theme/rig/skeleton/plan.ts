@@ -10,11 +10,10 @@
 // path alike (round caps, no fill but a stroke's own) is not in the markup,
 // so not here. Only for tests: it renders on the server.
 import { render } from 'svelte/server';
-import { svgMatrix } from '../../christmas/parts-affine';
 import type { Point } from '../../pointer';
 import Rig from '../Rig.svelte';
 import type { Frame, RigPose } from '../rig';
-import { applied, IDENTITY, product, type Affine } from './affine';
+import { applied, IDENTITY, product, svgMatrix, type Affine } from './affine';
 
 type Look = { opacity: number; visible: boolean; far: number };
 // `ratio`: the box's own shape, which decides how a picture keeping its

@@ -44,3 +44,23 @@ export const turnMatrix = (turn: Turn): Affine =>
   product(translate(turn.dx + turn.pivot.x, turn.dy + turn.pivot.y), rotate(turn.angle), translate(-turn.pivot.x, -turn.pivot.y));
 
 export const matrixText = (m: Affine) => `matrix(${m.join(' ')})`;
+
+function operationMatrix(operation: string, numbers: readonly number[]): Affine {
+  const [x, y = operation === 'scale' ? x : 0, z = 0] = numbers;
+  if (operation === 'matrix') return [numbers[0], numbers[1], numbers[2], numbers[3], numbers[4], numbers[5]];
+  if (operation === 'translate') return translate(x, y);
+  if (operation === 'scale') return scale(x, y);
+  // SVG's rotate about a point, (y, z).
+  const [c, s] = rotate(x);
+  return [c, s, -s, c, y * (1 - c) + z * s, z * (1 - c) - y * s];
+}
+
+// An SVG transform list as one matrix: what a picture drawn with it does,
+// for exports and for checking where its joints land.
+export const svgMatrix = (transform: string): Affine =>
+  product(...[...transform.matchAll(/(translate|rotate|scale|matrix)\(([^)]+)\)/g)].map(([, operation, values]) => operationMatrix(operation, values.trim().split(/[ ,]+/).map(Number))));
+
+export function transformPoint(transform: string, x: number, y: number): [number, number] {
+  const p = applied(svgMatrix(transform), { x, y });
+  return [p.x, p.y];
+}

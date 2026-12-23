@@ -1,4 +1,4 @@
-import { transformPoint } from '../../lib/theme/christmas/parts-affine';
+import { transformPoint } from '../../lib/theme/rig/skeleton/affine';
 import { partsLayers, partsPivots, partsPose, type PartId } from '../../lib/theme/christmas/parts-pose';
 import type { Bone, Group, Joint, Skeleton } from '../skeleton';
 

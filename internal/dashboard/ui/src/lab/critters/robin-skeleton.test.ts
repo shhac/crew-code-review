@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { transformPoint } from '../../lib/theme/christmas/parts-affine';
+import { transformPoint } from '../../lib/theme/rig/skeleton/affine';
 import { partsLayers, partsPivots, partsPose } from '../../lib/theme/christmas/parts-pose';
 import { robinSkeleton } from './robin-skeleton';
 

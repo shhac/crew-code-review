@@ -1,7 +1,7 @@
 import manifest from './robin-parts/manifest.json';
 import { describe, expect, it } from 'vitest';
 import { mixPartsPose, partsPivots, partsPose, partsLayers, partsSlotLayers, partsSlots, partsTransforms, partsModes } from './parts-pose';
-import { svgMatrix, transformPoint } from './parts-affine';
+import { svgMatrix, transformPoint } from '../rig/skeleton/affine';
 
 describe('layered robin timing', () => {
   it('returns smoothly to the beginning of every loop', () => {
