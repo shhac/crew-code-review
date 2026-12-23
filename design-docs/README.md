@@ -10,6 +10,8 @@ This folder is a **journal**, not a wiki. Most entries are snapshots in time: da
 - **`reference/`**: point-in-time captures of external surfaces (the `gh` JSON we consume, `codex exec` flags, Tailscale behaviour). Each carries a "captured on" date and the version of the thing captured.
 - **`concepts/`**: the only place where editing in place is the right move. Short, living docs that explain how a piece of the system fits together. Each carries a "last reviewed" date.
 
+- **One folder per month's theme** (`christmas/`, `aurora/`, ...) and `year/`: the full-size art, the script that exports it, and a dated note on how it was built. The code those notes name has since moved; [year/README.md](year/README.md) says where to.
+
 ## Rules for new docs
 
 1. **Date in the header.**
@@ -17,4 +19,4 @@ This folder is a **journal**, not a wiki. Most entries are snapshots in time: da
 3. **Past tense or as-of tense, never evergreen present.**
 4. **Reference code identifiers sparingly, and only as starting points.** Names rename; line numbers shift.
 5. **No real-world data.** Synthetic IDs and placeholder repos/handles only; the CLI itself never hardcodes real GitHub handles or repos, and neither do these docs.
-6. **Append, don't edit** (except `concepts/`).
+6. **Append, don't edit** (except `concepts/` and `year/README.md`).

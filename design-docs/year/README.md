@@ -1,7 +1,7 @@
 # The year's art
 
-Sources for `internal/dashboard/ui/src/lib/theme/year/`, and how they become
-what the scene draws. The scene itself is described in
+Sources for `internal/dashboard/ui/src/lib/theme/year/pictures/`, and how they
+become what the scene draws. The scene itself is described in
 [the year loop](../decisions/2026-12-the-year-loop.md).
 
 Every PNG here was generated on 2026-12-22 with Codex's `$imagegen`
@@ -31,3 +31,19 @@ those across after changing a source.
   animal that stands or moves about keeps its skeleton.
 - **The green and gold presents** are cut from Christmas's own picture, so they
   land exactly where that picture has them.
+
+## Where the months' code went
+
+The notes in the month folders beside this one are dated, and name files as they
+were. When the twelve sets became one scene, what any day can need moved out of
+the months (all paths under `lib/theme/`):
+
+| Was | Is |
+|---|---|
+| `<month>/*Shelf.svelte` | `year/YearShelf.svelte`, laid out by `year/standing.ts` |
+| `christmas/` snow, `aurora/` frost, `hares/` grass, `valentine/` petals | `year/ledge/` |
+| `aurora/` curtains, `bonfire/` fireworks | `year/sky/` |
+| `measurePage` and the rest that reads the page | `measure.ts`; the sums on what it finds stay in `floors.ts` |
+| `bluebells/bee.ts` | `bee-state.ts` (what a bee is), `bee-flights.ts` (where it can go), `bee.ts` (what it does) |
+
+A month's folder keeps its animals and what only they use.

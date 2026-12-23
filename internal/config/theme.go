@@ -7,10 +7,12 @@ import (
 	"time"
 )
 
-// Dashboard themes are decoration sets the web UI layers over its pages. They
-// are cosmetic only: nothing about the queue or a review reads them.
+// Dashboard themes are the names of the decoration the web UI layers over its
+// pages: one scene that changes with the day of the year, each name standing
+// for a day it can be held on (the UI's theme.ts says which). Cosmetic only:
+// nothing about the queue or a review reads them.
 const (
-	ThemeAuto      = "auto" // the default: whichever set is in season, if any
+	ThemeAuto      = "auto" // the default: follows the calendar
 	ThemeNone      = "none"
 	ThemeHalloween = "halloween"
 	ThemeBonfire   = "bonfire"
@@ -29,9 +31,8 @@ const (
 // Themes are the valid values of dashboard.theme.
 var Themes = []string{ThemeAuto, ThemeNone, ThemeHalloween, ThemeBonfire, ThemeChristmas, ThemeAurora, ThemeValentine, ThemeHares, ThemeEaster, ThemeBluebells, ThemeFete, ThemeWimbledon, ThemeSeaside, ThemeHarvest}
 
-// seasonalThemes is what auto picks, by month. A set lives here once it
-// should switch itself on for its season; one that should only ever be
-// chosen by hand belongs in Themes alone.
+// seasonalThemes is the name auto goes by, by month. The page draws from
+// DashboardThemeDay when it has one, so this only names the season.
 var seasonalThemes = map[time.Month]string{
 	time.January:   ThemeAurora,
 	time.February:  ThemeValentine,
@@ -51,8 +52,8 @@ var seasonalThemes = map[time.Month]string{
 func ValidTheme(s string) bool { return slices.Contains(Themes, s) }
 
 // DashboardThemeDay is the day of the year the theme should show at now, as
-// "12-22", for sets that change from day to day. Empty unless the calendar
-// picked the set: one chosen by name looks the same whenever it is looked at.
+// "12-22". Empty unless it follows the calendar: a set chosen by name looks
+// the same whenever it is looked at.
 func (c Config) DashboardThemeDay(now time.Time) string {
 	if c.Dashboard.Theme != "" && c.Dashboard.Theme != ThemeAuto {
 		return ""

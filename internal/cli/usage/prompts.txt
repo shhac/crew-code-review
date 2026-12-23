@@ -33,7 +33,7 @@ EXAMPLES:
   crew-code-review prompts preview --author example-handle --repo example-org/example-repo --explain
 
 NOTES: put workspace-specific conventions (channels, emoji, extra CLIs) in
-these slots; the tool itself assumes only the gh and codex CLIs. An
+these slots; the tool itself assumes only gh and the selected engine's CLI. An
 unconditional per-cohort instruction belongs on the GROUP (authors.groups.*
 .prompt), not here. Conditional extras (per repo / candidate type / group /
 handle), including ones that attach to a specific outcome, are rules; manage

@@ -61,11 +61,13 @@ KEYS:
   dashboard.usage_poll_interval        engine usage refresh cadence (default 10m)
   dashboard.theme                      auto | none | halloween | bonfire | christmas |
                                        aurora | valentine | hares | easter | bluebells |
-                                       fete | wimbledon | seaside | harvest (auto: the
-                                       set in season: aurora Jan, valentine Feb, hares
-                                       Mar, easter Apr, bluebells May, fete Jun,
-                                       wimbledon Jul, seaside Aug, harvest Sep,
-                                       halloween Oct, bonfire Nov, christmas Dec)
+                                       fete | wimbledon | seaside | harvest (auto: one
+                                       scene that changes a little every day of the
+                                       year; a name holds it on a day of its own:
+                                       aurora Jan, valentine Feb, hares Mar, easter
+                                       Apr, bluebells May, fete Jun, wimbledon Jul,
+                                       seaside Aug, harvest Sep, halloween Oct,
+                                       bonfire Nov, christmas Dec)
   store.path                           DuckDB file location
 
 EXAMPLES:

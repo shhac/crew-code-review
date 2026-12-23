@@ -141,7 +141,7 @@
       "mode": "",
       "port": 443
     },
-    "//theme_note": "Seasonal decorations over the dashboard, cosmetic only. auto = whichever set is in season (one winter that changes daily: christmas in December, aurora in January, valentine in February; then hares in March, easter in April, bluebells in May, fete in June, wimbledon (summer tennis) in July, seaside in August, harvest in September, halloween in October, bonfire in November), none = never, or name a set to force it on.",
+    "//theme_note": "Seasonal decorations over the dashboard, cosmetic only. auto = one scene that changes a little every day of the year; none = never; or hold it on the day a set is named for: christmas (December), aurora (January), valentine (February), hares (March), easter, bluebells (May), fete (June), wimbledon (July), seaside (August), harvest (September), halloween (October), bonfire (November).",
     "theme": "auto"
   }
 }

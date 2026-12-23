@@ -292,11 +292,11 @@ type DashboardSettings struct {
 	Addr      string            `json:"addr,omitempty"`       // default ":8330"
 	PublicURL string            `json:"public_url,omitempty"` // derived from Tailscale when unset
 	Tailscale TailscaleSettings `json:"tailscale,omitempty"`
-	// UsagePollInterval is how often the daemon refreshes Codex usage for the
+	// UsagePollInterval is how often the daemon refreshes engine usage for the
 	// dashboard (Go duration, default 10m).
 	UsagePollInterval string `json:"usage_poll_interval,omitempty"`
-	// Theme is the seasonal decoration set: auto (default, follows the
-	// calendar), none, or a set by name. See theme.go.
+	// Theme is the seasonal decoration: auto (default, follows the calendar),
+	// none, or a set by name to hold it on that set's day. See theme.go.
 	Theme string `json:"theme,omitempty"`
 }
 

@@ -83,8 +83,13 @@ internal/
     ├── scoresim.go             # /api/score/simulate: surveys a whole candidate scoring policy
     ├── ui/                     # Svelte + Vite source (npm; not embedded)
     │   ├── src/styles/*.css    # global CSS partials; app.css's @import order IS the cascade
-    │   ├── src/lib/theme/      # seasonal decorations; spiderwalk/ is the pure spider model;
-    │   │                       # pages mark usable edges with data-ledge, themes name no page class
+    │   ├── src/lib/theme/      # the decoration: one scene for the whole year
+    │   │   ├── year/           # the scene: calendar.ts (day -> amounts), parts.ts (what is out),
+    │   │   │                   # sky/, ledge/ (snow, grass, litter), pictures/, the shelf
+    │   │   ├── <month>/        # that month's animals and what goes with them, nothing shared
+    │   │   ├── rig/            # skeletons: joints, legs, wings, gaits, the laws they are held to
+    │   │   ├── spiderwalk/     # the pure spider model
+    │   │   └── *.ts            # what every scene uses: measure, floors, ledges, layout, pointer
     │   └── lab/*.html          # dev-only workbenches (`npm run dev`, then /lab/scene.html); never built
     └── assets/                 # BUILT bundle, committed + go:embed'd
 ```
@@ -104,6 +109,31 @@ internal/
   cross-builds the CGO-free binaries, publishes the GitHub Release, and updates
   the Homebrew formula. You never cross-compile or upload artifacts by hand;
   locally you only commit the dashboard bundle and push the tag.
+
+- **The seasonal scene is a function of the day, and knows nothing of the
+  app.** The daemon sends the day and a per-installation seed
+  (`config.ThemeSeed`, kept in the state dir, random rather than derived from
+  the hostname because anyone who can open the page can read it).
+  `year/calendar.ts` turns the day into amounts, each on a track of its own, so
+  nothing swaps at the turn of a month; a theme's NAME is only a day the scene
+  can be held on. `year/daylight.ts` does the same for the hour, on a 43-minute
+  cycle that shares nothing with 60. Four rules keep it a decoration:
+  - **It learns the page by measuring it.** A page marks boxes with
+    `data-ledge` (`card`, `top` or `rule`) and `measure.ts` reads the rest, so
+    a layout change needs no change to a theme and no theme names a page's
+    class. `floors.ts` and what builds on it are sums over that map and never
+    touch the document.
+  - **It never covers what is there to be read or pressed.** Text, controls and
+    charts are obstacles. Spiders may cross a box but not an input, or a
+    button's words. Nothing takes a click, reacts while someone is typing, or
+    moves under reduced motion.
+  - **Each part is fetched only on a day that has it** (`year/parts.ts`), and a
+    scene that cannot be fetched is simply not drawn.
+  - **An animal is a skeleton with art hung on it** (`rig/`), so a fix to how
+    one moves goes in its joints, not its pictures. `npm run dev` then
+    `/lab/critters.html` shows each with its bones.
+
+  What was decided and why: `design-docs/decisions/2026-12-the-year-loop.md`.
 
 - **Author scoring is frozen per review, and the diff is read BEFORE the
   engine runs.** Every completed review earns the PR's author points
@@ -821,6 +851,10 @@ internal/
   codex/gh paths. `make test-race` runs the scheduler and CLI under the race
   detector, which is what polices `dispatchState` being lock-free; CI runs it
   too, so a data race there fails the build rather than a comment.
+- The UI has three suites, all run from `internal/dashboard/ui`: `npm test`
+  (Vitest, no browser), `npm run test:e2e` (Playwright against a real daemon
+  and store) and `npx playwright test -c playwright.lab.config.ts` (the animals
+  in the lab; CI does not run this one). `npm run check` is the typecheck.
 - **Test via injection, not subprocesses.** Extract pure cores and table-test
   them; for effectful code, fake the narrow dependency (embed `store.Store`
   in a struct that overrides only the methods under test, so an unexpected

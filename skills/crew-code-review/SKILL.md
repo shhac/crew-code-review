@@ -22,7 +22,7 @@ Errors go to stderr as one JSON line
 non-zero exit.
 
 It maintains a DuckDB-backed queue of candidate PRs and reviews them with a
-pluggable engine (Codex or Claude Code; default: Codex). Configuration lives at
+pluggable engine (Codex, Claude Code or Grok; default: Codex). Configuration lives at
 `~/.config/app.paulie.crew-code-review/config.json`: repos, the author groups, age
 thresholds, schedule, and the review prompt + rules.
 
@@ -148,7 +148,7 @@ hardcodes repos or GitHub handles; everything is config.
 ## Notes
 
 - Requires `gh` (authenticated), the `duckdb` CLI, and the configured review
-  engine (`codex` by default, or `claude`) on `$PATH`, already authenticated.
+  engine (`codex` by default, `claude` or `grok`) on `$PATH`, already authenticated.
 - Candidate rules: **NEW** (never reviewed, ≤14d) and **REFRESHED** (head SHA
   changed since our last review, ≤21d). Processed FIFO by first discovery, up
   to 4 in parallel. Already-approved PRs are skipped, and any recorded outcome
@@ -157,6 +157,9 @@ hardcodes repos or GitHub handles; everything is config.
   re-review cooldown default 90m, `0s` disables) so the agent doesn't review
   mid-push or instantly re-review; `queue promote` or a manual `queue add`
   bypasses them. Manual rows also skip the pre-review candidacy recheck.
+- A review that errors is retried once. One interrupted by the daemon stopping
+  resumes at the next start; three interruptions in a row at one commit retire
+  the PR until new commits or a `queue add`.
 - Most config edits reload live within ~30s (cadence, parallelism, usage
   floors, repos, prompts); only the loop switches and dashboard/Tailscale
   settings need a daemon restart. A candidate is HELD when the engine that

@@ -89,15 +89,16 @@ make build      # -> ./crew-code-review
 - **`gh`** (GitHub CLI), authenticated. Used for candidate discovery.
 - **`duckdb`** CLI: the queue store (`brew install duckdb`; override the binary
   with `CREW_CODE_REVIEW_DUCKDB_PATH`).
-- **`codex`** or **`claude`**: the review engine, whichever `review.engine`
-  selects (default `codex`). Only the selected one is needed, and it must
-  already be authenticated: this tool never handles engine credentials.
+- **`codex`**, **`claude`** or **`grok`**: the review engine, whichever
+  `review.engine` selects (default `codex`). Only the selected one is needed,
+  and it must already be authenticated: this tool never handles engine
+  credentials.
+- Optional: **`tailscale`** for `--tailscale serve|funnel`.
 
 Run `crew-code-review doctor` to check all of the above at once. Each of
 these otherwise fails only at review time, as an `ERROR` history row whose
 cause is buried in the engine transcript; `doctor` exits non-zero on a
 blocking failure, and `serve` runs the same checks at boot and logs them.
-- Optional: **`tailscale`** for `--tailscale serve|funnel`.
 
 `doctor` and `serve` also name any key in your config that this version does
 not read: a typo, or one that moved. Such a key is not an error (reviews run
@@ -415,10 +416,16 @@ none of that. A group's own `prompt` covers the unconditional per-cohort case;
 `review.rules` add further conditional instructions (per group, per handle, per
 repo, per candidate type, optionally scoped to one outcome).
 
-Because a group can name its own engine, concurrent reviews can run both. The
-usage floor is therefore applied **per engine**: when one is out of headroom
-its candidates wait in the queue like any other hold, while candidates bound
-for the other engine run as normal.
+Because a group can name its own engine, concurrent reviews can run several.
+The usage floor is therefore applied **per engine**: when one is out of
+headroom its candidates wait in the queue like any other hold, while candidates
+bound for another engine run as normal.
+
+A review that ends in an error gets one retry. One cut short by the daemon
+stopping does not count as an error: it picks up where it left off at the next
+start. Only when that has happened three times in a row at the same commit is
+the PR retired, in case the review itself is what brings the daemon down; new
+commits or a `queue add` bring it back.
 
 ## Steering a review
 
@@ -490,12 +497,14 @@ deliberately.
   badge links to that review's live log page; held rows show an on-hold badge
   with the reason and a countdown, plus a ▶ "review now" action that clears
   the hold (reordering alone never does). Beside it: **engine usage
-  meters** (labelled with the engine being metered) (5h + weekly windows, polled every `dashboard.usage_poll_interval`,
-  default 10m) with total token spend, a **last-24h chart** of
+  meters**, one per engine (5h + weekly windows, polled every
+  `dashboard.usage_poll_interval`, default 10m), with total token spend, a **last-24h chart** of
   approved / commented / changes-requested outcomes per hour, and paginated
   recent runs. Auto-refreshes.
 - **History**: every recorded outcome (approvals, comments, change requests,
   skips, errors) with duration, token spend, and a link to each review's log.
+- **Metrics**: spend, tokens and duration over a window, by engine, model and
+  effort: where a per-review budget comes from.
 - **Leaderboard**: authors ranked by the points their reviewed PRs have
   earned, with the window narrowable. Hidden entirely when `scoring.mode` is
   `disabled`; under `leaderboard-only` it says the standings are paused rather
@@ -503,8 +512,9 @@ deliberately.
 - **Review log** (`/review/<owner>/<repo>/<n>`): the agent's output as one
   bubble per event (prompt, agent messages, commands with status and
   duration) tailing live while the review runs, with a raw view toggle.
-- **Config**: daemon version, watched repos, resolved settings, and the
-  allowed-authors list. Read-only.
+- **Config**: daemon version, watched repos and how discovery of each is
+  going, resolved settings, the author roster, and the scoring calculator.
+  Read-only.
 - **Prompt**: the main prompt, the rules, and a fully assembled preview of
   what the agent receives (allowed vs not-allowed author variants). Read-only.
 - **Logs**: a live tail of the daemon's own log.
@@ -571,8 +581,10 @@ and [its art](design-docs/year/README.md). Each set of animals has its own:
 [hedgehogs](design-docs/bonfire/README.md).
 
 Queue add/reorder/promote are also available as JSON endpoints
-(`POST /api/queue`, `POST /api/queue/reorder`, `POST /api/queue/promote`). The dashboard has no auth, so keep it on your tailnet
-(`--tailscale serve`) unless you mean to expose it.
+(`POST /api/queue`, `POST /api/queue/reorder`, `POST /api/queue/promote`).
+A change a browser sends on behalf of another website is refused; `curl` and
+scripts are not affected. The dashboard has no login, so keep it on your
+tailnet (`--tailscale serve`) unless you mean to expose it.
 
 ## Output
 
