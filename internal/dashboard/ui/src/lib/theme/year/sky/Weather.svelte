@@ -1,3 +1,9 @@
+<script context="module" lang="ts">
+  import { BAT, BIRD, CELL, FRAMES, strip } from './wingbeat';
+
+  const STRIPS = { bird: strip(BIRD), bat: strip(BAT) };
+</script>
+
 <script lang="ts">
   // What drifts, falls and flies by in the rail's sky as the year goes round.
   // All of it moves by CSS alone, on the compositor, so it costs the page
@@ -16,12 +22,8 @@
   export let sky: SkySize;
   export let cursor: Point | null;
 
-  // A far-off bird, no more than the line of its wings.
-  const FAR = 'M-6 -1.4C-4 -3 -1.6 -2 0 0C1.6 -2 4 -3 6 -1.4';
   // What only the night, or only the day, has.
   const SEEN = 0.02;
-
-  const WING = 'M0 1C-2 -2 -5 -3 -9 -2C-7 -1 -6.5 1 -6.5 2.5C-5 1.5 -3.5 1.5 -2.6 3C-1.8 2 -.8 2 0 3.4C.8 2 1.8 2 2.6 3C3.5 1.5 5 1.5 6.5 2.5C6.5 1 7 -1 9 -2C5 -3 2 -2 0 1Z';
 
   $: clouds = year.clouds > 0.03 ? bitsOf(home, sky, 300, 3) : [];
   $: rain = bitsOf(home, sky, 400, 26 * year.rain);
@@ -39,7 +41,7 @@
   const flyAt = (b: Bit, at: Point | null) => lured({ x: across(b), y: sky.height - 14 - Math.min(120, sky.height * 0.5) * b.b }, at);
 </script>
 
-<div class="weather" style="--down: {sky.height}px; --over: {sky.width}px; --night: {daylight.night}; --light: {daylight.light}; --cloud: {cloud}">
+<div class="weather" style="--down: {sky.height}px; --over: {sky.width}px; --night: {daylight.night}; --light: {daylight.light}; --cloud: {cloud}; --frames: {FRAMES}; --cell-width: {CELL.width}; --cell-height: {CELL.height}">
   {#each clouds as b (b.i)}
     <i class="cloud" style="left: {-40 + (sky.width - 125) * b.a}px; top: {14 + b.i * Math.min(52, sky.height * 0.18) + 16 * b.b}px; opacity: {year.clouds * (0.5 + 0.4 * b.c)}; scale: {0.75 + 0.5 * b.c}; --pace: {38 + 30 * b.b}s; --delay: {-60 * b.c}s"></i>
   {/each}
@@ -68,13 +70,13 @@
     <i class="meteor" style="left: {sky.width * 0.62 * b.a}px; top: {8 + sky.height * 0.4 * b.b}px; --every: {9 + 7 * b.c}s; --delay: {1.4 + b.i * 2.7}s"></i>
   {/each}
   {#each birds as b (b.i)}
-    <i class="bird" style="top: {16 + sky.height * 0.3 * b.a}px; --flight: {34 + 20 * b.b}s; --delay: {-50 * b.c}s">
-      <svg width="12" height="6" viewBox="-6 -3 12 6" style="scale: {0.95 + 0.5 * b.c}"><path d={FAR} style="--flap: {0.5 + 0.2 * b.b}s" /></svg>
+    <i class="bird" style="top: {sky.height * (0.12 + 0.3 * b.a)}px; --wing: {9 + 5 * b.c}px; --flight: {34 + 20 * b.b}s; --delay: {-50 * b.c}s; --beat: {0.44 + 0.14 * b.b}s">
+      <i class="frame"><svg viewBox="0 0 {CELL.width * (FRAMES + 1)} {CELL.height}"><path d={STRIPS.bird} /></svg></i>
     </i>
   {/each}
   {#each bats as b (b.i)}
-    <i class="bat" style="top: {18 + sky.height * 0.45 * b.a}px; --flight: {8 + 6 * b.b}s; --delay: {-14 * b.c}s">
-      <svg width="20" height="8" viewBox="-10 -4 20 8" style="scale: {0.9 + 0.5 * b.c}"><path d={WING} style="--flap: {0.24 + 0.1 * b.b}s" /></svg>
+    <i class="bat" style="top: {10 + sky.height * 0.45 * b.a}px; --wing: {12 + 6 * b.c}px; --flight: {8 + 6 * b.b}s; --delay: {-14 * b.c}s; --beat: {0.3 + 0.1 * b.b}s">
+      <i class="frame"><svg viewBox="0 0 {CELL.width * (FRAMES + 1)} {CELL.height}"><path d={STRIPS.bat} /></svg></i>
     </i>
   {/each}
 </div>
@@ -112,12 +114,19 @@
     width: 46px; height: 1.6px; border-radius: 1px; opacity: 0; rotate: 27deg;
     background: linear-gradient(90deg, transparent, #fff); animation: streak var(--every) linear var(--delay) infinite;
   }
-  .bat { left: -24px; opacity: var(--night); animation: cross var(--flight) linear var(--delay) infinite; }
-  .bat svg { display: block; overflow: visible; }
-  .bird { left: -24px; opacity: var(--light); animation: cross var(--flight) linear var(--delay) infinite; }
-  .bird svg { display: block; overflow: visible; }
-  .bird path { fill: none; stroke: #0f1a20; stroke-width: 1.2; stroke-linecap: round; animation: flap var(--flap) ease-in-out infinite alternate; }
-  .bat path { fill: #0a1016; stroke: rgb(150 175 215 / .5); stroke-width: .5; animation: flap var(--flap) ease-in-out infinite alternate; }
+  .bat { left: -30px; opacity: var(--night); animation: cross var(--flight) linear var(--delay) infinite; }
+  .bird { left: -30px; opacity: var(--light); animation: cross var(--flight) linear var(--delay) infinite; }
+  /* One frame of the strip at a time, the strip stepping along behind it. */
+  .frame { --cell: calc(var(--wing) * var(--cell-width)); width: var(--cell); height: calc(var(--wing) * var(--cell-height)); overflow: hidden; }
+  .frame svg { display: block; width: calc(var(--cell) * (var(--frames) + 1)); height: 100%; max-width: none; }
+  .bird path { fill: #0f1a20; }
+  /* Its edge is caught by the moon, behind the fill so no joint shows. */
+  .bat path { fill: #0a1016; stroke: rgb(150 175 215 / .5); stroke-width: .07; stroke-linejoin: round; paint-order: stroke; }
+  .bat svg { animation: beat var(--beat) steps(var(--frames)) var(--delay) infinite; }
+  /* Five beats and a glide, gaining height over the one and losing it over
+     the other. A beat is an eighth of it. */
+  .bird .frame { animation: bound calc(var(--beat) * 8) ease-in-out var(--delay) infinite; }
+  .bird svg { animation: bout calc(var(--beat) * 8) steps(var(--frames)) var(--delay) infinite; }
 
   @keyframes drift { from { transform: translateX(-30px); } to { transform: translateX(30px); } }
   @keyframes roll { from { transform: translateX(-24px); } to { transform: translateX(12px); } }
@@ -128,9 +137,14 @@
   @keyframes roam { 0% { transform: translate(0, 0); } 35% { transform: translate(14px, -9px); } 70% { transform: translate(-6px, -16px); } 100% { transform: translate(-15px, 4px); } }
   @keyframes streak { 0% { opacity: 0; transform: none; } 1% { opacity: calc(.95 * var(--night)); } 6% { opacity: 0; transform: translateX(110px); } 100% { opacity: 0; transform: translateX(110px); } }
   @keyframes cross { 0% { transform: translate(0, 0); } 30% { transform: translate(calc(var(--over) * .35), -14px); } 60% { transform: translate(calc(var(--over) * .7), 10px); } 100% { transform: translate(calc(var(--over) + 50px), -8px); } }
-  @keyframes flap { from { transform: scaleY(1.15); } to { transform: scaleY(-.35); } }
+  @keyframes beat { to { transform: translateX(calc(var(--cell) * -1 * var(--frames))); } }
+  @keyframes bout {
+    0%, 12.501%, 25.001%, 37.501%, 50.001% { transform: none; }
+    12.5%, 25%, 37.5%, 50%, 62.5%, 100% { transform: translateX(calc(var(--cell) * -1 * var(--frames))); }
+  }
+  @keyframes bound { 0%, 100% { transform: none; } 66% { transform: translateY(-6px); } }
   @media (prefers-reduced-motion: reduce) {
-    i, .leaf img, .bat path, .bird path { animation: none; }
+    i, .leaf img, .bat svg, .bird svg { animation: none; }
     /* Things that fall or fly by would only be spots in the sky. */
     .flake, .rain, .leaf, .meteor, .bat, .bird { display: none; }
     .firefly { transition: none; }
