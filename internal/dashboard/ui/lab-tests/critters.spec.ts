@@ -76,7 +76,7 @@ test('the fox trots on stepping legs, every part decoded', async ({ page }) => {
   const first = await legBones(page);
   await expect.poll(() => legBones(page)).not.toEqual(first);
   await page.getByRole('button', { name: 'asleep', exact: true }).click();
-  await expect(big(page).locator('[data-legs]')).toHaveCount(0);
+  await expect(big(page).locator('image[data-leg]')).toHaveCount(0);
 });
 
 test('a layer can be hidden, and the parts shown apart', async ({ page }) => {
