@@ -137,14 +137,6 @@ const SWAY = { degrees: 3.2, period: 6.8 };
 // Where a thread's swing has carried it, so many seconds in.
 export const swayAngle = (seconds: number) => SWAY.degrees * Math.sin((2 * Math.PI * seconds) / SWAY.period);
 
-// A point turned about a pivot, as a thread swinging from its tie carries
-// whatever hangs on it.
-export function swing(pivot: Point, point: Point, degrees: number): Point {
-  const turn = (degrees * Math.PI) / 180;
-  const dx = point.x - pivot.x;
-  const dy = point.y - pivot.y;
-  return { x: pivot.x + dx * Math.cos(turn) - dy * Math.sin(turn), y: pivot.y + dx * Math.sin(turn) + dy * Math.cos(turn) };
-}
 // How far from a floor's ends a spider turns or lets itself down, so it never
 // stands on a card's rounded corner.
 export const INSET = 14;

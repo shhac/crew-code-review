@@ -3,8 +3,9 @@
 // else on the page but never in front of those: it takes only the ways that
 // are clear of them.
 import { type Box, grow, meets } from '../box';
+import { rotate } from '../math';
 import type { Point } from '../pointer';
-import { type Pose, swing } from './model';
+import type { Pose } from './model';
 
 // Further than any part of a spider reaches from its feet or its tie, however
 // the drawing is turned.
@@ -21,7 +22,7 @@ const OUTLINE: Record<Pose['drawing'], readonly Point[]> = {
 };
 
 function drawnBox(p: Pose): Box {
-  const at = OUTLINE[p.drawing].map((o) => swing(p, { x: p.x + o.x, y: p.y + o.y }, p.rotate));
+  const at = OUTLINE[p.drawing].map((o) => rotate({ x: p.x + o.x, y: p.y + o.y }, p, p.rotate));
   const xs = at.map((o) => o.x);
   const ys = at.map((o) => o.y);
   return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };

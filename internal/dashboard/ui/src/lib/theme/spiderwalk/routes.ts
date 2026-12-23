@@ -1,6 +1,7 @@
 import { clearWay } from './clear';
+import { rotate } from '../math';
 import type { Point } from '../pointer';
-import { BELOW, BOTTOM_MARGIN, BOTTOM_WEB, type Context, type Dangle, type Dir, type Floor, type Floors, type Frame, INSET, JUMP_FALL, JUMP_GAP, JUMP_RISE, MIN_DROP, type Route, swayAngle, swing, type Tie, UPRIGHT, WALL_GAP, fits, inView, topWebSize } from './model';
+import { BELOW, BOTTOM_MARGIN, BOTTOM_WEB, type Context, type Dangle, type Dir, type Floor, type Floors, type Frame, INSET, JUMP_FALL, JUMP_GAP, JUMP_RISE, MIN_DROP, type Route, swayAngle, type Tie, UPRIGHT, WALL_GAP, fits, inView, topWebSize } from './model';
 
 // ---------------------------------------------------------------- finding the ways
 
@@ -20,7 +21,7 @@ export function hanging(s: Dangle, floors: Floors): (Point & { angle: number; ti
   const tie = anchor(s, floors);
   if (!tie) return null;
   const angle = swayAngle(s.sway ?? 0);
-  return { ...swing(tie, { x: tie.x, y: tie.y + s.drop }, angle), angle, tie };
+  return { ...rotate({ x: tie.x, y: tie.y + s.drop }, tie, angle), angle, tie };
 }
 
 // The nearest floor under frame x, below y, that a spider could land on.

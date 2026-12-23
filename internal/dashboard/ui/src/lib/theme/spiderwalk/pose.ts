@@ -1,5 +1,5 @@
-import { clamp } from '../math';
-import { type Act, type Dir, EASES, type Floors, type Frame, JUMP_ARC, fits, type Pose, type Spider, swayAngle, swing, type Tween } from './model';
+import { clamp, rotate } from '../math';
+import { type Act, type Dir, EASES, type Floors, type Frame, JUMP_ARC, fits, type Pose, type Spider, swayAngle, type Tween } from './model';
 import { hanging, resolve } from './routes';
 
 // ---------------------------------------------------------------- drawing
@@ -76,7 +76,7 @@ export function pose(s: Spider, floors: Floors, frame: Frame = NOWHERE): Pose | 
       // A dragline can be climbed facing either way, and swings from its tie
       // as the spider goes up it, the spider swinging with it.
       const angle = swayAngle(s.sway ?? 0);
-      const swung = swing(path.silk, at, angle);
+      const swung = rotate(at, path.silk, angle);
       return { ...restingPose(swung.x, swung.y, s.dir, true), rotate: path.rotate + (s.dir === -1 ? 180 : 0) + angle, silk: path.silk, dragline: s.route.lineId };
     }
     case 'walk':

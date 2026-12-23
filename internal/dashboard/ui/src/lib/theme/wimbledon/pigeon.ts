@@ -1,4 +1,4 @@
-import type { Footprint, Ledge, PageMap, Reach, Run } from '../floors';
+import { reachOf, type Ledge, type PageMap, type Reach, type Run } from '../floors';
 import { BEATS, FOOTPRINTS, type RigPigeon } from './pigeon-rig';
 import { bodyOf, clampTo, clearOf, runAt, stretchAmong, towardTarget, type Claim, type Walker } from '../ledges';
 import { clamp01, sign } from '../math';
@@ -21,7 +21,6 @@ type Pose = 'stand' | 'walk' | 'peck' | 'alert' | 'settle' | Phase;
 // boxes the rig's drawing stays inside through each whole motion
 // (pigeon-rig.ts's FOOTPRINTS, which its tests measure).
 export const POSES = { stand: FOOTPRINTS.stand, walk: FOOTPRINTS.walk, peck: FOOTPRINTS.peck, alert: FOOTPRINTS.alert };
-const reachOf = (f: Footprint): Reach => ({ half: f.width / 2, up: f.height, down: f.down ?? 0 });
 export const ENVELOPES: Envelopes = { takeoff: reachOf(FOOTPRINTS.takeoff), fly: reachOf(FOOTPRINTS.fly), land: reachOf(FOOTPRINTS.land) };
 
 // A ledge must have room for the tallest grounded pose (the alert, neck up)

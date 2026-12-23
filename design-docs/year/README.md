@@ -44,6 +44,8 @@ the months (all paths under `lib/theme/`):
 | `christmas/` snow, `aurora/` frost, `hares/` grass, `valentine/` petals | `year/ledge/` |
 | `aurora/` curtains, `bonfire/` fireworks | `year/sky/` |
 | `measurePage` and the rest that reads the page | `measure.ts`; the sums on what it finds stay in `floors.ts` |
+| `spidergait.ts` | `rig/stepping.ts` (every animal's), `halloween/spider-legs.ts` (the spider's own) |
+| `christmas/parts-affine.ts` | `rig/skeleton/affine.ts` |
 | `bluebells/bee.ts` | `bee-state.ts` (what a bee is), `bee-flights.ts` (where it can go), `bee.ts` (what it does) |
 
 A month's folder keeps its animals and what only they use.
