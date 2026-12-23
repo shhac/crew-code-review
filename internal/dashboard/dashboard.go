@@ -216,7 +216,25 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/review-log", readOnly(s.handleReviewLog))
 	mux.HandleFunc("/api/healthz", readOnly(s.handleHealth))
 	mux.Handle("/", spaHandler(mustSub()))
-	return mux
+	return sameOriginWrites(mux)
+}
+
+// sameOriginWrites refuses a write a browser sends on behalf of another site.
+// Nothing here logs in: whoever reaches the port may queue, and `tailscale
+// serve` vouches for the viewer on every request their browser makes, whoever
+// wrote the page making it. So without this any page they opened could queue
+// PRs, or steer reviews in their name.
+//
+// It wraps every route, so a new write endpoint cannot be added outside it.
+// Reads pass untouched, and so does a client that is not a browser (curl sends
+// neither header it looks at). Behind the proxy the check still sees the name
+// the browser asked for, because `tailscale serve` passes the Host through.
+func sameOriginWrites(h http.Handler) http.Handler {
+	guard := http.NewCrossOriginProtection()
+	guard.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		httpError(w, http.StatusForbidden, "refused: this request came from another site")
+	}))
+	return guard.Handler(h)
 }
 
 // mustSub roots the file server at the embedded assets/ dir so "/" serves

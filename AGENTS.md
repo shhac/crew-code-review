@@ -629,6 +629,13 @@ internal/
   that does not depend on config being right: a wider bind degrades to
   "nobody is identified" rather than "everybody is whoever they say".
 
+  The header proves who is LOOKING, not what sent the request: the proxy
+  attaches it to everything that person's browser sends, including a write
+  made by some other site they have open. So every write is also refused
+  unless it is same-origin (`sameOriginWrites`, wrapped round the whole mux so
+  a new endpoint cannot miss it). A client that is not a browser sends neither
+  `Sec-Fetch-Site` nor `Origin` and passes.
+
   The answer is computed server-side per queue row (`may_steer`) rather than
   in the client, so the rule exists in one language. The author is always read
   from the store; naming a different one in a request grants nothing.
