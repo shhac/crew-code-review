@@ -10,7 +10,10 @@ cmd/crew-code-review/main.go   # entry point; version injected via -ldflags
 internal/
 ├── cli/
 │   ├── root.go                 # lib-agent-cli NewRoot; registers subcommands
-│   ├── deps.go                 # buildScheduler (engine + sweeper + gh user); emit()/emitEach()
+│   ├── deps.go                 # the wiring: withStore, buildScheduler (engine + sweeper + gh user)
+│   ├── output.go               # what a command prints: emit()/emitList()/emitEach()/listStream
+│   ├── log.go                  # the daemon's own log: NDJSON on stderr, logSinks
+│   ├── args.go                 # shared argument parsing and the errors it reports
 │   ├── serve.go                # `serve` daemon: scheduler + dashboard + tailscale.Wire
 │   ├── shutdown.go             # the two-stage stop: graceful, then forced
 │   ├── pricing.go              # estimator + costRates: one valuation, two paths

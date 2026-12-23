@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -74,4 +75,48 @@ func TestRunUsageFnPolarity(t *testing.T) {
 	if fn := runUsageFn(context.Background(), cfg, true); fn != nil {
 		t.Error("--ignore-usage-floor asks for exactly one thing, and this is it")
 	}
+}
+
+// The summary is metadata about the run, not one more outcome: a bare record
+// looked like a malformed outcome to anything reading records.
+func TestRunSummaryRidesAsMetadata(t *testing.T) {
+	outcomes := []store.Review{{Repo: "o/r", Number: 1, Verdict: store.VerdictApproved}}
+
+	t.Run("ndjson", func(t *testing.T) {
+		buf := captureStdout(t, "")
+		if err := emitRun(outcomes, time.Minute); err != nil {
+			t.Fatal(err)
+		}
+		lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
+		if len(lines) != 2 {
+			t.Fatalf("want one outcome line and one @summary line, got:\n%s", buf)
+		}
+		var trailer map[string]map[string]any
+		if err := json.Unmarshal([]byte(lines[1]), &trailer); err != nil {
+			t.Fatal(err)
+		}
+		if got := trailer["@summary"]["outcomes"]; got != float64(1) {
+			t.Errorf("@summary line = %s, want outcomes 1", lines[1])
+		}
+	})
+
+	t.Run("json", func(t *testing.T) {
+		buf := captureStdout(t, "json")
+		if err := emitRun(outcomes, time.Minute); err != nil {
+			t.Fatal(err)
+		}
+		var doc struct {
+			Data    []store.Review `json:"data"`
+			Summary struct {
+				Outcomes     int `json:"outcomes"`
+				DurationSecs int `json:"duration_secs"`
+			} `json:"@summary"`
+		}
+		if err := json.Unmarshal(buf.Bytes(), &doc); err != nil {
+			t.Fatalf("-f json run output is not one document (%v):\n%s", err, buf)
+		}
+		if len(doc.Data) != 1 || doc.Summary.Outcomes != 1 || doc.Summary.DurationSecs != 60 {
+			t.Errorf("run document = %+v", doc)
+		}
+	})
 }
