@@ -491,6 +491,14 @@ copy on the way through, so a request that reaches the port without going
 through the proxy could assert whatever it liked. Bind wider only
 deliberately.
 
+It answers to IP addresses, `localhost`, this machine's name and its tailnet
+name, and refuses any other public name, so that a website cannot pass itself
+off as the dashboard. Behind a proxy of your own, say what it is called:
+
+```
+crew-code-review config set dashboard.public_url https://reviews.example.com
+```
+
 - **Queue**: the pending worklist (add via pasted PR URL or
   `owner/repo/pull/N`; live title/author fetched on add, closed/merged PRs
   and unwatched repos rejected; drag-to-reorder; ✕ removal). A reviewing

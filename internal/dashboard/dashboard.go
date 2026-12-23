@@ -109,6 +109,9 @@ type Server struct {
 	// property of how the daemon was started, not of a request.
 	trustProxyIdentity bool
 
+	// names are the DNS names this dashboard is reached by (see host.go).
+	names []string
+
 	// discoveryStatus is where the daemon records discovery's per-repo
 	// health; empty means there is none to show.
 	discoveryStatus string
@@ -140,6 +143,11 @@ type Deps struct {
 	// a bare bool at a call site that could not say what it meant.
 	TrustProxyIdentity bool
 
+	// Names are the DNS names this dashboard is reached by, for the ones that
+	// are not plainly its own already; a request for any other is refused (see
+	// host.go).
+	Names []string
+
 	// ManualCandidate fetches live PR metadata for a manual queue add.
 	// Defaults to discover.ManualCandidate; injected in tests so the add path
 	// is exercisable without gh.
@@ -164,6 +172,7 @@ func NewServer(d Deps) *Server {
 		ghLogin: ghLogin{fetch: d.GHUser, now: time.Now}, logs: d.Logs, version: d.Version,
 		manualCandidate:    d.ManualCandidate,
 		trustProxyIdentity: d.TrustProxyIdentity,
+		names:              d.Names,
 		discoveryStatus:    d.DiscoveryStatus,
 		themeSeed:          d.ThemeSeed,
 	}
@@ -205,7 +214,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/review-log", readOnly(s.handleReviewLog))
 	mux.HandleFunc("/api/healthz", readOnly(s.handleHealth))
 	mux.Handle("/", spaHandler(mustSub()))
-	return sameOriginWrites(mux)
+	return ownHostsOnly(s.names, sameOriginWrites(mux))
 }
 
 // sameOriginWrites refuses a write a browser sends on behalf of another site.

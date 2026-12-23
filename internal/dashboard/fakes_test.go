@@ -255,6 +255,10 @@ func heldNames(calls []holdCall) []string {
 
 type serverOpt func(*Server)
 
+// testNames are what test requests ask for: httptest's own default Host, and
+// browserRequest's.
+var testNames = []string{"example.com", "reviews.example.com"}
+
 func withStore(fs *fakeStore) serverOpt { return func(s *Server) { s.store = fs } }
 
 func withConfig(cfg config.Config) serverOpt {
@@ -275,6 +279,7 @@ func withManualCandidate(fn func(context.Context, string, int) (store.Candidate,
 // plausible PR rather than reaching for gh.
 func testServer(opts ...serverOpt) *Server {
 	s := &Server{
+		names:  testNames,
 		store:  &fakeStore{},
 		config: func() config.Config { return config.Config{} },
 		manualCandidate: func(_ context.Context, repo string, number int) (store.Candidate, error) {

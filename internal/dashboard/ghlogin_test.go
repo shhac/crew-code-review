@@ -21,6 +21,7 @@ func TestOperatorIsRecognisedOnceGHRecovers(t *testing.T) {
 		Store:              queuedPR(),
 		Config:             func() config.Config { return config.Config{} },
 		TrustProxyIdentity: true,
+		Names:              testNames,
 		GHUser: func(context.Context) (string, error) {
 			calls++
 			if calls == 1 {

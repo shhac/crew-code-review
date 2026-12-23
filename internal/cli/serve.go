@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
+	"strings"
 	"time"
 
 	"github.com/shhac/lib-agent-mcp/tailscale"
@@ -123,6 +125,7 @@ func runServe(ctx context.Context, opts serveOpts) error {
 		Logs:               ring,
 		Version:            opts.version,
 		TrustProxyIdentity: trustsProxyIdentity(opts.tailscaleMode),
+		Names:              dashboardNames(publicURL, opts.addr),
 		DiscoveryStatus:    config.DiscoveryStatusPath(),
 		ThemeSeed:          themeSeed,
 	})
@@ -214,6 +217,29 @@ func startPolls(ctx context.Context, cfg config.Config, s store.Store, prices *p
 // loopback-only) is where the header means something.
 func trustsProxyIdentity(tailscaleMode string) bool {
 	return tailscaleMode != "funnel"
+}
+
+// dashboardNames is every DNS name the dashboard may be reached by: the public
+// URL's, whatever it was told to listen on, and this machine's own. The public
+// URL is how a proxy other than Tailscale's is told about.
+func dashboardNames(publicURL, addr string) []string {
+	names := []string{publicHost(publicURL), addr}
+	if host, err := os.Hostname(); err == nil {
+		names = append(names, host)
+	}
+	return names
+}
+
+// publicHost is the host in a public URL, which may be given without a scheme.
+func publicHost(publicURL string) string {
+	if !strings.Contains(publicURL, "://") {
+		publicURL = "//" + publicURL
+	}
+	u, err := url.Parse(publicURL)
+	if err != nil {
+		return ""
+	}
+	return u.Host
 }
 
 // runningLoops resolves the per-boot switch state. Config supplies defaults;

@@ -57,6 +57,8 @@ KEYS:
   claude.max_budget_usd                per-review ceiling at API rates (0 = uncapped;
                                        set it from the Metrics page's median + peak)
   dashboard.addr                       listen address (default 127.0.0.1:8330)
+  dashboard.public_url                 the dashboard's address through a proxy other
+                                       than Tailscale's (other names are refused)
   dashboard.tailscale.mode             "" | serve | funnel
   dashboard.usage_poll_interval        engine usage refresh cadence (default 10m)
   dashboard.theme                      auto | none | halloween | bonfire | christmas |

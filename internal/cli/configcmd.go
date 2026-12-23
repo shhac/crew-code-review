@@ -187,6 +187,8 @@ func configKeySpecs() []configKeySpec {
 			func(c *config.Config) **int { return &c.Review.Grok.MaxResumes }, 0, 10)),
 		plain(stringKey("dashboard.addr", "Dashboard listen address (default 127.0.0.1:8330; bind wider only deliberately, the dashboard has no auth of its own)",
 			func(c *config.Config) *string { return &c.Dashboard.Addr }, nil)),
+		plain(stringKey("dashboard.public_url", "The dashboard's address through a proxy other than Tailscale's; requests for any other public name are refused",
+			func(c *config.Config) *string { return &c.Dashboard.PublicURL }, nil)),
 		static(stringKey("dashboard.tailscale.mode", `Tailscale exposure: "", "serve", or "funnel"`,
 			func(c *config.Config) *string { return &c.Dashboard.Tailscale.Mode }, validateOneOf("tailscale mode", tailscaleModeValues)), tailscaleModeValues),
 		plain(stringKey("dashboard.usage_poll_interval", "Engine usage refresh cadence as a Go duration (default 10m)",

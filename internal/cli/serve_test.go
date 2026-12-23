@@ -82,6 +82,21 @@ func TestTrustsProxyIdentityOnlyOffFunnel(t *testing.T) {
 	}
 }
 
+func TestPublicHost(t *testing.T) {
+	for in, want := range map[string]string{
+		"https://reviews.example.com":        "reviews.example.com",
+		"https://reviews.example.com:8443/x": "reviews.example.com:8443",
+		"reviews.example.com":                "reviews.example.com",
+		"reviews.example.com:8443":           "reviews.example.com:8443",
+		"":                                   "",
+		"https://%zz":                        "",
+	} {
+		if got := publicHost(in); got != want {
+			t.Errorf("publicHost(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 // Both severities reach the dashboard's ring, not just info: a warning that
 // only went to stderr would be missing from the Logs page it matters most on.
 func TestTeeSinksFillTheRingAtBothSeverities(t *testing.T) {

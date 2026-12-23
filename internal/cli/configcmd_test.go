@@ -85,6 +85,7 @@ func TestConfigKeysRoundTrip(t *testing.T) {
 		"codex.effort":                       "high",
 		"codex.sandbox":                      "read-only",
 		"dashboard.addr":                     ":9999",
+		"dashboard.public_url":               "https://reviews.example.com",
 		"dashboard.tailscale.mode":           "serve",
 		"dashboard.usage_poll_interval":      "15m",
 		"dashboard.theme":                    "halloween",

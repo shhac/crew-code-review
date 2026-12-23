@@ -674,6 +674,15 @@ internal/
   a new endpoint cannot miss it). A client that is not a browser sends neither
   `Sec-Fetch-Site` nor `Origin` and passes.
 
+  Both of those checks trust the browser to know which site it is on, and DNS
+  rebinding makes it wrong: a page whose name now points at 127.0.0.1 is
+  same-origin and a loopback peer, so it could read everything and assert any
+  identity. `ownHostsOnly` (`host.go`) therefore refuses every request, reads
+  included, for a public DNS name the dashboard was not told is its own. It is
+  told of the public URL, the listen address and the machine's hostname; IP
+  addresses, one-label names, localhost and `*.ts.net` cannot be rebound and
+  always pass.
+
   The answer is computed server-side per queue row (`may_steer`) rather than
   in the client, so the rule exists in one language. The author is always read
   from the store; naming a different one in a request grants nothing.

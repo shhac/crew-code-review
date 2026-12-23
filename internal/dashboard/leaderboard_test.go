@@ -29,7 +29,7 @@ func (f *leaderboardStore) ListAuthors(_ context.Context, _, _ string) ([]store.
 
 func getLeaderboard(t *testing.T, fs *leaderboardStore, cfg config.Config, url string) leaderboardResp {
 	t.Helper()
-	s := NewServer(Deps{Store: fs, Config: func() config.Config { return cfg }})
+	s := NewServer(Deps{Store: fs, Names: testNames, Config: func() config.Config { return cfg }})
 	rec := httptest.NewRecorder()
 	s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, url, nil))
 	if rec.Code != http.StatusOK {
@@ -117,7 +117,7 @@ func TestLeaderboardSurvivesARosterFailure(t *testing.T) {
 	fs := &rosterFailStore{leaderboardStore: leaderboardStore{
 		board: []store.AuthorScore{{Author: "alice", Total: 10}},
 	}}
-	s := NewServer(Deps{Store: fs, Config: func() config.Config { return config.Config{} }})
+	s := NewServer(Deps{Store: fs, Names: testNames, Config: func() config.Config { return config.Config{} }})
 	rec := httptest.NewRecorder()
 	s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/leaderboard", nil))
 	if rec.Code != http.StatusOK {
