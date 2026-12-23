@@ -276,3 +276,17 @@ test.describe('engine usage panel', () => {
     await expect(blocks.filter({ hasText: 'claude' }).locator('.status.warn')).toHaveCount(0);
   });
 });
+
+test('the queue\'s form keeps inside the page at every width', async ({ page }) => {
+  // Beside the heading it once pushed its last button off the right edge.
+  await page.goto('/');
+  await expect(page.locator('.hero .add')).toBeVisible();
+  for (const width of [1440, 1240, 1101, 1100, 1024, 900, 761, 760, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    const past = await page.locator('.hero').evaluate((hero) => {
+      const edge = hero.getBoundingClientRect().right;
+      return [...hero.querySelectorAll('h1, p, input, button')].filter((el) => el.getBoundingClientRect().right > edge + 1).map((el) => el.textContent || el.tagName);
+    });
+    expect(past, `${width}px`).toEqual([]);
+  }
+});
