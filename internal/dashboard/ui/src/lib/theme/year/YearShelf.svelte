@@ -2,7 +2,8 @@
   // The sidebar's own corner of the year: a sky down the column, and a
   // card behind whatever is under the shelf, whose top edge is one more
   // ledge, with a tree standing on it and whatever the days have brought.
-  // Flick at the tree and it shakes. Where all that goes is in plot.ts.
+  // Flick at the tree and it shakes. Where all that goes is in plot.ts and
+  // standing.ts.
   import { onMount } from 'svelte';
   import type { Ledge } from '../floors';
   import { sceneLoop } from '../lifecycle';
@@ -24,14 +25,8 @@
   import { addFlecks, allSpent, burst, type Fleck } from './puffs';
   import RailGround from './RailGround.svelte';
   import RailSky from './RailSky.svelte';
+  import { inTree, LOW, standingOn } from './standing';
 
-  const TALLEST = 150;
-  const LEAST = 76;
-  // Sky kept over the tree.
-  const OVER = 24;
-  // Kept between what is beside the tree and the ledge's end, and the trunk.
-  const MARGIN = 3;
-  const CLEAR = 12;
   const SLOW = 66;
   const SHAKE = 700;
   const BRIGHT = 44;
@@ -52,37 +47,28 @@
   let quick = 0;
   let reduced = false;
 
-  // height is down to the horizon.
-  $: width = plot ? plot.right - plot.left : 0;
-  $: height = plot?.ground ?? 0;
   $: card = plot?.card ?? null;
   $: year = yearOn($season.day, $season.easter || undefined);
   $: daylight = daylightAt(year.day, $hour);
   $: home = homeOf($season.seed);
   // Its own ledge, by an id no ledge of the page has.
   $: id = home + 7;
-  $: edge = { left: card?.left ?? 0, right: card?.right ?? width, y: height, base: height + 80, room: Infinity, headroom: Infinity, kind: 'card', round: card ? ROUND : 0 } satisfies Ledge;
+
+  $: art = TREES[year.tree];
+  $: hasRoom = (plot?.ground ?? 0) >= LOW;
+  $: live = hasRoom ? liveOf(year.kit) : null;
+  $: pictures = hasRoom ? picturesOf(year.kit) : [];
+  $: standing = standingOn(plot, art, live?.width ?? Math.max(0, ...pictures.map((k) => k.width)));
+  $: ({ width, height, edge, tall, trunk, kitAt, kitScale } = standing);
+  $: tree = standing.treeless ? null : art;
+  $: scale = tall / TREES.christmas.height;
   $: ledges = new Map<number, Ledge>(width ? [[id, edge]] : []);
 
-  // In a short window the tree shrinks first, and then goes.
-  $: tall = Math.min(TALLEST, height - OVER);
-  $: standing = TREES[year.tree];
-  $: tree = tall >= LEAST ? standing : null;
-  $: scale = tall / TREES.christmas.height;
-  $: trunk = width * standing.at;
-  // Beside it, no wider than the room there is.
-  $: live = height < 60 ? null : liveOf(year.kit);
-  $: pictures = height < 60 ? [] : picturesOf(year.kit);
-  $: kitWide = live?.width ?? Math.max(0, ...pictures.map((k) => k.width));
-  // All of it on the ledge, and clear of the trunk.
-  $: kitScale = Math.min(1, Math.max(0.75, tall / 130), (edge.right - MARGIN - trunk - CLEAR) / (kitWide || 1));
-  $: kitAt = Math.min(width * standing.kit, edge.right - MARGIN - (kitWide * kitScale) / 2);
-  // Nothing grows up in front of either.
-  $: taken = [{ lo: trunk - 8, hi: trunk + 8 }, ...(kitWide ? [{ lo: kitAt - (kitWide * kitScale) / 2, hi: kitAt + (kitWide * kitScale) / 2 }] : [])]
-    .map((t) => ({ lo: t.lo - edge.left, hi: t.hi - edge.left }));
-  $: ground = cleared(layGround(ledges, [], year, ground), taken);
+  // Nothing grows up in front of what stands there.
+  $: ground = cleared(layGround(ledges, [], year, ground), standing.taken);
 
-  $: bulbs = tree && year.tree === 'christmas' ? BULBS.map(([x, y], i) => ({ x: trunk + (x - tree.trunk) * tree.width * scale, y: height + 3 - (1 - y) * tree.height * scale, beat: 2.7 + (i % 4) * 0.45, delay: -0.7 * i })) : [];
+  $: bulbs = tree && year.tree === 'christmas'
+    ? BULBS.map(([x, y], i) => ({ ...inTree(standing, art, TREES.christmas.height, { x, y }), beat: 2.7 + (i % 4) * 0.45, delay: -0.7 * i })) : [];
   const near = (b: Point, at: Point | null) => !!at && apart(b, at) < BRIGHT;
 
   const shake = (el: HTMLElement | null, turn: number) => el?.animate(
@@ -120,7 +106,7 @@
 
     const forget = () => { pointer.reset(); if (cursor) cursor = null; };
     const loop = sceneLoop((now, still) => {
-      if (still !== reduced) { reduced = still; flecks = []; ground = cleared(layGround(ledges, [], year, BARE), taken); }
+      if (still !== reduced) { reduced = still; flecks = []; ground = cleared(layGround(ledges, [], year, BARE), standing.taken); }
       if (still) return;
       const tick = Math.floor(now / SLOW) * SLOW;
       if (slow !== tick) slow = tick;
