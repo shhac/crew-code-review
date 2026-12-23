@@ -32,6 +32,21 @@ test('no theme means no decorations and the usual palette', async ({ page }) => 
   expect(await accentOf(page)).toBe('rgb(132, 203, 45)');
 });
 
+// A bounce moves the page and tells no script, so the scene cannot follow it.
+// Linux has none to watch, so this is the rule that stops it on a Mac.
+test('the page does not bounce out from under a scene, and still swipes back', async ({ page }) => {
+  const overscroll = () => page.evaluate(() => {
+    const { overscrollBehaviorX: x, overscrollBehaviorY: y } = getComputedStyle(document.documentElement);
+    return { x, y };
+  });
+  await page.goto('/?theme=halloween');
+  await expect(page.locator('.seasonal-overlay').first()).toBeAttached();
+  expect(await overscroll()).toEqual({ x: 'auto', y: 'none' });
+  await page.goto('/?theme=none');
+  await expect(page.locator('h1')).toBeVisible();
+  expect(await overscroll()).toEqual({ x: 'auto', y: 'auto' });
+});
+
 test('a scene that cannot be fetched is not drawn, and the page is as usual', async ({ page }) => {
   const errors: Error[] = [];
   page.on('pageerror', (e) => errors.push(e));

@@ -19,3 +19,6 @@ machine's own name or Tailscale.
   its own outcome and leaves the rest alone.
 - `config set dashboard.public_url` works; it could only be set by editing the
   file.
+- In Chrome and Safari on a Mac, scrolling past the end of a page no longer
+  slides it out from under the seasonal theme. The page stops at its end
+  instead of bouncing while a theme is on; swiping back still works.

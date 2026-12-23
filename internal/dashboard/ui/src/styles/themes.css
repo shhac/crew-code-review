@@ -15,3 +15,9 @@
 
 /* Shared click-through scene, below dialogs (50). */
 .seasonal-overlay { position: fixed; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; }
+
+/* It follows the page by its scroll position, which a browser that bounces at
+   the end of a page (Chrome and Safari on a Mac) never changes: the page would
+   slide out from under the scene and back. So no bounce while there is one.
+   Not sideways, where it would also take away the swipe back a page. */
+:root:has(.seasonal-overlay) { overscroll-behavior-y: none; }
