@@ -10,7 +10,7 @@ import rabbitNudge from '../rabbit-pose-nudge.webp';
 import rabbitSit from '../rabbit-pose-sit.webp';
 import rabbitThump from '../rabbit-pose-thump.webp';
 import rabbitReference from '../rabbit-reference.webp';
-import type { Moment, RigCritter } from './critter';
+import { modeOf, type Moment, type RigCritter } from './critter';
 
 // The lab's labels for what the rabbit does: a bolt is a hop at full tilt.
 const MODES: { label: string; pose: Pose; bolting?: boolean }[] = [
@@ -32,7 +32,7 @@ const DRAWINGS: Record<string, Drawing> = {
 };
 
 export const rabbitAt = ({ mode, walked, now }: Moment): RigRabbit => {
-  const pick = MODES.find((m) => m.label === mode) ?? MODES[0];
+  const pick = modeOf(MODES, mode);
   return { pose: pick.pose, walked, since: now, seed: 1, bolting: pick.bolting };
 };
 

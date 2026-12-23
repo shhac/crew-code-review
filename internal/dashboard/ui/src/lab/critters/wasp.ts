@@ -10,7 +10,7 @@ import feed from '../wasp-pose-feed.webp';
 import hover from '../wasp-pose-hover.webp';
 import land from '../wasp-pose-land.webp';
 import reference from '../wasp-reference.webp';
-import type { Moment, RigCritter } from './critter';
+import { modeOf, type Moment, type RigCritter } from './critter';
 
 // June's common wasp (lib/theme/fete/wasp-rig.ts) on the insect rig. The
 // lab's labels for what she does: her poses, feeding with its shuffles as
@@ -22,7 +22,7 @@ const MODES: { label: string; pose: WaspPose }[] = [
 ];
 
 export const waspAt = ({ mode, now, walked }: Moment, lean: number): RigWasp => {
-  const pick = MODES.find((m) => m.label === mode) ?? MODES[0];
+  const pick = modeOf(MODES, mode);
   const grounded = pick.pose === 'standing' || pick.pose === 'feed';
   const wings = grounded ? 0 : mode === 'lift off' ? smooth((now % 1500) / 350) : 1;
   const speed = pick.pose === 'cruise' ? CRUISE : 0;
@@ -55,7 +55,7 @@ export const wasp = {
   lift: (GROUND - ANCHOR.y) * SCALE,
   pose: (at, { gaze: lean, still }) => waspRig(waspAt(at, lean), { now: at.now, still }),
   box: ({ mode }) => {
-    const f = FOOTPRINTS[(MODES.find((m) => m.label === mode) ?? MODES[0]).pose];
+    const f = FOOTPRINTS[modeOf(MODES, mode).pose];
     return { width: 2 * f.half, height: f.up, down: f.down };
   },
   gaze: (dir, cursor) => gaze(dir, { x: 0, y: -(GROUND - ANCHOR.y) * SCALE }, cursor),

@@ -6,7 +6,7 @@ import { fox } from './critters/fox';
 import { hedgehog } from './critters/hedgehog';
 import { CRITTERS } from './critters/registry';
 import { spider } from './critters/spider';
-import { drawingFor, overlay } from './drawings';
+import { byEye, drawingFor, overlay } from './drawings';
 
 describe('drawingFor', () => {
   it("switches to the mode's own drawing", () => {
@@ -29,6 +29,12 @@ describe('drawingFor', () => {
       expect(new Set(modes).size).toBe(modes.length);
       expect(modes.filter((m) => !critter.modes.includes(m))).toEqual([]);
     }
+  });
+});
+
+describe('byEye', () => {
+  it("puts a drawing where its eye falls on the rig's", () => {
+    expect(byEye({ x: 20, y: 5 })('a.webp', 10, 6, { x: 8, y: 2 }, 'walk')).toEqual({ src: 'a.webp', width: 10, height: 6, at: { x: 12, y: 3 }, mode: 'walk' });
   });
 });
 

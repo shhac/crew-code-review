@@ -88,6 +88,9 @@ export type ViewCritter = Shown & {
 
 export type Critter = RigCritter | ViewCritter;
 
+// A lab mode by its label, the animal's first for one it does not have.
+export const modeOf = <Mode extends { label: string }>(modes: readonly Mode[], label: string): Mode => modes.find((m) => m.label === label) ?? modes[0];
+
 export const paceOf = (critter: Critter, mode: string, speed: number): number => critter.pace?.(mode, speed) ?? speed;
 
 // How far it has walked `now` ms into a mode at the dial's speed.

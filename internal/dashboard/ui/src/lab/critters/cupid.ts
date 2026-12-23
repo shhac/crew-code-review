@@ -6,8 +6,8 @@ import dodge from '../cupid-pose-dodge.webp';
 import flit from '../cupid-pose-flit.webp';
 import reference from '../cupid-reference.webp';
 import release from '../cupid-pose-release.webp';
-import type { Drawing } from '../drawings';
-import type { Moment, RigCritter } from './critter';
+import { byEye, type Drawing } from '../drawings';
+import { modeOf, type Moment, type RigCritter } from './critter';
 
 // The lab's labels for what a cupid does: its own poses, the draw and the
 // loose replaying on a loop so each can be scrubbed through.
@@ -19,18 +19,17 @@ const MODES: { label: string; pose: CupidPose; every?: number; takes?: number }[
 // How far below the key pose's eye the rig's is, so a key pose is laid over
 // the rig eye to eye; the widths, heights and eyes are copied from
 // design-docs/valentine/export.py's printed output.
-const byEye = (width: number, height: number, eye: { x: number; y: number }, mode: string): Drawing =>
-  ({ src: '', width, height, at: { x: EYE.x - eye.x, y: EYE.y - eye.y }, mode });
+const onEye = byEye(EYE);
 const DRAWINGS: Record<string, Drawing> = {
   hovering: { src: reference, ...REFERENCE, at: REFERENCE, mode: 'hover' },
-  flit: { ...byEye(21.58, 24.25, { x: 17.84, y: 9.48 }, 'flit'), src: flit },
-  aim: { ...byEye(26.17, 27.42, { x: 14.94, y: 7.87 }, 'aim'), src: aim },
-  release: { ...byEye(21.08, 25.25, { x: 13.98, y: 7.17 }, 'loose'), src: release },
-  dodge: { ...byEye(20.5, 22.83, { x: 11.97, y: 6.54 }, 'dodge'), src: dodge },
+  flit: onEye(flit, 21.58, 24.25, { x: 17.84, y: 9.48 }, 'flit'),
+  aim: onEye(aim, 26.17, 27.42, { x: 14.94, y: 7.87 }, 'aim'),
+  release: onEye(release, 21.08, 25.25, { x: 13.98, y: 7.17 }, 'loose'),
+  dodge: onEye(dodge, 20.5, 22.83, { x: 11.97, y: 6.54 }, 'dodge'),
 };
 
 export const cupidAt = ({ mode, now, walked }: Moment): RigCupid => {
-  const pick = MODES.find((m) => m.label === mode) ?? MODES[0];
+  const pick = modeOf(MODES, mode);
   const progress = pick.every && pick.takes ? Math.min(1, (now % pick.every) / pick.takes) : 1;
   // Flying, the dial's speed is its speed ahead.
   const speed = pick.pose === 'flight' ? walked / Math.max(0.001, now / 1000) : 0;

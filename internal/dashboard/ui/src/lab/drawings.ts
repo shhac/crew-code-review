@@ -7,6 +7,11 @@ import type { RigPose } from '../lib/theme/rig/rig';
 // it is the drawing of.
 export type Drawing<Mode extends string = string> = { src: string; width: number; height: number; at?: Point; mode?: Mode };
 
+// A key pose laid over the rig eye to eye: `eye` is where the rig's is, and
+// each drawing gives where its own is in it.
+export const byEye = (eye: Point) => (src: string, width: number, height: number, its: Point, mode?: string): Drawing =>
+  ({ src, width, height, at: { x: eye.x - its.x, y: eye.y - its.y }, mode });
+
 // The drawing to show once the mode changes: the mode's own, or the one
 // already shown. None shown stays none.
 export function drawingFor(drawings: Record<string, Drawing>, mode: string, current: string): string {

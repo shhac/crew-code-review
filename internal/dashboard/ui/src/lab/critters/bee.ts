@@ -12,7 +12,7 @@ import land from '../bee-pose-land.webp';
 import perch from '../bee-pose-perch.webp';
 import reference from '../bee-reference.webp';
 import type { Drawing } from '../drawings';
-import type { Moment, RigCritter } from './critter';
+import { modeOf, type Moment, type RigCritter } from './critter';
 
 // The bumblebee the insect rig was proved on (rig/wing-blur.ts,
 // rig/hexapod.ts, rig/antennae.ts, rig/insect-flight.ts). The lab's labels
@@ -48,7 +48,7 @@ function darting(now: number): { dx: number; speed: number } {
 }
 
 export const beeAt = ({ mode, now, walked }: Moment, lean: number): RigBee => {
-  const pick = MODES.find((m) => m.label === mode) ?? MODES[0];
+  const pick = modeOf(MODES, mode);
   // Flying, the dial's speed is her speed ahead.
   const speed = mode === 'dart' ? darting(now).speed : pick.pose === 'fly' ? walked / Math.max(0.001, now / 1000) : 0;
   const wings = pick.pose === 'perch' || pick.pose === 'crawl' || pick.pose === 'scurry' ? 0 : mode === 'lift off' ? smooth((now % 1500) / 250) : 1;
@@ -95,7 +95,7 @@ export const bee = {
   // Her reach in the mode, centred on her as the lab draws a footprint; a
   // dart's carries her its length ahead.
   box: ({ mode }) => {
-    const reach = REACH[(MODES.find((m) => m.label === mode) ?? MODES[0]).pose];
+    const reach = REACH[modeOf(MODES, mode).pose];
     const ahead = reach.ahead + (mode === 'dart' ? DART.distance : 0);
     return { width: 2 * Math.max(reach.behind, ahead), height: reach.up, down: reach.down };
   },

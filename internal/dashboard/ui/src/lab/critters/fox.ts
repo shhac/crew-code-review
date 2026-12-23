@@ -8,7 +8,7 @@ import foxPounce from '../fox-pose-pounce.webp';
 import foxTrotPass from '../fox-pose-trot-pass.webp';
 import foxTrotReach from '../fox-pose-trot-reach.webp';
 import foxReference from '../fox-reference.webp';
-import type { Moment, RigCritter } from './critter';
+import { modeOf, type Moment, type RigCritter } from './critter';
 
 // The lab's labels for what the fox does, not the fox's own modes: its
 // alert is asleep but looking up. \`lasts\`: how long a timed one takes, played
@@ -31,7 +31,7 @@ const DRAWINGS: Record<string, Drawing> = {
 };
 
 export const foxAt = ({ mode, walked, now }: Moment): RigFox => {
-  const pick = MODES.find((f) => f.label === mode) ?? MODES[0];
+  const pick = modeOf(MODES, mode);
   const { lasts = Infinity, rests = 0 } = pick;
   const since = lasts === Infinity ? 0 : now - (now % (lasts + rests));
   return { mode: pick.mode, walked, seed: 1, since, until: since + lasts, ear: 0, look: pick.look ?? 0 };
