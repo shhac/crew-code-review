@@ -20,7 +20,7 @@ func TestResolveScoringDefaultsWhenUnset(t *testing.T) {
 	if !(Config{}).ScoringEnabled("owner/name") {
 		t.Error("scoring should be on by default")
 	}
-	if !(Config{}).UseGitattributes("owner/name") {
+	if !got.UseGitattributes {
 		t.Error("gitattributes should be consulted by default")
 	}
 }
@@ -135,10 +135,10 @@ func TestRepoExcludePathsReplace(t *testing.T) {
 		ExcludePaths: []string{"global/**"},
 		Repos:        map[string]ScoringSettings{"owner/name": {ExcludePaths: []string{"repo/**"}}},
 	}}
-	if got := c.ExcludePaths("owner/name"); len(got) != 1 || got[0] != "repo/**" {
+	if got := c.ResolveScoring("owner/name").ExcludePaths; len(got) != 1 || got[0] != "repo/**" {
 		t.Errorf("ExcludePaths = %v, want only the repo's own", got)
 	}
-	if got := c.ExcludePaths("owner/other"); len(got) != 1 || got[0] != "global/**" {
+	if got := c.ResolveScoring("owner/other").ExcludePaths; len(got) != 1 || got[0] != "global/**" {
 		t.Errorf("ExcludePaths = %v, want the global list", got)
 	}
 }
@@ -324,9 +324,9 @@ func TestAbsentScoringBlockIsValid(t *testing.T) {
 	}
 }
 
-// mergeScoring is a row of near-identical `if over.X != nil { out.X = over.X }`
-// branches, which is exactly the shape where assigning the wrong field is
-// plausible and invisible: a per-repo override silently not applying, or
+// applyScoring is a row of near-identical `r.X = floatOr(s.X, r.X)` lines,
+// which is exactly the shape where assigning the wrong field is plausible and
+// invisible: a per-repo override silently not applying, or
 // applying to the wrong dial, changes what that repo's authors earn with no
 // error anywhere. Every field is asserted individually, at the repo level.
 func TestEveryFieldCanBeOverriddenPerRepo(t *testing.T) {
@@ -363,7 +363,7 @@ func TestEveryFieldCanBeOverriddenPerRepo(t *testing.T) {
 			t.Errorf("%s = %v, want the repo override's %v", tc.field, tc.got, tc.want)
 		}
 	}
-	if c.UseGitattributes("owner/name") {
+	if got.UseGitattributes {
 		t.Error("use_gitattributes: the repo override should have turned it off")
 	}
 
@@ -373,7 +373,7 @@ func TestEveryFieldCanBeOverriddenPerRepo(t *testing.T) {
 	if other.SizePoints != 10 || other.AttemptDecay != 0.11 || other.Approved != 0.1 || other.SizeFalloff != 2.1 {
 		t.Errorf("an unoverridden repo should keep the global values, got %+v", other)
 	}
-	if !c.UseGitattributes("owner/other") {
+	if !other.UseGitattributes {
 		t.Error("use_gitattributes should stay on for an unoverridden repo")
 	}
 }

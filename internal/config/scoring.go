@@ -11,10 +11,10 @@ package config
 // lets score.Rules.Hash be stable without a canonicalisation step.
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"slices"
-	"sort"
 	"strings"
 
 	"github.com/shhac/crew-code-review/internal/score"
@@ -101,19 +101,33 @@ func ValidScoringMode(s string) bool { return slices.Contains(ScoringModes, s) }
 // which is the failure nobody would notice. ValidateScoring reports it through
 // doctor instead.
 func (c Config) ScoringMode(repo string) string {
-	s := c.scoringFor(repo)
-	if s.Mode != "" {
-		if ValidScoringMode(s.Mode) {
-			return s.Mode
+	mode, enabled := effectiveMode(c.scoringLayers(repo))
+	if mode != "" {
+		if ValidScoringMode(mode) {
+			return mode
 		}
 		return ScoringEnabled
 	}
 	// The pre-Mode switch. Only false is meaningful: it meant "do not score",
 	// which is exactly ScoringDisabled.
-	if s.Enabled != nil && !*s.Enabled {
+	if !enabled {
 		return ScoringDisabled
 	}
 	return ScoringEnabled
+}
+
+// effectiveMode reads the two switches down the layers, each the last one set.
+// They are kept apart because Mode wins from any layer: a repo's enabled does
+// not outrank a global mode.
+func effectiveMode(layers []ScoringSettings) (mode string, enabled bool) {
+	enabled = true
+	for _, s := range layers {
+		mode = cmp.Or(s.Mode, mode)
+		if s.Enabled != nil {
+			enabled = *s.Enabled
+		}
+	}
+	return mode, enabled
 }
 
 // ScoringEnabled reports whether completed reviews are measured and scored.
@@ -130,19 +144,6 @@ func (c Config) LeaderboardVisible(repo string) bool {
 	return c.ScoringMode(repo) != ScoringDisabled
 }
 
-// UseGitattributes reports whether the repo's own .gitattributes is consulted
-// to identify generated and vendored files (default true).
-func (c Config) UseGitattributes(repo string) bool {
-	s := c.scoringFor(repo)
-	return s.UseGitattributes == nil || *s.UseGitattributes
-}
-
-// ExcludePaths are the operator's extra globs, for repos that have not
-// adopted linguist-generated themselves.
-func (c Config) ExcludePaths(repo string) []string {
-	return c.scoringFor(repo).ExcludePaths
-}
-
 // ResolveScoring returns the effective ruleset for one repo: defaults, with
 // the global block patched over them, with the repo's own entry patched over
 // that.
@@ -153,81 +154,40 @@ func (c Config) ExcludePaths(repo string) []string {
 // though, so ValidateScoring reports the same problem through doctor, where
 // somebody will actually see it.
 func (c Config) ResolveScoring(repo string) score.Rules {
-	r := applyScoring(score.DefaultRules(), c.scoringFor(repo))
+	r := layeredRules(c.scoringLayers(repo))
 	if err := r.Validate(); err != nil {
 		return score.DefaultRules()
 	}
 	return r
 }
 
-// scoringFor merges the global block with the repo's override. Repo identity
-// is case-insensitive here as everywhere else in this config (RepoMatches),
-// so a "Owner/Name" key still narrows "owner/name".
-func (c Config) scoringFor(repo string) ScoringSettings {
-	base := c.Scoring
-	override, ok := c.scoringOverride(repo)
-	if !ok {
-		return base
+// scoringLayers are the settings in force for one repo, each laid over the
+// ones before it: the global block, then the repo's own entry if it has one.
+//
+// The entry is found through the package's own repo-keyed lookup, so repo
+// identity is case-insensitive here as everywhere else in this config
+// (RepoMatches), and a config carrying both "Owner/Name" and "owner/name"
+// resolves the same way on every call instead of however the map happened to
+// iterate.
+func (c Config) scoringLayers(repo string) []ScoringSettings {
+	layers := []ScoringSettings{c.Scoring}
+	if override, _, ok := lookupRepo(c.Scoring.Repos, repo); ok {
+		layers = append(layers, override)
 	}
-	return mergeScoring(base, override)
+	return layers
 }
 
-// scoringOverride finds the repo's entry through the package's own
-// repo-keyed lookup rather than a local scan, which also buys its determinism
-// guarantee: lookupRepo sorts keys before the case-insensitive comparison, so
-// a config carrying both "Owner/Name" and "owner/name" resolves the same way
-// on every call instead of however the map happened to iterate.
-func (c Config) scoringOverride(repo string) (ScoringSettings, bool) {
-	s, _, ok := lookupRepo(c.Scoring.Repos, repo)
-	return s, ok
+// layeredRules lays settings over the shipped defaults, in order.
+func layeredRules(layers []ScoringSettings) score.Rules {
+	r := score.DefaultRules()
+	for _, s := range layers {
+		r = applyScoring(r, s)
+	}
+	return r
 }
 
-// mergeScoring patches over onto base, field by field. Slices replace rather
-// than append: a repo listing its own buckets means those buckets, and an
-// appending merge could not express a SHORTER ladder than the global one.
-func mergeScoring(base, over ScoringSettings) ScoringSettings {
-	out := base
-	out.Repos = nil // a repo entry's own repos map is meaningless; validation says so
-	if over.Mode != "" {
-		out.Mode = over.Mode
-	}
-	if over.Enabled != nil {
-		out.Enabled = over.Enabled
-	}
-	if over.PieceLines != nil {
-		out.PieceLines = over.PieceLines
-	}
-	if over.SizePoints != nil {
-		out.SizePoints = over.SizePoints
-	}
-	if over.SizeFalloff != nil {
-		out.SizeFalloff = over.SizeFalloff
-	}
-	if over.RemovalPointsPer100 != nil {
-		out.RemovalPointsPer100 = over.RemovalPointsPer100
-	}
-	if over.AttemptDecay != nil {
-		out.AttemptDecay = over.AttemptDecay
-	}
-	if over.UseGitattributes != nil {
-		out.UseGitattributes = over.UseGitattributes
-	}
-	if over.ExcludePaths != nil {
-		out.ExcludePaths = over.ExcludePaths
-	}
-	if over.Verdicts.Approved != nil {
-		out.Verdicts.Approved = over.Verdicts.Approved
-	}
-	if over.Verdicts.Commented != nil {
-		out.Verdicts.Commented = over.Verdicts.Commented
-	}
-	if over.Verdicts.RequestedChanges != nil {
-		out.Verdicts.RequestedChanges = over.Verdicts.RequestedChanges
-	}
-	return out
-}
-
-// applyScoring lays a settings document over a ruleset.
+// applyScoring lays one settings document over a ruleset. This is the only
+// place a dial is patched, so one added here is honoured at every level.
 func applyScoring(r score.Rules, s ScoringSettings) score.Rules {
 	r.PieceLines = floatOr(s.PieceLines, r.PieceLines)
 	r.SizePoints = floatOr(s.SizePoints, r.SizePoints)
@@ -240,11 +200,15 @@ func applyScoring(r score.Rules, s ScoringSettings) score.Rules {
 	if s.UseGitattributes != nil {
 		r.UseGitattributes = *s.UseGitattributes
 	}
-	// Sorted, so reordering the list in config.json does not change the hash
-	// and fake a policy change nobody made. Copied rather than aliased for the
-	// same reason Buckets is not: Rules is treated as immutable.
-	r.ExcludePaths = append([]string(nil), s.ExcludePaths...)
-	sort.Strings(r.ExcludePaths)
+	// A list replaces the one below it rather than adding to it, so a repo can
+	// exclude less than the global policy does, down to nothing. Sorted, so
+	// reordering the list in config.json does not change the hash and fake a
+	// policy change nobody made. Copied because Rules is treated as immutable,
+	// and to nil when empty, which hashes as no list at all.
+	if s.ExcludePaths != nil {
+		r.ExcludePaths = append([]string(nil), s.ExcludePaths...)
+		slices.Sort(r.ExcludePaths)
+	}
 	return r
 }
 
@@ -289,14 +253,14 @@ func (c Config) CurrentRuleHashes() map[string]string {
 // nothing.
 func (c Config) ValidateScoring() []string {
 	var problems []string
-	problems = append(problems, scoringProblems("scoring", c.Scoring, c.Scoring)...)
+	problems = append(problems, scoringProblems("scoring", c.Scoring)...)
 	for _, repo := range sortedKeys(c.Scoring.Repos) {
 		over := c.Scoring.Repos[repo]
 		prefix := fmt.Sprintf("scoring.repos.%s", repo)
 		if len(over.Repos) > 0 {
 			problems = append(problems, prefix+".repos is nested inside a repo override and would never be read; move it to scoring.repos")
 		}
-		problems = append(problems, scoringProblems(prefix, mergeScoring(c.Scoring, over), over)...)
+		problems = append(problems, scoringProblems(prefix, c.Scoring, over)...)
 	}
 	return problems
 }
@@ -327,18 +291,20 @@ func retiredKeys(s ScoringSettings) []string {
 	return found
 }
 
-func scoringProblems(prefix string, s, written ScoringSettings) []string {
+// scoringProblems judges the ruleset that layers add up to, the last of them
+// being the block written at prefix.
+func scoringProblems(prefix string, layers ...ScoringSettings) []string {
 	var problems []string
-	// Retired fields are diagnosed where written, not after inheritance:
-	// merging drops retired overrides and misattributes global ones to repos.
-	for _, retired := range retiredKeys(written) {
+	// Retired fields are diagnosed where written: an inherited one is the
+	// global block's problem, not the repo's.
+	for _, retired := range retiredKeys(layers[len(layers)-1]) {
 		problems = append(problems, prefix+"."+retired)
 	}
-	if s.Mode != "" && !ValidScoringMode(s.Mode) {
+	if mode, _ := effectiveMode(layers); mode != "" && !ValidScoringMode(mode) {
 		problems = append(problems, fmt.Sprintf("%s.mode is %q; valid: %s (reading it as %q meanwhile)",
-			prefix, s.Mode, strings.Join(ScoringModes, ", "), ScoringEnabled))
+			prefix, mode, strings.Join(ScoringModes, ", "), ScoringEnabled))
 	}
-	if err := applyScoring(score.DefaultRules(), s).Validate(); err != nil {
+	if err := layeredRules(layers).Validate(); err != nil {
 		problems = append(problems, fmt.Sprintf("%s: %v", prefix, err))
 	}
 	return problems
