@@ -1,4 +1,5 @@
-import type { Box, PageMap } from '../floors';
+import type { Box } from '../box';
+import type { PageMap } from '../floors';
 import { apart, clamp, facingFrom, mixPoint, smooth } from '../math';
 import type { Cursor, Point } from '../pointer';
 import { between, type Rand } from '../seed';

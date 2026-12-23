@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fits } from '../air';
-import type { Box } from '../floors';
+import type { Box } from '../box';
 import { skyOf } from './airspace';
 import { board, lower, overview, side, SUBTITLE } from './fixtures';
 

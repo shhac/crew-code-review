@@ -3,7 +3,8 @@
 // else on the page but never in front of those: it takes only the ways that
 // are clear of them.
 import { type Box, grow, meets } from '../box';
-import { type Point, type Pose, swing } from './model';
+import type { Point } from '../pointer';
+import { type Pose, swing } from './model';
 
 // Further than any part of a spider reaches from its feet or its tie, however
 // the drawing is turned.

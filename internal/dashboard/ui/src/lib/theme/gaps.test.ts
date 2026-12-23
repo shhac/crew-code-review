@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Box, Ledge, Obstacle, PageMap } from './floors';
+import type { Box } from './box';
+import type { Ledge, Obstacle, PageMap } from './floors';
 import { courts, gapDepth, gapRuns, gapSeed, measureGaps, type Gap } from './gaps';
 
 // Pages as the survey measured them on the running dashboard (rounded px):

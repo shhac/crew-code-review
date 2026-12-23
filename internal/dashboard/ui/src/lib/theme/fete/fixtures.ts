@@ -1,4 +1,4 @@
-import { meets } from '../air';
+import { meets } from '../box';
 import type { Rand } from '../seed';
 import { inWaspAir, waspAir, type WaspAir } from './air';
 import { CAKE, JAR, type Places } from './table';

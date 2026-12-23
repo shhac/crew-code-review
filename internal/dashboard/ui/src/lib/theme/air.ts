@@ -126,9 +126,6 @@ function gridIn(room: Box): Point[] {
 }
 
 export const around = (p: Point, r: Reach): Box => ({ left: p.x - r.half, right: p.x + r.half, top: p.y - r.up, bottom: p.y + r.down });
-// box.ts has the algebra; these are still exported from here for the
-// callers that have not moved to it yet.
-export { meets, union };
 
 // Whether a point is inside a box, edges included: a flier in view.
 export const inAir = (view: Box, p: Point) => p.x >= view.left && p.x <= view.right && p.y >= view.top && p.y <= view.bottom;

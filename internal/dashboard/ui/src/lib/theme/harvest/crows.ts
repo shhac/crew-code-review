@@ -1,4 +1,5 @@
-import { inView, type Box, type PageMap } from '../floors';
+import type { Box } from '../box';
+import { inView, type PageMap } from '../floors';
 import { fillTo, inTurn, keepInTurn, placeIds, troupeSize } from '../group';
 import { bodyOf, clampTo, lengthOf, pageOf, pointsAlong, runAt, runsOf } from '../ledges';
 import { apart } from '../math';

@@ -1,5 +1,6 @@
 import { clearWay } from './clear';
-import { BELOW, BOTTOM_MARGIN, BOTTOM_WEB, type Context, type Dangle, type Dir, type Floor, type Floors, type Frame, INSET, JUMP_FALL, JUMP_GAP, JUMP_RISE, MIN_DROP, type Point, type Route, swayAngle, swing, type Tie, UPRIGHT, WALL_GAP, fits, inView, topWebSize } from './model';
+import type { Point } from '../pointer';
+import { BELOW, BOTTOM_MARGIN, BOTTOM_WEB, type Context, type Dangle, type Dir, type Floor, type Floors, type Frame, INSET, JUMP_FALL, JUMP_GAP, JUMP_RISE, MIN_DROP, type Route, swayAngle, swing, type Tie, UPRIGHT, WALL_GAP, fits, inView, topWebSize } from './model';
 
 // ---------------------------------------------------------------- finding the ways
 

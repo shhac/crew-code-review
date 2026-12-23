@@ -1,4 +1,5 @@
 import type { Ledge } from '../floors';
+import { clamp01, smooth } from '../math';
 import { hash } from '../seed';
 import { EGG, PEEP, xOf, type Egg } from './hunt';
 
@@ -21,15 +22,8 @@ const LEFT = 500;
 // glint's strength, 0 to 1.
 type EggView = { x: number; y: number; ledge: number; sunk: number; tilt: number; glint: number };
 
-const smooth = (t: number) => {
-  const c = Math.max(0, Math.min(1, t));
-  return c * c * (3 - 2 * c);
-};
 // Up quickly, easing into standing, never past it.
-const pop = (t: number) => {
-  const c = Math.max(0, Math.min(1, t));
-  return 1 - (1 - c) ** 3;
-};
+const pop = (t: number) => 1 - (1 - clamp01(t)) ** 3;
 
 const HIDDEN = (1 - PEEP) * EGG.height;
 

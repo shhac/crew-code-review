@@ -1,6 +1,7 @@
-import type { Box, Reach } from '../floors';
+import { holds, type Box } from '../box';
+import type { Reach } from '../floors';
 import type { Point } from '../pointer';
-import { within, type WaspAir } from './air';
+import type { WaspAir } from './air';
 import { FOOTPRINTS } from './footprints';
 import type { Places } from './table';
 
@@ -43,7 +44,7 @@ export function orbitOf(id: number, places: Places): Orbit {
 }
 
 // Whether its orbit's whole band is in the air.
-export const orbitFits = (id: number, w: { air: WaspAir; places: Places }) => within(bandOf(orbitOf(id, w.places)), w.air.air);
+export const orbitFits = (id: number, w: { air: WaspAir; places: Places }) => holds(w.air.air, bandOf(orbitOf(id, w.places)));
 
 export function orbitPoint(o: Orbit, theta: number, now: number, seed: number): Point {
   return {

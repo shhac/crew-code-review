@@ -1,4 +1,4 @@
-import type { Box } from '../floors';
+import { type Box, holds } from '../box';
 import type { Sky } from '../sky';
 
 // The wasps' air, in the shelf stage's own coordinates so they ride with
@@ -22,14 +22,11 @@ export function waspAir(rail: Sky | null, stage: { left: number; top: number }):
   return { air, lane: { left: -stage.left - OFF_SCREEN, right: air.left, top: air.top, bottom: air.top + (air.bottom - air.top) / 2 } };
 }
 
-export const within = (box: Box, room: Box) => box.left >= room.left && box.right <= room.right && box.top >= room.top && box.bottom <= room.bottom;
-export const grown = (b: Box, by: number): Box => ({ left: b.left - by, right: b.right + by, top: b.top - by, bottom: b.bottom + by });
-
 // Whether a box is wholly in the air, or in the strip the lane and the air's
 // top half make together.
 export function inWaspAir(box: Box, w: WaspAir): boolean {
-  if (within(box, w.air)) return true;
-  return within(box, { left: w.lane.left, right: w.air.right, top: w.lane.top, bottom: w.lane.bottom });
+  if (holds(w.air, box)) return true;
+  return holds({ left: w.lane.left, right: w.air.right, top: w.lane.top, bottom: w.lane.bottom }, box);
 }
 
 // Where the window's left edge is, in the stage's coordinates.

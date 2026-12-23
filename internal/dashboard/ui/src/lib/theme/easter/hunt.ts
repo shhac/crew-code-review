@@ -1,3 +1,4 @@
+import type { Box } from '../box';
 import { clearance, type Ledge, type PageMap } from '../floors';
 import { distance, type Point, type Segment } from '../pointer';
 import { hash } from '../seed';
@@ -122,7 +123,6 @@ export const tally = (hunt: Hunt) => ({ found: hunt.found, total: hunt.found + h
 // leaves room to spare. Null where nowhere fits, so it never covers them.
 export const TALLY_HEIGHT = 16;
 const GAP = 8;
-type Box = { left: number; right: number; top: number; bottom: number };
 export function tallySpot(brand: Box, lines: readonly Box[], width: number): Point | null {
   const x = brand.right - width;
   const middle = (b: Box) => (b.top + b.bottom) / 2 - TALLY_HEIGHT / 2;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { airOf, airspaceOf, around, cardReach, exitsOf, fits, fitsAir, GAP, inAir, inSight, laneOf, meets, pastExit, rowsOf, sweeps, sweptBoxes, sweptPath } from './air';
-import { CARD_REACH, type Box, type Obstacle, type Reach } from './floors';
+import { airOf, airspaceOf, around, cardReach, exitsOf, fits, fitsAir, GAP, inAir, inSight, laneOf, pastExit, rowsOf, sweeps, sweptBoxes, sweptPath } from './air';
+import { type Box, meets } from './box';
+import { CARD_REACH, type Obstacle, type Reach } from './floors';
 import { airFor, board, MAIN, page, side } from './valentine/fixtures';
 import { SPOT } from './valentine/footprints';
 

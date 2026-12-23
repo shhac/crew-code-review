@@ -3,7 +3,8 @@
 // with, so each check reads the same everywhere.
 export type Box = { left: number; right: number; top: number; bottom: number };
 
-const spans = (a: { left: number; right: number }, b: { left: number; right: number }) => a.left < b.right && b.left < a.right;
+// Whether two stretches overlap across the page.
+export const spans = (a: { left: number; right: number }, b: { left: number; right: number }) => a.left < b.right && b.left < a.right;
 // Whether two boxes overlap; touching edges do not.
 export const meets = (a: Box, b: Box) => spans(a, b) && a.top < b.bottom && b.top < a.bottom;
 

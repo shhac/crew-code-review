@@ -1,9 +1,10 @@
-import { around, meets, union } from '../air';
-import { chainAt, chainOf, samples, type Curve } from '../curves';
-import type { Box, Reach } from '../floors';
+import { around } from '../air';
+import { chainAt, chainOf, samples, straight, type Curve } from '../curves';
+import { type Box, grow, holds, meets, union } from '../box';
+import type { Reach } from '../floors';
 import { apart, clamp, mixPoint, smooth } from '../math';
 import type { Point } from '../pointer';
-import { grown, inWaspAir, within, type WaspAir } from './air';
+import { inWaspAir, type WaspAir } from './air';
 
 // A wasp's flights: the routes it tries, whether one is clear, and how far
 // along one it is at a moment.
@@ -58,7 +59,6 @@ export function rounded(points: readonly Point[]): Route {
     const r = Math.min(CORNER, apart(before, v) / 2, apart(v, after) / 2);
     return { v, a: toward(v, before, r), b: toward(v, after, r) };
   });
-  const straight = (a: Point, b: Point): Curve => ({ from: a, c1: mixPoint(a, b, 1 / 3), c2: mixPoint(a, b, 2 / 3), to: b });
   const starts = [points[0], ...corners.map((c) => c.b)];
   const stops = [...corners.map((c) => c.a), points[points.length - 1]];
   return starts.flatMap((s, i): Curve[] => {
@@ -73,9 +73,9 @@ export function rounded(points: readonly Point[]): Route {
 // SPACE of what the other has claimed.
 export function clearRoute(route: Route, reach: Reach, air: WaspAir, claims: readonly Box[], lane = false): boolean {
   const boxes = samples((t) => along(route, t), 2).map((s) => around(s.p, reach));
-  const room = (b: Box) => (lane ? inWaspAir(b, air) : within(b, air.air));
+  const room = (b: Box) => (lane ? inWaspAir(b, air) : holds(air.air, b));
   const pairs = boxes.length === 1 ? boxes : boxes.slice(1).map((b, i) => union(boxes[i], b));
-  return pairs.every((b) => room(b) && !claims.some((c) => meets(b, grown(c, SPACE))));
+  return pairs.every((b) => room(b) && !claims.some((c) => meets(b, grow(c, SPACE))));
 }
 
 // The routes tried for a flight from a to b: across then down, down then

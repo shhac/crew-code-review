@@ -1,6 +1,7 @@
 import { around, fitsAir, pastExit, sweptBoxes, type Airspace } from '../air';
 import { cubic, reversedCurves, samples, straight, type Curve } from '../curves';
-import type { Box, Ledge, Reach } from '../floors';
+import type { Box } from '../box';
+import type { Ledge, Reach } from '../floors';
 import { apart, clamp01, mix } from '../math';
 import type { Point } from '../pointer';
 

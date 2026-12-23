@@ -1,5 +1,5 @@
 import { cardReach } from '../air';
-import { clip, meets, type Box } from '../box';
+import { clip, holds, meets, type Box } from '../box';
 import type { Curve } from '../curves';
 import { BOTTOM_MARGIN, CARD_REACH, TOP_MARGIN, type Obstacle, type PageMap } from '../floors';
 import { mixPoint } from '../math';
@@ -53,7 +53,7 @@ export function beeAirOf(page: PageMap, rail: Box | null = null): BeeAir {
 // Whether a box lies inside the union of some boxes: each vertical slab of
 // it between their edges covered top to bottom by those spanning the slab.
 function inside(box: Box, rooms: readonly Box[]): boolean {
-  if (rooms.some((r) => r.left <= box.left && r.right >= box.right && r.top <= box.top && r.bottom >= box.bottom)) return true;
+  if (rooms.some((r) => holds(r, box))) return true;
   const cuts = rooms.flatMap((r) => [r.left, r.right]).filter((x) => x > box.left && x < box.right);
   const xs = [box.left, ...cuts, box.right].sort((a, b) => a - b);
   return xs.slice(1).every((hi, i) => {

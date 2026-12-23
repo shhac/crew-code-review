@@ -2,7 +2,8 @@
   import { onMount } from 'svelte';
   import { boundsOf, EXITS, type Lane } from './air';
   import { debugOn } from './cue';
-  import { measurePage, wallRuns, walls, type Ledge, type PageMap, type Run } from './floors';
+  import { wallRuns, walls, type Ledge, type PageMap, type Run } from './floors';
+  import { measurePage } from './measure';
   import { courts, endId, gapRuns, measureGaps, type Gap } from './gaps';
   import { measureRailAir, watchRailSky, type Sky } from './sky';
   export let floors: ReadonlyMap<number, Ledge>;

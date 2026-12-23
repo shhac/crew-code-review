@@ -1,5 +1,6 @@
 import { boundsOf, type Air } from '../air';
-import { inView, reachOf, type Box, type PageMap } from '../floors';
+import type { Box } from '../box';
+import { inView, reachOf, type PageMap } from '../floors';
 import { inTurn, placeIds, regroup, troupeSize } from '../group';
 import { apart, sign } from '../math';
 import type { Cursor, Point } from '../pointer';

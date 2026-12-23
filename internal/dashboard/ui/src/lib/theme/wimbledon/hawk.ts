@@ -1,6 +1,6 @@
 import { around, fits, laneOf, rowsOf, type Airspace, type Lane, type Row } from '../air';
-import { grow, meets, union } from '../box';
-import type { Box, Ledge, PageMap, Reach } from '../floors';
+import { type Box, grow, meets, union } from '../box';
+import type { Ledge, PageMap, Reach } from '../floors';
 import { inView } from '../floors';
 import { pageOf } from '../ledges';
 import { between, firstOf, type Rand } from '../seed';

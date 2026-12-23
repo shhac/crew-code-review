@@ -1,6 +1,7 @@
 import type { Air } from '../air';
 import { anchor, placed, type Anchored } from '../anchored';
-import type { Box, Ledge, PageMap, Run } from '../floors';
+import type { Box } from '../box';
+import type { Ledge, PageMap, Run } from '../floors';
 import {
   bodyOf, clampTo, lengthOf, nearLedgeClaims, pageAt, pageOf, pointClaim, pointsAlong, roomiest, runUnder, spots, staysPut, stretchAmong, towardTarget,
   type Claim,

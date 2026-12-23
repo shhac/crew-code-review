@@ -1,7 +1,8 @@
-import { around, fitsAir, GAP, sweeps, sweptPath, type Air } from '../air';
+import { around, fitsAir, GAP, inAir, sweeps, sweptPath, type Air } from '../air';
 import { fromLedge } from '../anchored';
-import type { Curve } from '../curves';
-import { inView, type Box, type Ledge, type Obstacle, type PageMap, type Run } from '../floors';
+import { after, straight, type Curve } from '../curves';
+import { grow, type Box } from '../box';
+import { inView, type Ledge, type Obstacle, type PageMap, type Run } from '../floors';
 import { bodyOf, clearOf, pageAt, pointsAlong, roomOver, runsOf, spare, staysPut, type Claim } from '../ledges';
 import { apart, degrees, sign } from '../math';
 import type { Point } from '../pointer';
@@ -55,15 +56,6 @@ const MAX_LENGTH = 900;
 // Other gulls are kept this far clear of a route.
 const BERTH = 12;
 
-const straight = (from: Point, to: Point): Curve => ({ from, c1: add(from, scale(sub(to, from), 1 / 3)), c2: add(from, scale(sub(to, from), 2 / 3)), to });
-const contains = (b: Box, p: Point) => p.x >= b.left && p.x <= b.right && p.y >= b.top && p.y <= b.bottom;
-// The rest of a cubic curve from t on (de Casteljau).
-function after(c: Curve, t: number): Curve {
-  const mixP = (p: Point, q: Point) => add(p, scale(sub(q, p), t));
-  const ab = mixP(c.from, c.c1), bc = mixP(c.c1, c.c2), cd = mixP(c.c2, c.to);
-  const abc = mixP(ab, bc), bcd = mixP(bc, cd);
-  return { from: mixP(abc, bcd), c1: bcd, c2: cd, to: c.to };
-}
 
 // A gull running along a card's top, lifting off it or landing on it dips
 // its feet and its lowered wings a few pixels into the card's empty top
@@ -95,7 +87,7 @@ export function passPoints(air: Pick<Air, 'page' | 'room'>, cursor: Point, also:
   return grid
     .filter((p) => apart(p, cursor) >= NEAR && apart(p, cursor) <= FAR)
     .sort((a, b) => apart(a, cursor) - apart(b, cursor))
-    .filter((p) => !contains(around(p, AIR.stoop), cursor) && sweeps(local, [around(p, AIR.stoop)], also));
+    .filter((p) => !inAir(around(p, AIR.stoop), cursor) && sweeps(local, [around(p, AIR.stoop)], also));
 }
 
 // The angle between the dive and the line from its start to the cursor.
@@ -377,7 +369,6 @@ export function stillClear(air: Pick<Air, 'page' | 'room'>, f: Flight, now: numb
 // The boxes a route keeps clear of: each other gull's footprint where it
 // stands (or flies) and where it walks to, grown by 12px.
 export function berths(points: readonly { at: Point; to: Point | null; reach: { half: number; up: number; down: number } }[]): Box[] {
-  const grow = (b: Box): Box => ({ left: b.left - BERTH, right: b.right + BERTH, top: b.top - BERTH, bottom: b.bottom + BERTH });
-  return points.flatMap((o) => [grow(around(o.at, o.reach)), ...(o.to ? [grow(around(o.to, o.reach))] : [])]);
+  return points.flatMap((o) => [grow(around(o.at, o.reach), BERTH), ...(o.to ? [grow(around(o.to, o.reach), BERTH)] : [])]);
 }
 

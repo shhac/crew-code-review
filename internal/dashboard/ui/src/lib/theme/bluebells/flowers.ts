@@ -1,5 +1,6 @@
 import { anchor } from '../anchored';
-import { inView, type Box, type PageMap } from '../floors';
+import type { Box } from '../box';
+import { inView, type PageMap } from '../floors';
 import type { Point } from '../pointer';
 import { SHELF } from './art';
 import { clear, keepOff, type BeeAir } from './beeair';

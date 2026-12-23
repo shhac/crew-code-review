@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { around, meets } from '../air';
+import { around } from '../air';
 import { cubic, samples } from '../curves';
-import type { Box, Ledge, Obstacle, PageMap } from '../floors';
+import { type Box, meets } from '../box';
+import type { Ledge, Obstacle, PageMap } from '../floors';
 import { apart } from '../math';
 import type { Point } from '../pointer';
 import { INPUT, lower, OPEN, page, rule, SUBTITLE, TITLE } from './gull-fixtures';

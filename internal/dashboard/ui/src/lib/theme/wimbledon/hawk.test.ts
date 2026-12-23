@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { around, fits, meets, rowsOf } from '../air';
-import type { Box, Obstacle, PageMap } from '../floors';
+import { around, fits, rowsOf } from '../air';
+import { type Box, grow, meets } from '../box';
+import type { Obstacle, PageMap } from '../floors';
 import { seeded } from '../test-scene';
 import { flying, lengthOfTrack, reachAt } from './flight';
 import {
@@ -32,7 +33,6 @@ function boxesAt(plan: Plan, pigeons: readonly Pigeon[], page: PageMap, now: num
   return hawk ? [{ id: -1, box: around({ x: row.left + hawk.x, y: row.y + hawk.y }, GLIDE) }, ...birds] : birds;
 }
 const onScreen = (b: Box) => b.right > 0 && b.left < 1440 && b.bottom > 0 && b.top < 900;
-const grow = (b: Box, by: number): Box => ({ left: b.left - by, right: b.right + by, top: b.top - by, bottom: b.bottom + by });
 
 describe("the hawk's sweep", { timeout: 30_000 }, () => {
   it('finds the rows: ledges side by side with tops within 2px', () => {

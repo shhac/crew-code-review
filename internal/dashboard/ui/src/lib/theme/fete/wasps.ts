@@ -1,7 +1,8 @@
 import { inTurn } from '../group';
 import type { Point } from '../pointer';
 import { between } from '../seed';
-import { inWaspAir, within } from './air';
+import { holds } from '../box';
+import { inWaspAir } from './air';
 import { flying, sweptFrom } from './flight';
 import { FOOTPRINTS } from './footprints';
 import { BLEND, LAP, LAPS, orbitFits, orbitOf, orbitPoint } from './orbit';
@@ -60,10 +61,10 @@ function stillFits(w: Wasp, world: World): boolean {
   if (w.flight && flying(w, now)) {
     const lane = w.mode === 'flee' || w.mode === 'return';
     const swept = sweptFrom(w.flight, FOOTPRINTS[poseOf(w)], now);
-    if (!swept.every((b) => (lane ? inWaspAir(b, air) : within(b, air.air)))) return false;
+    if (!swept.every((b) => (lane ? inWaspAir(b, air) : holds(air.air, b)))) return false;
   }
   if (w.mode === 'circle' || w.mode === 'dodge' || (w.mode === 'return' && onOrbit(w, places))) return orbitFits(w.id, world);
-  return within(zoneOf(w.id, places), air.air);
+  return holds(air.air, zoneOf(w.id, places));
 }
 
 // A test's cue (?theme-cue=land): wasp 0, circling, goes in to inspect the

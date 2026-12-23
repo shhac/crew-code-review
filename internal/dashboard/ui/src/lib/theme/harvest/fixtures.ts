@@ -1,4 +1,5 @@
-import type { Box, Ledge, PageMap } from '../floors';
+import type { Box } from '../box';
+import type { Ledge, PageMap } from '../floors';
 import type { Point } from '../pointer';
 import type { Rand } from '../seed';
 import { reconcileChaff } from './chaff';

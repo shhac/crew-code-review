@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { around, meets } from '../air';
-import { reachOf, type Box, type PageMap } from '../floors';
+import { around } from '../air';
+import { type Box, meets } from '../box';
+import { reachOf, type PageMap } from '../floors';
 import type { Cursor } from '../pointer';
 import { fixed, seeded, spacedAfterRelayout, steps } from '../test-scene';
 import { airborne, gullView, standingAt, fresh, type Gull } from './gull';

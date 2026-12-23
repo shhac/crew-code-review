@@ -1,7 +1,8 @@
 // Pages, air and flowers shared by the bees' tests: a dashboard-like page
 // in a 1440x900 window, a heading and its rule over two rows of cards with
 // text in them, 54px margins either side, and the rail's shelf.
-import type { Box, Ledge, Obstacle, PageMap } from '../floors';
+import type { Box } from '../box';
+import type { Ledge, Obstacle, PageMap } from '../floors';
 import type { Cursor } from '../pointer';
 import { beeAirOf, type BeeAir } from './beeair';
 import { meadowOf, type Meadow } from './bees';

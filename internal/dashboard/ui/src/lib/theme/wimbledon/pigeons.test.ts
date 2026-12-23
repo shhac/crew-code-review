@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { around, fits, meets } from '../air';
-import type { Box, PageMap } from '../floors';
+import { around, fits } from '../air';
+import { type Box, meets } from '../box';
+import type { PageMap } from '../floors';
 import type { Rand } from '../seed';
 import { fixed, seeded, spacedAfterRelayout } from '../test-scene';
 import { escape, flying, lengthOfTrack, reachAt, routeClear } from './flight';

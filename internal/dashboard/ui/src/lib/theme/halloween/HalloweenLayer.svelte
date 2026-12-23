@@ -10,7 +10,8 @@
   import type { Cursor } from '../pointer';
   import { candleSpots, type CandleSpot } from '../candles';
   import type { Box } from '../box';
-  import { measureControls, type Ledge } from '../floors';
+  import type { Ledge } from '../floors';
+  import { measureControls } from '../measure';
   import { advance, away, BOTTOM_WEB, pose, WEB, type Choice, type Frame, type Pose, type World } from '../spiderwalk';
   import { movingPointer, stepped, strandPath, strands, type Strand } from '../strands';
   import squatStub from './candle-stub-0.webp';

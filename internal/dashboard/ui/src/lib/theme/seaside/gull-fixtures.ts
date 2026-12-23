@@ -2,7 +2,8 @@
 // (a title, a subtitle and a search box above it), a first row of two cards
 // 22px under the rule, a lower card under the wide one, the right-hand
 // column empty below its short card, and lines of text in the cards.
-import type { Box, Ledge, Obstacle, PageMap } from '../floors';
+import type { Box } from '../box';
+import type { Ledge, Obstacle, PageMap } from '../floors';
 import type { Cursor } from '../pointer';
 
 const MAIN: Box = { left: 236, right: 1440, top: 0, bottom: 1100 };

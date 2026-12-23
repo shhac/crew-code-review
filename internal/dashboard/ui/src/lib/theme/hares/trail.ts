@@ -1,6 +1,7 @@
-import { around, meets } from '../air';
+import { around } from '../air';
 import { parabola } from '../curves';
-import { inView, type Box, type Ledge, type PageMap, type Reach, type Run } from '../floors';
+import { type Box, meets } from '../box';
+import { inView, type Ledge, type PageMap, type Reach, type Run } from '../floors';
 import { bodyOf, clearOf, entries, ledgeEnds, pageAt, runAt, runsOf, type Claim as Stretch, type Walker } from '../ledges';
 import { apart, clamp, sign } from '../math';
 import type { Point } from '../pointer';

@@ -1,10 +1,10 @@
-import type { Box, Obstacle, PageMap } from '../floors';
+import { type Box, meets, union } from '../box';
+import type { Obstacle, PageMap } from '../floors';
 import { clearance, inView, type Ledge, type Run } from '../floors';
 import type { Claim } from '../ledges';
 import { clamp01, degrees } from '../math';
 import { segmentsApart, type Point, type Segment } from '../pointer';
 import { between, firstOf, type Rand } from '../seed';
-import { meets, union } from '../air';
 import { parabola, samples } from '../curves';
 
 // Now and then a ball rallies between two cards side by side: it bounces on

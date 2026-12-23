@@ -27,9 +27,9 @@ test('standalone rendered text blocks routes independently of its tag', async ({
   await page.route('**/api/**', (route) => { api.push(route.request().url()); return route.abort(); });
   await page.goto('/lab/scene.html?theme=christmas');
   const results = await page.evaluate(async () => {
-    const floorsModule = '/src/lib/theme/floors.ts';
+    const measureModule = '/src/lib/theme/measure.ts';
     const robinModule = '/src/lib/theme/christmas/robin.ts';
-    const { measureObstacles } = await import(floorsModule);
+    const { measureObstacles } = await import(measureModule);
     const { safeRoute } = await import(robinModule);
     const main = document.querySelector('main');
     if (!main) throw new Error('missing synthetic main');
@@ -303,8 +303,8 @@ for (const width of [1440, 480]) {
     // rather than assuming one blocker makes every destination unreachable.
     for (let step = 0; step < 20; step++) {
       const clear = await bird.evaluate(async el => {
-        const floorsModule = '/src/lib/theme/floors.ts';
-        const { measureObstacles } = await import(floorsModule);
+        const measureModule = '/src/lib/theme/measure.ts';
+        const { measureObstacles } = await import(measureModule);
         const robinModule = '/src/lib/theme/christmas/robin.ts';
         const { safeRoute } = await import(robinModule);
         const perchModule = '/src/lib/theme/christmas/perch.ts';

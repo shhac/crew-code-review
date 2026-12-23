@@ -1,5 +1,6 @@
-import { measurePage, samePage, type PageMap } from './floors';
+import { samePage, type PageMap } from './floors';
 import { sceneLoop } from './lifecycle';
+import { measurePage } from './measure';
 import { hovering, observePointer, pointerTracker, type Cursor, type Segment } from './pointer';
 import type { Rand } from './seed';
 

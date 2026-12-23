@@ -7,7 +7,8 @@
   // The layer takes no pointer events.
   import { onMount } from 'svelte';
   import { cueOf, debugOn } from '../cue';
-  import type { Box, Ledge, PageMap } from '../floors';
+  import type { Box } from '../box';
+  import type { Ledge, PageMap } from '../floors';
   import { ledgeScene, placeTroupe, type About } from '../layout';
   import type { Cursor } from '../pointer';
   import { easeGazes, gazeFrom } from '../rig/gaze';

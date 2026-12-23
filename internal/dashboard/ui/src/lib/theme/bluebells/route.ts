@@ -1,6 +1,6 @@
-import { union } from '../air';
-import { chainAt, chainFrom, chainHeading, chainOf, shiftPath, type Chain, type Curve } from '../curves';
-import type { Box, PageMap } from '../floors';
+import { chainAt, chainFrom, chainHeading, chainOf, shiftPath, straight, type Chain, type Curve } from '../curves';
+import { type Box, union } from '../box';
+import type { PageMap } from '../floors';
 import type { Point } from '../pointer';
 import { keepOff, sweptClear, type BeeAir, type Clear } from './beeair';
 import { eitherWay, FOOTPRINTS } from './footprints';
@@ -239,13 +239,12 @@ function smoothThrough(pts: readonly Point[], out?: Point, into?: Point): Curve[
 // cells are (only its two ends, off the grid, need checking).
 function cornered(pts: readonly Point[]): Curve[] {
   const mid = (i: number) => ({ x: (pts[i].x + pts[i + 1].x) / 2, y: (pts[i].y + pts[i + 1].y) / 2 });
-  const line = (a: Point, b: Point): Curve => ({ from: a, c1: { x: a.x + (b.x - a.x) / 3, y: a.y + (b.y - a.y) / 3 }, c2: { x: a.x + (2 * (b.x - a.x)) / 3, y: a.y + (2 * (b.y - a.y)) / 3 }, to: b });
-  if (pts.length < 3) return pts.length === 2 ? [line(pts[0], pts[1])] : [];
+  if (pts.length < 3) return pts.length === 2 ? [straight(pts[0], pts[1])] : [];
   const corners = pts.slice(1, -1).map((p, k): Curve => {
     const a = mid(k), b = mid(k + 1);
     return { from: a, c1: { x: a.x + (2 * (p.x - a.x)) / 3, y: a.y + (2 * (p.y - a.y)) / 3 }, c2: { x: b.x + (2 * (p.x - b.x)) / 3, y: b.y + (2 * (p.y - b.y)) / 3 }, to: b };
   });
-  return [line(pts[0], mid(0)), ...corners, line(mid(pts.length - 2), pts[pts.length - 1])];
+  return [straight(pts[0], mid(0)), ...corners, straight(mid(pts.length - 2), pts[pts.length - 1])];
 }
 
 // The cells kept as waypoints: every stride-th, not the first or last

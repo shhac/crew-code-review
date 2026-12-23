@@ -1,5 +1,4 @@
-import type { Box } from '../floors';
-import { meets } from '../air';
+import { type Box, grow, meets } from '../box';
 import { chainAt, chainFrom, chainHeading, chainOf, reversedCurves, straight, type Curve } from '../curves';
 import { clamp, degrees } from '../math';
 import type { Point } from '../pointer';
@@ -145,10 +144,9 @@ export function landFrom(from: Point, p: Point, clear: Clear, start: number, spe
 // Whether a flight keeps its envelope SEPARATION from every other flight
 // at the same moments, and from every crow standing, sampled every 50ms.
 export function keepsApart(f: Flight, others: readonly Flight[], standing: readonly Box[], envelope: (p: Point) => Box): boolean {
-  const grow = (b: Box): Box => ({ left: b.left - SEPARATION, right: b.right + SEPARATION, top: b.top - SEPARATION, bottom: b.bottom + SEPARATION });
   const count = Math.ceil(f.duration / SAMPLE);
   return Array.from({ length: count + 1 }, (_, i) => f.start + i * SAMPLE).every((now) => {
-    const mine = grow(envelope(flightAt(f, now).at));
+    const mine = grow(envelope(flightAt(f, now).at), SEPARATION);
     const flying = others.filter((o) => now >= o.start && now <= o.start + o.duration);
     return !flying.some((o) => meets(mine, envelope(flightAt(o, now).at))) && !standing.some((b) => meets(mine, b));
   });

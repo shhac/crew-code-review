@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { meets } from '../air';
+import { meets } from '../box';
 import { seeded } from '../test-scene';
 import { windowEdge, type WaspAir } from './air';
 import { TALL, places, run } from './fixtures';

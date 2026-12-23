@@ -1,4 +1,5 @@
-import type { Box, PageMap } from '../floors';
+import { grow, type Box } from '../box';
+import type { PageMap } from '../floors';
 import { keepInTurn, placeInTurn, troupeSize } from '../group';
 import { apart } from '../math';
 import type { Cursor } from '../pointer';
@@ -7,7 +8,6 @@ import { clear, type BeeAir } from './beeair';
 import { AT_FLOWER, awayBee, beeView, boxOf, ON_BELL, perchOn, placedBee, stepBee, where, type Bee, type Context, type Cue, type Flowers } from './bee';
 import type { WallSide } from './bonks';
 import { fitsAt, frameAt, hoverSpot, onPage, perchSpot, roomAt, SHELF_KEY, visitable, type Flower } from './flowers';
-import { grow } from './footprints';
 import { flyReach, originOf, placeRoute, routeFrom, samplesOf, stillClear } from './route';
 
 // The bees on the page together: how many to keep, the rules that keep them

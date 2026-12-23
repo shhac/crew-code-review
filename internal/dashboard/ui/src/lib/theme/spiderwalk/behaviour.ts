@@ -1,6 +1,8 @@
 import { clamp } from '../spidergait';
+import type { Point } from '../pointer';
+import { between, type Rand } from '../seed';
 import { clearWay, overControl } from './clear';
-import { type Act, BELOW, BODY, BOTTOM_MARGIN, CLIMB_SPEED, type Choice, type Climb, type Context, DROP_SPEED, type Dangle, type Dir, type Floor, HURRY, INSET, JUMP_ARC, JUMP_GAP, type Line, MAX_HANG, MIN_DROP, OFFSCREEN, type Outcome, type Point, type Pose, REEL_SPEED, type Rand, type Rest, type Route, STARTLE, type Spider, type Tween, UPRIGHT, WALK_SPEED, WEIGHTS, type Walk, away, between, coin, fits, flip, inView, pace, still, welcoming } from './model';
+import { type Act, BELOW, BODY, BOTTOM_MARGIN, CLIMB_SPEED, type Choice, type Climb, type Context, DROP_SPEED, type Dangle, type Dir, type Floor, HURRY, INSET, JUMP_ARC, JUMP_GAP, type Line, MAX_HANG, MIN_DROP, OFFSCREEN, type Outcome, type Pose, REEL_SPEED, type Rest, type Route, STARTLE, type Spider, type Tween, UPRIGHT, WALK_SPEED, WEIGHTS, type Walk, away, coin, fits, flip, inView, pace, still, welcoming } from './model';
 import { pose } from './pose';
 import { anchor, clearRoute, floorBelow, hanging, jumpTarget, reachesTopWeb, resolve, sideRunsOut, wallTarget, webCorner } from './routes';
 

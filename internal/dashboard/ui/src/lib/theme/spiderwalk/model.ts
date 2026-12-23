@@ -15,7 +15,9 @@
 // base is where the floor's element ends below it: a card's bottom edge, or
 // for a heading rule the rule itself. Walls are found from it.
 import type { Box } from '../box';
-import type { Floor as Edge } from '../scene';
+import type { Floor as Edge } from '../floors';
+import type { Point } from '../pointer';
+import { between, type Rand } from '../seed';
 // headroom is the clear height above the floor, up to the next floor over it
 // (unmeasured means open sky).
 export type Floor = Edge & { headroom?: number };
@@ -23,7 +25,6 @@ export type Floors = ReadonlyMap<number, Floor>;
 // The area the spiders live in. bottomWeb says whether the bottom-right corner
 // web is drawn (it is hidden on narrow screens), so a spider can go home to it.
 export type Frame = { width: number; height: number; bottomWeb: boolean };
-export type Rand = () => number;
 export type Dir = 1 | -1;
 
 // Where a thread is tied: along a floor, or (floor null) at the top of the
@@ -133,8 +134,6 @@ export const CLIMB_SPEED = 24;
 // A hanging spider's swing: degrees either side, and seconds per full swing.
 const SWAY = { degrees: 3.2, period: 6.8 };
 
-export type Point = { x: number; y: number };
-
 // Where a thread's swing has carried it, so many seconds in.
 export const swayAngle = (seconds: number) => SWAY.degrees * Math.sin((2 * Math.PI * seconds) / SWAY.period);
 
@@ -195,7 +194,6 @@ export const WEIGHTS: Record<Choice, number> = {
   turn: 0.35,
 };
 
-export const between = (rand: Rand, lo: number, hi: number) => lo + rand() * (hi - lo);
 export const coin = (rand: Rand): Dir => (rand() < 0.5 ? 1 : -1);
 export const flip = (d: Dir): Dir => (d === 1 ? -1 : 1);
 export const still = (spider: Spider): Outcome => ({ spider });

@@ -1,9 +1,9 @@
-import { around, meets, union } from '../air';
-import type { Box } from '../floors';
+import { around } from '../air';
+import { type Box, grow, holds, meets, union } from '../box';
 import { apart, clamp, mixPoint, smooth } from '../math';
 import type { Point } from '../pointer';
 import { between, hash, type Rand } from '../seed';
-import { grown, within, type WaspAir } from './air';
+import type { WaspAir } from './air';
 import { SPACE, along, clearRoute, firstClear, flightOf, flightProgress, flying, rounded, routes, sweptFrom, type Flight, type Route } from './flight';
 import { FOOTPRINTS, STAND, type WaspPose } from './footprints';
 import { BLEND, LAP, LAPS, bandOf, nearestTheta, orbitFits, orbitOf, orbitPoint, thetaAt, trueOrbitPoint } from './orbit';
@@ -341,7 +341,7 @@ function advance(w: Wasp, world: World, others: readonly Wasp[]): Wasp {
     }
     case 'inspect': {
       if (now < w.until) return w;
-      const spotFree = !others.some((o) => { const b = boxOf(o, places, now); return b && meets(b, grown(around(standOf(w.id, places), FOOTPRINTS.land), SPACE)); });
+      const spotFree = !others.some((o) => { const b = boxOf(o, places, now); return b && meets(b, grow(around(standOf(w.id, places), FOOTPRINTS.land), SPACE)); });
       if (spotFree && !near(cursor, spotOf(w.id, places), LAND_SHY)) return toLand(w, here, world, others) ?? w;
       return toCircle(w, here, world, others) ?? { ...w, until: now + SWEEP };
     }
@@ -350,7 +350,7 @@ function advance(w: Wasp, world: World, others: readonly Wasp[]): Wasp {
       if (now < w.until) return w;
       // Taking off and backing away need its spot's whole zone; in an air
       // too short for that it feeds on, as a resting wasp waits for room.
-      return within(zoneOf(w.id, places), world.air.air) ? takeOff(w, here, now) : { ...w, until: now + RECHECK };
+      return holds(world.air.air, zoneOf(w.id, places)) ? takeOff(w, here, now) : { ...w, until: now + RECHECK };
     }
     case 'rest': {
       if (now < w.until) return w;
@@ -402,7 +402,7 @@ export function stepWasp(w: Wasp, others: readonly Wasp[], world: World, dt: num
   const box = around(here, FOOTPRINTS[poseOf(turned)]);
   const blocked = others.some((o) => {
     const b = o.id < w.id && boxOf(o, places, now);
-    return b && meets(box, grown(b, SPACE));
+    return b && meets(box, grow(b, SPACE));
   });
   return blocked ? held({ ...w, face }, dt) : turned;
 }

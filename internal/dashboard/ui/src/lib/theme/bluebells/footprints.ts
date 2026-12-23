@@ -1,4 +1,4 @@
-import type { Box } from '../floors';
+import type { Box } from '../box';
 import type { Point } from '../pointer';
 import { ANCHOR, GROUND, REACH, SCALE, type BeePose, type FacingReach } from './bee-rig';
 
@@ -29,5 +29,3 @@ export function eitherWay(p: Point, f: FacingReach, by = 0): Box {
   const half = Math.max(f.ahead, f.behind) + by;
   return { left: p.x - half, right: p.x + half, top: p.y - f.up - by, bottom: p.y + f.down + by };
 }
-
-export const grow = (b: Box, by: number): Box => ({ left: b.left - by, right: b.right + by, top: b.top - by, bottom: b.bottom + by });

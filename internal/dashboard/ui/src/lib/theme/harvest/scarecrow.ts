@@ -1,4 +1,4 @@
-import type { Box } from '../floors';
+import type { Box } from '../box';
 import { clamp01, smooth } from '../math';
 import { distance, type Point, type Segment } from '../pointer';
 

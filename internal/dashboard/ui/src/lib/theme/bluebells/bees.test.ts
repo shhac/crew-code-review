@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Box, PageMap } from '../floors';
+import type { Box } from '../box';
+import type { PageMap } from '../floors';
 import type { Cursor } from '../pointer';
 import type { Rand } from '../seed';
 import { seeded, spacedAfterRelayout } from '../test-scene';
