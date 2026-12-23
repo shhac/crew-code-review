@@ -27,10 +27,12 @@ export type Watched = { covered: string[]; seen: string[]; done: boolean };
 // boxes are not content; an animal may stand into their empty edges. slack
 // is how far a drawing may reach into content and still not count. Walking
 // every text range is most of the cost, so the content is measured again
-// only when the page under the drawings changes. Every look is in a frame,
-// after the layers have moved their animals for it: looked at between
-// frames, a page just resized has its new layout while its animals still
-// stand where the last frame drew them, which no frame ever shows.
+// only when the page under the drawings changes. Every look is at the very
+// end of a frame, after the layers have moved their animals for it and the
+// observers that follow a change of layout have moved what those move: looked
+// at sooner, or between frames, a page just resized has its new layout while
+// some of its drawings still stand where the last frame had them, which no
+// frame ever shows.
 export function watchFrames(page: Page, groups: readonly Drawn[], { ms, slack = 1, until = [], keepOut = [] }: Watch): Promise<Watched> {
   return page.evaluate(({ groups, ms, slack, until, keepOut }) => new Promise<Watched>((resolve) => {
     const main = document.querySelector('main');
@@ -125,6 +127,11 @@ export function watchFrames(page: Page, groups: readonly Drawn[], { ms, slack = 
       window.removeEventListener('resize', restale);
       resolve({ covered: [...covered], seen: [...seen], done });
     };
+    // An observer made in the frame reports in it, after every older one.
+    const nextFrame = () => requestAnimationFrame(() => {
+      const last = new ResizeObserver(() => { last.disconnect(); look(); });
+      last.observe(document.documentElement);
+    });
     const look = () => {
       if (content.stale) Object.assign(content, { boxes: measure(), stale: false });
       for (const [elements, parts] of groups) {
@@ -140,9 +147,9 @@ export function watchFrames(page: Page, groups: readonly Drawn[], { ms, slack = 
       while (met.steps < until.length && document.querySelector(until[met.steps])) met.steps++;
       if (until.length && met.steps === until.length) return finish(true);
       if (performance.now() - start >= ms) return finish(false);
-      requestAnimationFrame(look);
+      nextFrame();
     };
-    requestAnimationFrame(look);
+    nextFrame();
   }), { groups, ms, slack, until, keepOut });
 }
 
