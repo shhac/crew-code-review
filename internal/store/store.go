@@ -71,6 +71,9 @@ type Store interface {
 	// LastOutcome returns the most recent history row of ANY verdict for a
 	// PR, if any: the input to same-SHA re-enqueue suppression.
 	LastOutcome(ctx context.Context, repo string, number int) (Review, bool, error)
+	// RecentOutcomes returns up to limit history rows of ANY verdict for a PR,
+	// newest first: what the scheduler counts repeated failures over.
+	RecentOutcomes(ctx context.Context, repo string, number, limit int) ([]Review, error)
 	// SearchReviews returns one page of outcome history, most recent first,
 	// alongside the total number of rows the query matches. The total is
 	// separate from the page because a caller paging through results has to

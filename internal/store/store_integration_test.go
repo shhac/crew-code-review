@@ -409,6 +409,13 @@ func TestLastReviewVsLastOutcome(t *testing.T) {
 	if outcome.Verdict != "ERROR" || outcome.HeadSHA != "sha3" {
 		t.Errorf("LastOutcome must see every verdict, got %+v", outcome)
 	}
+	recent, err := s.RecentOutcomes(ctx, "o/r", 9, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recent) != 2 || recent[0].HeadSHA != "sha3" || recent[1].HeadSHA != "sha2" {
+		t.Errorf("RecentOutcomes must return the newest rows of any verdict, newest first, got %+v", recent)
+	}
 	// Duplicates per PR are the point of history: all three rows exist.
 	page, err := s.SearchReviews(ctx, ReviewQuery{Limit: 10})
 	all := page.Reviews

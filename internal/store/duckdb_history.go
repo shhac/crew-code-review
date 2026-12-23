@@ -28,6 +28,11 @@ func (d *duckDB) LastOutcome(ctx context.Context, repo string, number int) (Revi
 		"SELECT * FROM history WHERE repo = %s AND number = %d ORDER BY reviewed_at DESC LIMIT 1", nullText(repo), number), scanReview)
 }
 
+func (d *duckDB) RecentOutcomes(ctx context.Context, repo string, number, limit int) ([]Review, error) {
+	return queryMany(ctx, d, fmt.Sprintf(
+		"SELECT * FROM history WHERE %s ORDER BY reviewed_at DESC LIMIT %d", prWhere(repo, number), limit), scanReview)
+}
+
 // searchableSQL is the text one history row is matched against, and it must
 // stay the same expression the dashboard's filter box advertises: repo#number,
 // title, author, verdict. Built here rather than in the handler so the SQL and

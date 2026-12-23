@@ -85,12 +85,12 @@ func commented() *fakeEngine {
 	return &fakeEngine{verdict: review.Verdict{Decision: review.DecisionCommented}}
 }
 
-// fakeDispatchStore is the scheduler's one store fake: the reviewOne
-// recorders, the live queue the dispatcher pulls from, and the reconciliation
-// recorders. unused Store methods still panic loudly via the
-// embedded nil interface. The queue is mutable under a lock because the
-// dispatcher re-reads it on every pull, which is the whole point of the
-// design: a test can add work while reviews are already in flight.
+// fakeDispatchStore is the scheduler's one store fake: the reviewOne and
+// reconciliation recorders it embeds, so a test spanning both needs no second
+// fake, plus the live queue the dispatcher pulls from. Unused Store methods
+// still panic loudly via the embedded nil interface. The queue is mutable under
+// a lock because the dispatcher re-reads it on every pull, which is the whole
+// point of the design: a test can add work while reviews are already in flight.
 type fakeDispatchStore struct {
 	fakeSchedStore
 
@@ -106,11 +106,6 @@ type fakeDispatchStore struct {
 	// onList runs inside ListQueue, so a test can change the world (request a
 	// shutdown, say) while a pull is in flight.
 	onList func()
-
-	// Reconciliation recorder. ClearClaim and the cleared list live on the
-	// embedded fakeSchedStore, so one type covers the whole SchedulerStore
-	// surface: a test spanning reconcile and dispatch needs no second fake.
-	abandoned []store.Review
 }
 
 func (f *fakeDispatchStore) ListQueue(context.Context, string) ([]store.Candidate, error) {
@@ -167,13 +162,6 @@ func (f *fakeDispatchStore) dequeue(repo string, number int) {
 func (f *fakeDispatchStore) Complete(ctx context.Context, r store.Review) error {
 	f.dequeue(r.Repo, r.Number)
 	return f.fakeSchedStore.Complete(ctx, r)
-}
-
-func (f *fakeDispatchStore) AppendHistory(_ context.Context, r store.Review) error {
-	f.qmu.Lock()
-	defer f.qmu.Unlock()
-	f.abandoned = append(f.abandoned, r)
-	return nil
 }
 
 // --- test construction ------------------------------------------------------

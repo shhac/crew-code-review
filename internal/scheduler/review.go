@@ -224,11 +224,12 @@ func (s *Scheduler) settle(ctx context.Context, cfg config.Config, c store.Candi
 // it: the attempt is recorded, the row is deferred, and the claim released.
 // Reports whether it did so; false means the caller should complete normally.
 //
-// Bounded at ONE retry, decided by whether the last outcome at this same head
-// is already an error. A failure that repeats is telling us something about
-// the PR rather than about the world, and an unbounded retry would rebuild the
-// loop this codebase just spent a commit removing — repeated ERROR rows
-// forever instead of repeated SKIPPED ones.
+// Bounded at ONE retry, decided by whether the engine has already failed at
+// this same head. A failure that repeats is telling us something about the PR
+// rather than about the world, and an unbounded retry would rebuild the loop
+// this codebase just spent a commit removing, with repeated ERROR rows forever
+// instead of repeated SKIPPED ones. An attempt a dying daemon abandoned is not
+// an engine failure, so it does not use the retry up.
 //
 // Order matters: the hold is written BEFORE the claim is released, or the
 // dispatcher can take the row back in the window between the two.
@@ -237,11 +238,11 @@ func (s *Scheduler) retryAfterError(ctx context.Context, c store.Candidate, rec 
 	if backoff <= 0 {
 		return false, nil
 	}
-	last, ok, err := s.store.LastOutcome(ctx, c.Repo, c.Number)
+	failed, err := s.failedAttempts(ctx, c)
 	if err != nil {
 		return false, err
 	}
-	if ok && last.HeadSHA == c.HeadSHA && last.Verdict == store.VerdictError {
+	if failed.errors > 0 {
 		s.logf("review %s#%d: failed again at the same revision, retiring it", c.Repo, c.Number)
 		return false, nil
 	}

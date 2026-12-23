@@ -30,21 +30,35 @@ func (s *Scheduler) Reconcile(ctx context.Context) error {
 		if c.ClaimedAt == nil || c.ClaimHost != host || s.pidAlive(c.ClaimPID) {
 			continue
 		}
-		s.logf("reconcile: %s#%d was claimed by dead pid %d, releasing", c.Repo, c.Number, c.ClaimPID)
-		// Record the abandoned attempt BEFORE releasing it. Without this the
-		// interruption leaves no trace at all: no history row, and a work_dir
-		// about to be overwritten by the next claim, so the transcript of a
-		// review that may have spent minutes and dollars becomes unreachable.
-		// Recorded first so a crash in between costs a duplicate row rather
-		// than a silent loss.
-		if err := s.store.AppendHistory(ctx, abandonedRecord(c)); err != nil {
-			return err
-		}
-		if err := s.store.ClearClaim(ctx, c.Repo, c.Number); err != nil {
+		if err := s.recoverAbandoned(ctx, c); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// recoverAbandoned hands a dead daemon's claim back to the queue, or retires
+// the PR when its review has now been abandoned maxAbandoned times running.
+//
+// The attempt is recorded BEFORE the claim is released. Without this the
+// interruption leaves no trace at all: no history row, and a work_dir about to
+// be overwritten by the next claim, so the transcript of a review that may
+// have spent minutes and dollars becomes unreachable. Recorded first so a
+// crash in between costs a duplicate row rather than a silent loss.
+func (s *Scheduler) recoverAbandoned(ctx context.Context, c store.Candidate) error {
+	failed, err := s.failedAttempts(ctx, c)
+	if err != nil {
+		return err
+	}
+	if n := failed.abandoned + 1; n >= maxAbandoned {
+		s.logf("reconcile: warning: %s#%d: the daemon died during its review %d times running, retiring it until new commits or `queue add`", c.Repo, c.Number, n)
+		return s.store.Complete(ctx, abandonedRecord(c))
+	}
+	s.logf("reconcile: %s#%d was claimed by dead pid %d, releasing", c.Repo, c.Number, c.ClaimPID)
+	if err := s.store.AppendHistory(ctx, abandonedRecord(c)); err != nil {
+		return err
+	}
+	return s.store.ClearClaim(ctx, c.Repo, c.Number)
 }
 
 // pidAlive is the production liveness probe: signal 0 reaches any process we

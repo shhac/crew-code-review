@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -28,18 +29,17 @@ type fakeSchedStore struct {
 	// byHandle answers per author. Concurrent reviews can run several engines,
 	// so a fake that gives every handle the same group cannot express the case
 	// the per-engine floor exists for: one candidate held while another runs.
-	byHandle   map[string]string
-	groupErr   error // simulate the roster lookup failing
-	claimErr   error // simulate the claim itself failing
-	claimLost  bool  // simulate losing the compare-and-swap to another worker
-	claims     []store.Lease
-	workDirs   []string
-	completed  []store.Review
-	appended   []store.Review // outcomes recorded WITHOUT retiring the row
-	holds      []map[string]time.Time
-	lastOut    store.Review // what LastOutcome answers, when hasLastOut
-	hasLastOut bool
-	cleared    []int // queue rows whose claim was released
+	byHandle  map[string]string
+	groupErr  error // simulate the roster lookup failing
+	claimErr  error // simulate the claim itself failing
+	claimLost bool  // simulate losing the compare-and-swap to another worker
+	claims    []store.Lease
+	workDirs  []string
+	completed []store.Review
+	appended  []store.Review // outcomes recorded WITHOUT retiring the row
+	holds     []map[string]time.Time
+	past      []store.Review // history from before the test, oldest first
+	cleared   []int          // queue rows whose claim was released
 }
 
 func (f *fakeSchedStore) AppendHistory(_ context.Context, r store.Review) error {
@@ -49,10 +49,12 @@ func (f *fakeSchedStore) AppendHistory(_ context.Context, r store.Review) error 
 	return nil
 }
 
-func (f *fakeSchedStore) LastOutcome(_ context.Context, _ string, _ int) (store.Review, bool, error) {
+func (f *fakeSchedStore) RecentOutcomes(_ context.Context, _ string, _, limit int) ([]store.Review, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.lastOut, f.hasLastOut, nil
+	recent := slices.Concat(f.past, f.appended)
+	slices.Reverse(recent)
+	return recent[:min(limit, len(recent))], nil
 }
 
 func (f *fakeSchedStore) SetHolds(_ context.Context, _ string, _ int, h map[string]time.Time) error {
@@ -232,8 +234,7 @@ func TestReviewOneEngineError(t *testing.T) {
 		// world, and an unbounded retry would rebuild the loop this codebase
 		// just removed, with ERROR rows instead of SKIPPED ones.
 		fs := &fakeSchedStore{
-			hasLastOut: true,
-			lastOut:    store.Review{HeadSHA: "sha1", Verdict: store.VerdictError},
+			past: []store.Review{store.Review{HeadSHA: "sha1", Verdict: store.VerdictError}},
 		}
 		fe := failing()
 		s := newTestScheduler(fs, fe)
@@ -249,10 +250,45 @@ func TestReviewOneEngineError(t *testing.T) {
 		}
 	})
 
+	t.Run("a crash before it is not its one retry", func(t *testing.T) {
+		// The daemon dying is not the engine failing. Counting it as one meant
+		// a crash followed by a single rate limit dropped the PR.
+		fs := &fakeSchedStore{
+			past: []store.Review{{HeadSHA: "sha1", Verdict: store.VerdictError, Engine: store.EngineAbandoned}},
+		}
+		fe := failing()
+		s := newTestScheduler(fs, fe)
+
+		if err := reviewOne(s, fe, store.Candidate{Repo: "o/r", Number: 5, HeadSHA: "sha1"}); err == nil {
+			t.Fatal("engine error must propagate")
+		}
+		if len(fs.completed) != 0 || len(fs.appended) != 1 {
+			t.Errorf("an abandoned attempt must leave the retry unused: completed=%+v appended=%+v", fs.completed, fs.appended)
+		}
+		if len(fs.holds) != 1 || fs.holds[0][store.HoldRetry].IsZero() || len(fs.cleared) != 1 {
+			t.Errorf("the retry must be deferred and released: holds=%+v cleared=%v", fs.holds, fs.cleared)
+		}
+	})
+
+	t.Run("a crash between two errors does not buy a third attempt", func(t *testing.T) {
+		fs := &fakeSchedStore{past: []store.Review{
+			{HeadSHA: "sha1", Verdict: store.VerdictError, Engine: "codex"},
+			{HeadSHA: "sha1", Verdict: store.VerdictError, Engine: store.EngineAbandoned},
+		}}
+		fe := failing()
+		s := newTestScheduler(fs, fe)
+
+		if err := reviewOne(s, fe, store.Candidate{Repo: "o/r", Number: 5, HeadSHA: "sha1"}); err == nil {
+			t.Fatal("engine error must propagate")
+		}
+		if len(fs.completed) != 1 || len(fs.appended) != 0 {
+			t.Errorf("the engine has now failed twice here: completed=%+v appended=%+v", fs.completed, fs.appended)
+		}
+	})
+
 	t.Run("an error at a DIFFERENT revision is a fresh attempt", func(t *testing.T) {
 		fs := &fakeSchedStore{
-			hasLastOut: true,
-			lastOut:    store.Review{HeadSHA: "older-sha", Verdict: store.VerdictError},
+			past: []store.Review{store.Review{HeadSHA: "older-sha", Verdict: store.VerdictError}},
 		}
 		fe := failing()
 		s := newTestScheduler(fs, fe)

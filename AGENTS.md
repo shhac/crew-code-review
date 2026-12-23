@@ -58,6 +58,7 @@ internal/
 │   ├── loop.go                 # the interval loop (discovery's only)
 │   ├── discover.go             # the sweep + its in-flight guard
 │   ├── review.go               # reviewOne: claim, recheck, engine, record; settle: retry or complete
+│   ├── attempts.go             # how often this revision has failed: errors and crashes, bounded apart
 │   ├── workspaces.go           # claimWorkspace (create + claim) and SweepWorkspaces (boot retention)
 │   ├── scoring.go              # fetch the diff at claim time, score after the verdict
 │   └── reconcile.go            # release a crashed daemon's claims on this host
@@ -378,7 +379,7 @@ internal/
   a variadic `-i/--image`, so the same hazard applies to anything added there.
 
 - **An interrupted review is recovered, not repeated.** Killing the daemon
-  mid-review never loses the PR: the queue row survives (only `Complete`
+  mid-review does not lose the PR: the queue row survives (only `Complete`
   retires it), `Reconcile` releases claims held by a dead pid on this host,
   and the lease reclaims anything it cannot judge. What used to be lost was
   the *work*. Reconcile now records the abandoned attempt through
@@ -390,6 +391,13 @@ internal/
   transcript is the ONLY place a session id survives a daemon death, which is
   why both engines render it into the shared log format rather than keeping it
   in memory. Nothing to resume degrades to a normal fresh review.
+
+  An abandoned attempt is not an engine failure, so it does not use up the one
+  retry an engine error gets. It has a bound of its own instead: a review that
+  itself brings the daemon down would otherwise be paid for on every restart,
+  so the third abandonment in a row at one revision retires the PR
+  (`maxAbandoned`). Both are counted by `failedAttempts` over the run of
+  failures at the end of the PR's history.
 
 - **Not reviewing twice is ours, not GitHub's.** An attempt interrupted after
   it posted recorded nothing. It happened not to double-post only because
