@@ -9,3 +9,4 @@ New since v0.62.1.
   queue's box no longer runs off the right of the page.
 - A September crow about to take off as the page changes no longer jumps
   across it or lands on a button.
+- October's spiders find a way onto pages whose controls block the way down.
