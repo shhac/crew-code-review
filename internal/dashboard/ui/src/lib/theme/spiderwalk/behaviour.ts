@@ -1,4 +1,4 @@
-import { clamp } from '../spidergait';
+import { clamp } from '../math';
 import type { Point } from '../pointer';
 import { between, type Rand } from '../seed';
 import { clearWay, overControl } from './clear';

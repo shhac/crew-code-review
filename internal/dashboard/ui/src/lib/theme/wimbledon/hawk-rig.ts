@@ -1,3 +1,4 @@
+import type { Footprint } from '../floors';
 import { blinking } from '../rig/life';
 import { lidLayers, turnAbout, type Frame, type Fur, type RigPose } from '../rig/rig';
 import { compose } from '../rig/skeleton/compose';
@@ -96,7 +97,6 @@ export function hawkRig(hawk: RigHawk, look: HawkLook): RigPose {
 
 // The box each pose's drawing stays inside through its whole motion (page
 // px, from its belly line; `down` below it), as hawk-rig.test.ts measures.
-type Footprint = { width: number; height: number; down?: number };
 export const FOOTPRINTS: Record<HawkPose, Footprint> = {
   glide: { width: 46.5, height: 18.25, down: 0.75 },
   flap: { width: 46.5, height: 33.5, down: 16 },

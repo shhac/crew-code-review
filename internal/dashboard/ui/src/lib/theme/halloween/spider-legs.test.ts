@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { crouched, cycleLength, footAt, kneeFor, legsAt, restingLeg, tucked, type LegSpec } from './spidergait';
+import { cycleLength, type LegSpec } from '../rig/stepping';
+import { crouched, footAt, kneeFor, legsAt, restingLeg, tucked } from './spider-legs';
 
 const leg: LegSpec = { hip: { x: 20, y: 18 }, reach: 8, thigh: 12, shin: 14, beat: 0 };
 const GROUND = 30;

@@ -1,3 +1,4 @@
+import type { Footprint } from '../floors';
 import { clamp, mix, smooth } from '../math';
 import type { Point } from '../pointer';
 import { gazeFrom } from '../rig/gaze';
@@ -382,7 +383,6 @@ export const FORAGE_SPEED = 13;
 // The box each pose's drawing stays inside through its whole motion (page
 // px, standing on the anchor; `down` below it), as gull-rig.test.ts
 // measures them.
-type Footprint = { width: number; height: number; down?: number };
 export const FOOTPRINTS: Record<GullPose, Footprint> = {
   stand: { width: 37, height: 26 }, strut: { width: 37, height: 25.75 }, forage: { width: 40.5, height: 25.5 },
   eye: { width: 39.5, height: 26.5 }, call: { width: 39, height: 27 },

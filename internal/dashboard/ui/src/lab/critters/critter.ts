@@ -3,6 +3,7 @@
 // else about it. Its modes are the lab's labels for what it can be seen
 // doing, the ones the page's address names.
 import type { Component } from 'svelte';
+import type { Footprint } from '../../lib/theme/floors';
 import type { Point } from '../../lib/theme/pointer';
 import type { RigPose } from '../../lib/theme/rig/rig';
 import type { Drawing } from '../drawings';
@@ -11,9 +12,6 @@ import type { Placed } from '../skeleton';
 // One frame of it: what it is doing, the time, and how far it has walked.
 export type Moment = { mode: string; now: number; walked: number };
 type Look = { gaze: number; still: boolean };
-// A footprint's box, standing on its anchor; a flier's also reaches `down`
-// below it.
-type Size = { width: number; height: number; down?: number };
 type Art = { name: string; src: string };
 
 type Shown = {
@@ -47,7 +45,7 @@ export type RigCritter = Shown & {
   kind: 'rig';
   pose: (at: Moment, look: Look) => RigPose;
   // The box placement allows it on the page, which may change as it moves.
-  box: (at: Moment) => Size;
+  box: (at: Moment) => Footprint;
   // A flier hovers this far (page px) above the stage's floor, its anchor
   // in the air rather than on the ledge; one that both stands and flies
   // (a bird) says so mode by mode.

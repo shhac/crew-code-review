@@ -1,10 +1,10 @@
-import { clamp, smooth } from '../math';
+import { clamp, fract, smooth } from '../math';
 import type { Point } from '../pointer';
-import { cycleLength, footOf, stepAt, type Leg, type LegSpec, type Step } from '../spidergait';
+import { cycleLength, footOf, stepAt, type Leg, type LegSpec, type Step } from './stepping';
 
 export type { Step };
 
-// A four-legged animal's legs: the spider's stepping (spidergait.ts), driven
+// A four-legged animal's legs: the shared stepping (stepping.ts), driven
 // by distance walked so a planted foot never slides, with each leg's joints
 // bending the way that animal's do and a gait setting how long feet stay
 // down. In the drawing's own coordinates: x right, y down, facing right. A
@@ -131,8 +131,6 @@ export const liftedBy = (step?: Step) => (!step || step.down ? 0 : smooth(step.t
 // When in the cycle (0 to 1) each foot lands, the near and the far of each
 // pair.
 export type Landings = { fore: { near: number; far: number }; hind: { near: number; far: number } };
-
-const fract = (n: number) => n - Math.floor(n);
 
 // The beats (stepsOf's) that land each foot when Landings says, in the
 // rig's order of legs.

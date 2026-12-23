@@ -1,4 +1,4 @@
-import { clamp } from '../spidergait';
+import { clamp } from '../math';
 import { type Act, type Dir, EASES, type Floors, type Frame, JUMP_ARC, fits, type Pose, type Spider, swayAngle, swing, type Tween } from './model';
 import { hanging, resolve } from './routes';
 

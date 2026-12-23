@@ -1,7 +1,7 @@
 import type { Point } from '../pointer';
-import { knees } from '../spidergait';
+import { knees } from './stepping';
 
-// A limb of two bones posed from its two ends, as spidergait.ts's knees are:
+// A limb of two bones posed from its two ends, as stepping.ts's knees are:
 // of the two places its middle joint can be, the one on the given side of
 // the line from root to end (1 its right as the page turns, -1 its left).
 // An arm's elbow keeps to one side of the arm whichever way the arm points.

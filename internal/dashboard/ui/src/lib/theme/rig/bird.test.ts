@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { apart } from '../math';
+import { apart, rotate } from '../math';
 import type { Point } from '../pointer';
-import { cycleLength, rotate } from '../spidergait';
 import { AIR_LEGS, airLimb, BIRD_STANCE, birdWalk, curledIn, feetLine, headBob, hingedBirdLimb, hingedLegOf, INTERTARSAL, INTERTARSAL_HINGE, intertarsalTurn, peeled, stepLength, stepPhase, stepRise, type BirdLeg } from './bird';
 import { restingFeet, stepping, stepsOf } from './gait';
 import type { LimbArt } from './rig';
 import { restingPaw, wrap } from './skeleton/hinge';
+import { cycleLength } from './stepping';
 
 const GROUND = 20;
 const foot = { src: 'toes.webp', fur: 'toes-fur.webp', width: 3, height: 1, heel: { x: 0.8, y: 0.3 } };

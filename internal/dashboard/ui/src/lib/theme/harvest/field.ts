@@ -1,9 +1,9 @@
 import { airspaceOf, cardReach, fitsAir, sweptPath, type Airspace } from '../air';
 import type { Box } from '../box';
-import { CARD_REACH, reachOf, type PageMap, type Reach } from '../floors';
+import { CARD_REACH, reachOf, type Footprint, type PageMap, type Reach } from '../floors';
 import type { Point } from '../pointer';
 import type { Chaff } from './chaff';
-import { FOOTPRINTS, LOW_FOOTPRINTS, type Footprint } from './crow-rig';
+import { FOOTPRINTS, LOW_FOOTPRINTS } from './crow-rig';
 import type { Field } from './crows';
 import type { Leg, Piece, Route } from './flight';
 

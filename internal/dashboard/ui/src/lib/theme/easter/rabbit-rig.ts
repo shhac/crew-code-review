@@ -1,4 +1,4 @@
-import { clamp, smooth } from '../math';
+import { clamp, fract, smooth } from '../math';
 import type { Point } from '../pointer';
 import { beatsFor, flightLift, gaitPhase, stepping, type Gait, type Step } from '../rig/gait';
 import { gazeFrom } from '../rig/gaze';
@@ -193,7 +193,7 @@ function paws(step: Step): number {
 // the ears back and the scut up in the air.
 function hopping(walked: number): Stance {
   const phase = gaitPhase(walked, HOP);
-  const p = phase - Math.floor(phase);
+  const p = fract(phase);
   const s = stepping(LEGS, walked, HEEL, HOP);
   const lift = flightLift(phase, HOP, RISE);
   const pitch = -7 * Math.sin(Math.PI * clamp((p - 0.15) / 0.45, 0, 1)) + 8 * Math.sin(Math.PI * clamp((p - 0.55) / 0.4, 0, 1));

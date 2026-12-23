@@ -6,9 +6,10 @@
   //
   // The walking legs are code rather than art because a walk is eight legs
   // stepping in turn, and generated frames could not keep them in step.
-  import { crouched, cycleLength, legsAt, restingLeg, tucked, type LegSpec } from '../spidergait';
+  import { cycleLength, type LegSpec } from '../rig/stepping';
   import Limb from './Limb.svelte';
   import { SPIDER_BODY } from './outlines';
+  import { crouched, legsAt, restingLeg, tucked } from './spider-legs';
   import body from './spider-body.webp';
   import hangingStrip from './spider-hanging.webp';
 

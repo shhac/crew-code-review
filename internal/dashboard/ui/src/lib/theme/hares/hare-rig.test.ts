@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cycleLength } from '../spidergait';
+import { cycleLength } from '../rig/stepping';
 import type { RigPose } from '../rig/rig';
 import { firstShut, guideAt, legsOf, lidsOf, pageReach, rigBounds, solesOf } from '../rig/test-rig';
 import { BOX_GAP, CLEAR, POSES, REACHES, TALL } from './hare';

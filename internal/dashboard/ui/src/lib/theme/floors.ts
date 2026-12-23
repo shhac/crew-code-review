@@ -19,7 +19,7 @@ export type Reach = { half: number; up: number; down: number };
 // rig's test measures it: its width centred on the anchor, its height above
 // it and `down` below (a walker stands on its anchor, so none; a flier's
 // wings beat below the line it flies along).
-type Footprint = { width: number; height: number; down?: number };
+export type Footprint = { width: number; height: number; down?: number };
 // How far an animal may reach into a card's empty edge (standing, up into
 // the bottom of a card above; flying, wherever its month lets it), never
 // into content.

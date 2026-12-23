@@ -2,6 +2,7 @@
 // held to over the moments the lab shows it in, so a new animal is
 // registered rather than given its own copy of each check. A law returns
 // what breaks it, each a line saying where; none when it holds.
+import type { Footprint } from '../../floors';
 import { degrees } from '../../math';
 import type { Point } from '../../pointer';
 import { intertarsalTurn } from '../bird';
@@ -11,11 +12,10 @@ import { flatLayers, pageReach, rigBounds, solesOf } from '../test-rig';
 import { kneeAngle, pawAngle, wrap } from './hinge';
 import { planDiff, type Plan, type PlanDraw } from './plan';
 
-// The box placement allows (rig critters' `box`), in page pixels.
-type Size = { width: number; height: number; down?: number };
 // One moment: what it was doing, whether it walks in that mode (so the page
-// moves it on by `walked`), and the pose drawn and its plan.
-export type Seen = { mode: string; still: boolean; now: number; walked: number; walking: boolean; pose: RigPose; plan: Plan; box: Size };
+// moves it on by `walked`), the pose drawn and its plan, and the box
+// placement allows it (rig critters' `box`), in page pixels.
+export type Seen = { mode: string; still: boolean; now: number; walked: number; walking: boolean; pose: RigPose; plan: Plan; box: Footprint };
 // Its moments as the lab plays them, and with motion reduced.
 export type Watched = { moving: readonly Seen[]; still: readonly Seen[] };
 export type Law = (watched: Watched) => string[];

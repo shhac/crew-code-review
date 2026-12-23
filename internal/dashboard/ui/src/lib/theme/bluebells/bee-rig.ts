@@ -9,8 +9,8 @@ import { turnAbout, turned, type Layer, type Outline, type RigPose, type Turn } 
 import { compose } from '../rig/skeleton/compose';
 import { insect, localized, sprawledLegs, type Segments } from '../rig/skeleton/insect';
 import type { Goal, PoseSpec } from '../rig/skeleton/types';
+import { cycleLength } from '../rig/stepping';
 import { wingBlur, type BlurWing, type WingBeat } from '../rig/wing-blur';
-import { cycleLength } from '../spidergait';
 import abdomenArt from './bee-abdomen.webp';
 import headArt from './bee-head.webp';
 import { BEE_ABDOMEN, BEE_HEAD, BEE_THORAX, BEE_WINGS } from './outlines';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cycleLength } from '../spidergait';
 import { beatsFor, flexion, flightAt, flightLift, flightsOf, gaitPhase, onSoles, restingFeet, roll, stepping, steppingFeet, stepsOf, type Gait, type Landings, type QuadLeg } from './gait';
+import { cycleLength } from './stepping';
 
 const GROUND = 20;
 // Beats for [fore, hind], or a lone leg stepping on the first.

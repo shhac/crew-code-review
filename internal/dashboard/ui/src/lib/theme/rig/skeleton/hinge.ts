@@ -8,9 +8,8 @@
 // folds it, and its toes at their own free turn from it. Between, as a paw lifts and lands, the two answers mix in
 // relative angles, so a lifted paw never needs a step it is not taking to
 // fold it, and a planted one never slides.
-import { clamp, degrees, rad, smooth } from '../../math';
+import { clamp, degrees, rad, rotate, smooth } from '../../math';
 import type { Point } from '../../pointer';
-import { rotate } from '../../spidergait';
 import { flexion, liftedBy, roll, type Limb, type Sole, type Step, type Toes } from '../gait';
 import { jointBeside } from '../limb';
 import type { Goal, HingedLeg, Limits } from './types';
@@ -111,7 +110,7 @@ function bentTo(leg: HingedLeg, side: 1 | -1, hip: Point, target: Point, turn: n
   const rigid = { x: b + c * Math.cos(rad(turn)), y: c * Math.sin(rad(turn)) };
   const span = Math.hypot(rigid.x, rigid.y);
   const shinOff = degrees(Math.atan2(rigid.y, rigid.x));
-  // As spidergait.ts's knees clamps it, so the knee it finds is on the
+  // As stepping.ts's knees clamps it, so the knee it finds is on the
   // foot's circle.
   const reachable = (d: number) => clamp(d, Math.abs(a - span) + 1e-3, a + span - 1e-6);
   const distance = Math.hypot(target.x - hip.x, target.y - hip.y);

@@ -1,4 +1,4 @@
-import { clamp, mix, mixPoint, rad } from '../math';
+import { clamp, fract, mix, mixPoint, rad } from '../math';
 import type { Point } from '../pointer';
 import { flexion, restingFeet, stepping, type Gait, type Limb, type Step, type Toes } from './gait';
 import { jointBeside } from './limb';
@@ -13,7 +13,7 @@ import type { Goal } from './skeleton/types';
 // claws. At page size a leg is a pixel thick or less, so it is drawn as
 // strokes rather than leg art, which would blur away: crisp, any colour.
 //
-// The stepping is the spider's and the quadrupeds' (spidergait.ts through
+// The stepping is the spider's and the quadrupeds' (stepping.ts through
 // gait.ts): driven by distance walked, so a planted foot never slides.
 
 type Pair = 'fore' | 'mid' | 'hind';
@@ -100,8 +100,6 @@ const GAITS: Record<InsectGait, { stance: number; lifts: Record<'near' | 'far', 
   tetrapod: { stance: 2 / 3, lifts: { near: { hind: 0, mid: 1 / 3, fore: 2 / 3 }, far: { hind: 1 / 3, mid: 2 / 3, fore: 0 } } },
   wave: { stance: 5 / 6, lifts: { near: { hind: 0, mid: 1 / 6, fore: 2 / 6 }, far: { hind: 3 / 6, mid: 4 / 6, fore: 5 / 6 } } },
 };
-
-const fract = (n: number) => n - Math.floor(n);
 
 // How far each foot moves while down when the body goes `cycle` in each
 // whole cycle of the gait.

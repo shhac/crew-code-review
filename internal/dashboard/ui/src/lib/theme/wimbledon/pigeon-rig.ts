@@ -1,3 +1,4 @@
+import type { Footprint } from '../floors';
 import { apart, mix, smooth } from '../math';
 import type { Point } from '../pointer';
 import { AIR_LEGS, birdStepping, birdWalk, curledIn, feetLine, headBob, INTERTARSAL_HINGE, rehung, stepRise, type AirLegs, type BirdLeg } from '../rig/bird';
@@ -361,7 +362,6 @@ export const SHY_SPEED = 35;
 // The box each pose's drawing stays inside through its whole motion (page
 // px, standing on the anchor; `down` below it), as pigeon-rig.test.ts
 // measures them.
-export type Footprint = { width: number; height: number; down?: number };
 export const FOOTPRINTS: Record<PigeonPose, Footprint> = {
   stand: { width: 30.5, height: 24.5 }, walk: { width: 30.5, height: 24 }, peck: { width: 40, height: 24 }, alert: { width: 30.5, height: 27 },
   takeoff: { width: 31.5, height: 39.5, down: 1 }, fly: { width: 30.5, height: 30.75, down: 1 }, land: { width: 43.5, height: 36, down: 1.25 }, settle: { width: 30.5, height: 27 },

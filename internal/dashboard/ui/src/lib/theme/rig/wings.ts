@@ -1,4 +1,4 @@
-import { degrees, smooth } from '../math';
+import { degrees, fract, smooth } from '../math';
 import type { Point } from '../pointer';
 import { turnAbout, turned, type Layer, type Outline } from './rig';
 
@@ -47,7 +47,6 @@ export type WingPose = { lift: number; sweep: number; fold: number };
 export type Flap = { top: number; bottom: number; down: number; fold: number; sweep: number };
 
 const ease = (t: number) => (1 - Math.cos(Math.PI * t)) / 2;
-const fract = (n: number) => n - Math.floor(n);
 const mixPose = (a: WingPose, b: WingPose, t: number): WingPose =>
   ({ lift: a.lift + (b.lift - a.lift) * t, sweep: a.sweep + (b.sweep - a.sweep) * t, fold: a.fold + (b.fold - a.fold) * t });
 

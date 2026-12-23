@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { rotate } from '../../math';
 import type { Point } from '../../pointer';
-import { rotate } from '../../spidergait';
 import * as gait from '../gait';
 import { held, kneeAngle, pawAngle, restingPaw, solveHinged } from './hinge';
 import { planDiff } from './plan';

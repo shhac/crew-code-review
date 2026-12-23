@@ -5,9 +5,8 @@
 // owns. FK never places those. Each owned joint's frame turns with its
 // bone from where the limb stands at rest (its standing solve), the foot's
 // with the paw, so a part hung on one follows it.
-import { degrees } from '../../math';
+import { degrees, rotate as turnPoint } from '../../math';
 import type { Point } from '../../pointer';
-import { rotate as turnPoint } from '../../spidergait';
 import { airLimb, hingedBirdLimb } from '../bird';
 import { jointBeside } from '../limb';
 import type { Limb } from '../gait';

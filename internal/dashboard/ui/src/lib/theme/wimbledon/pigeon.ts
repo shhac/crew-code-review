@@ -1,5 +1,5 @@
-import type { Ledge, PageMap, Reach, Run } from '../floors';
-import { BEATS, FOOTPRINTS, type Footprint, type RigPigeon } from './pigeon-rig';
+import type { Footprint, Ledge, PageMap, Reach, Run } from '../floors';
+import { BEATS, FOOTPRINTS, type RigPigeon } from './pigeon-rig';
 import { bodyOf, clampTo, clearOf, runAt, stretchAmong, towardTarget, type Claim, type Walker } from '../ledges';
 import { clamp01, sign } from '../math';
 import type { Point } from '../pointer';

@@ -3,7 +3,8 @@
   // from knee to foot, each a straight textured piece stretched and turned
   // to lie along its bone. The rounded ends overlap at the joints, so the
   // knee reads as a joint rather than a seam. Must sit inside an <svg>.
-  import type { Leg, Point } from '../spidergait';
+  import type { Point } from '../pointer';
+  import type { Leg } from '../rig/stepping';
   import shinArt from './leg-shin.webp';
   import thighArt from './leg-thigh.webp';
   import { LEG_SHIN, LEG_THIGH } from './outlines';

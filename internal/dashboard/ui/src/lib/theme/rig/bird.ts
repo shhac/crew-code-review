@@ -1,9 +1,9 @@
-import { degrees, mixPoint, rad, smooth } from '../math';
+import { degrees, fract, mixPoint, rad, rotate, smooth } from '../math';
 import type { Point } from '../pointer';
-import { cycleLength, rotate } from '../spidergait';
 import { gaitPhase, stepping, type Gait, type Limb, type Step, type Toes } from './gait';
 import { jointBeside } from './limb';
 import type { ArtLeg, Foot } from './rig';
+import { cycleLength } from './stepping';
 import { cleared, depth, held, solveHinged, wrap } from './skeleton/hinge';
 import type { Goal, Hinge, HingedLeg } from './skeleton/types';
 
@@ -162,8 +162,6 @@ export function birdStepping(specs: readonly BirdLeg[], walked: number, ground: 
   const ahead = (step: Step) => (step.down ? 0 : gait.stride * (1 - (1 - step.t) ** 2 - step.t));
   return { feet: (hips: readonly Point[]) => feet(hips).map((f, i) => ({ x: f.x + ahead(steps[i]), y: f.y })), steps };
 }
-
-const fract = (n: number) => n - Math.floor(n);
 
 // How far through its current step the walk is, 0 as a foot lands to 1 as
 // the next does: what a head bob and a body's rise keep time with.

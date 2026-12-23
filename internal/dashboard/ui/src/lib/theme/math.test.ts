@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apart, clamp, clamp01, degrees, facingFrom, mix, mixPoint, rad, sign, smooth } from './math';
+import { apart, clamp, clamp01, degrees, facingFrom, fract, mix, mixPoint, rad, rotate, sign, smooth } from './math';
 
 describe('shared maths', () => {
   it('clamps into a range, and into 0 to 1', () => {
@@ -26,6 +26,13 @@ describe('shared maths', () => {
     expect(rad(180)).toBeCloseTo(Math.PI);
     expect(degrees(Math.PI / 2)).toBeCloseTo(90);
     expect(degrees(rad(37))).toBeCloseTo(37);
+  });
+  it('takes the part of a number past its whole one, below nought too', () => {
+    expect([fract(2.25), fract(3), fract(-0.25)]).toEqual([0.25, 0, 0.75]);
+  });
+  it('turns a point about another, clockwise on the page', () => {
+    const p = rotate({ x: 3, y: 1 }, { x: 1, y: 1 }, 90);
+    expect([p.x, p.y]).toEqual([expect.closeTo(1, 12), expect.closeTo(3, 12)]);
   });
   it('measures how far apart two points are', () => {
     expect(apart({ x: 0, y: 0 }, { x: 3, y: 4 })).toBe(5);

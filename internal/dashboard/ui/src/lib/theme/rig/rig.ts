@@ -1,5 +1,5 @@
+import { rotate } from '../math';
 import type { Point } from '../pointer';
-import { rotate } from '../spidergait';
 import type { QuadLeg } from './gait';
 import type { Affine } from './skeleton/affine';
 import type { PosedSkeleton } from './skeleton/types';

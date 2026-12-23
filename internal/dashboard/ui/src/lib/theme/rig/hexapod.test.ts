@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { cycleLength } from '../spidergait';
 import { stepsOf } from './gait';
 import { airGoals, bonesOf, insectGait, legLayers, podAlong, sprawledLimb, standingGoals, walkingGoals, type InsectGait, type InsectLeg, type LegLook } from './hexapod';
 import type { Goal } from './skeleton/types';
+import { cycleLength } from './stepping';
 
 const GROUND = 13.5;
 const leg = (pair: InsectLeg['pair'], far: boolean, x: number, reach: number, lean: number): InsectLeg =>

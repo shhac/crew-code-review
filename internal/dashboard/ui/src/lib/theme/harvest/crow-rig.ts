@@ -1,4 +1,5 @@
-import { clamp, rad, smooth } from '../math';
+import type { Footprint } from '../floors';
+import { clamp, fract, rad, smooth } from '../math';
 import type { Point } from '../pointer';
 import { birdStepping, birdWalk, curledIn, feetLine, headBob, INTERTARSAL_HINGE, rehung, stepRise, type AirLegs, type BirdLeg } from '../rig/bird';
 import { flightAt, flightsOf, gaitPhase, type Gait } from '../rig/gait';
@@ -183,7 +184,6 @@ const SKIP: Gait = { stride: 5, lift: 1.2, stance: 0.35, beats: [0.1, 0] };
 // How far the body rises in a skip's flight, and sinks as it lands and
 // gathers for the next; the rise keeps the head inside its walk's height.
 const SKIP_RISE = { up: 0.15, down: 0.45 };
-const fract = (n: number) => n - Math.floor(n);
 
 // The wing, as drawn flat, its span up the picture: the shoulder where the
 // arm's rounded root meets the body, the wrist at the arm's tip near its
@@ -441,7 +441,6 @@ export const SIDLE_SPEED = 45;
 // measures them. On the ledge the little `down` is the clear corner of a
 // picture's box (the breast's, tipped forward to peck; a lifted foot's),
 // never the drawing; in the air, the wings below the line it flies along.
-export type Footprint = { width: number; height: number; down?: number };
 export const FOOTPRINTS: Record<CrowPose, Footprint> = {
   stand: { width: 39, height: 27.25 }, walk: { width: 41.5, height: 27 }, sidle: { width: 39, height: 27.25 },
   peck: { width: 41, height: 20 }, alert: { width: 38.5, height: 30 },
