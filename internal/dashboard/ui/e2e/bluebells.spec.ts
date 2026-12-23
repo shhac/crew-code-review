@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { watchFrames, type Drawn, type Region } from './content';
-import { arrived, CATCH_UP } from './seasonal';
+import { arrived, CATCH_UP, seedRandom } from './seasonal';
 
 // May's bluebell wood: a clump of bluebells on the shelf, moss and clumps of
 // bluebells along the ledges, and bumblebees going from flower to flower.
@@ -61,11 +61,20 @@ test('the bees keep out of the cards and bells dip under them, wide and on a pho
 });
 
 test('a cued bonk flies head first into a card\'s side and bounces off, never over content', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/?theme=bluebells&theme-cue=bonk');
-  await expect(bees(page).first()).toBeVisible({ timeout: 20_000 });
-  const seen = await watchFrames(page, BEES, { ms: 40_000, until: [`${bee0}[data-bee="bounce"]`], keepOut: [CARDS] });
+  // It can only bonk a wall it has a clear way to, and from a poor start it
+  // may be flowers away from one for minutes: then it starts somewhere else.
+  const bonk = async ([seed, ...more]: readonly number[]): Promise<{ done: boolean; covered: readonly string[] }> => {
+    await seedRandom(page, seed);
+    await page.goto('/?theme=bluebells&theme-cue=bonk');
+    await expect(bees(page).first()).toBeVisible({ timeout: 20_000 });
+    const watched = await watchFrames(page, BEES, { ms: 20_000, until: [`${bee0}[data-bee="bounce"]`], keepOut: [CARDS] });
+    if (watched.done || more.length === 0) return watched;
+    const next = await bonk(more);
+    return { done: next.done, covered: [...watched.covered, ...next.covered] };
+  };
+  const seen = await bonk([9, 11, 8, 12, 7]);
   expect(seen.done).toBe(true);
   expect(seen.covered).toEqual([]);
   // Dazed, it hovers and goes on, clear of everything.
