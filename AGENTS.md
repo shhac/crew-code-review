@@ -45,6 +45,7 @@ internal/
 │   ├── sizes.go                # line counts for candidates only, aliased into one query
 │   ├── status.go               # per-repo discovery health, written to the state dir after each sweep
 │   ├── gh.go                   # the gh read frame (ghGraphQL, ghPRView) and the recheck
+│   ├── activity.go             # when a person last said something on a PR (own GraphQL)
 │   └── diff.go                 # per-file line counts + .gitattributes, GraphQL (never REST)
 ├── review/                     # Engine interface + the one driver + prompt/rule assembly
 │   ├── nativeengine.go         # the driver: one native.Config per engine into native.Run
