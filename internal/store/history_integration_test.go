@@ -27,7 +27,7 @@ func TestCompleteSHAGate(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Engine finishes reviewing sha1.
-	if err := s.Complete(ctx, Review{Repo: "o/r", Number: 8, HeadSHA: "sha1", Verdict: "COMMENTED", ReviewedAt: time.Now()}); err != nil {
+	if err := s.Complete(ctx, Review{Repo: "o/r", Number: 8, HeadSHA: "sha1", WorkDir: "/tmp/example-workdir-8", Verdict: "COMMENTED", ReviewedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	c, ok := getQueued(t, s, "o/r", 8)

@@ -128,11 +128,8 @@ func (s *Scheduler) reviewOne(ctx context.Context, p pending, engine review.Engi
 		// another recheck. The dispatcher's per-candidate backoff is what
 		// stops the retry becoming a hot loop, which is why releasing is safe
 		// now and was not before the backoff existed.
-		//
-		// work_dir survives ClearClaim on purpose: the next attempt reads it
-		// to find a resumable session.
-		if clearErr := s.store.ClearClaim(ctx, c.Repo, c.Number); clearErr != nil {
-			s.logf("review %s#%d: releasing claim after a failed recheck: %v", c.Repo, c.Number, clearErr)
+		if releaseErr := s.store.ReleaseClaim(ctx, c.Repo, c.Number, workDir, nil); releaseErr != nil {
+			s.logf("review %s#%d: releasing claim after a failed recheck: %v", c.Repo, c.Number, releaseErr)
 		}
 		return err
 	}
@@ -230,9 +227,6 @@ func (s *Scheduler) settle(ctx context.Context, cfg config.Config, c store.Candi
 // this codebase just spent a commit removing, with repeated ERROR rows forever
 // instead of repeated SKIPPED ones. An attempt a dying daemon abandoned is not
 // an engine failure, so it does not use the retry up.
-//
-// Order matters: the hold is written BEFORE the claim is released, or the
-// dispatcher can take the row back in the window between the two.
 func (s *Scheduler) retryAfterError(ctx context.Context, c store.Candidate, rec store.Review, cfg config.Config) (bool, error) {
 	backoff := cfg.ErrorBackoff()
 	if backoff <= 0 {
@@ -249,10 +243,8 @@ func (s *Scheduler) retryAfterError(ctx context.Context, c store.Candidate, rec 
 	if err := s.store.AppendHistory(ctx, rec); err != nil {
 		return false, err
 	}
-	if err := s.store.SetHolds(ctx, c.Repo, c.Number, map[string]time.Time{store.HoldRetry: time.Now().Add(backoff)}); err != nil {
-		return false, err
-	}
-	if err := s.store.ClearClaim(ctx, c.Repo, c.Number); err != nil {
+	retryAt := map[string]time.Time{store.HoldRetry: time.Now().Add(backoff)}
+	if err := s.store.ReleaseClaim(ctx, c.Repo, c.Number, c.WorkDir, retryAt); err != nil {
 		return false, err
 	}
 	s.logf("review %s#%d: attempt failed, retrying after %s", c.Repo, c.Number, backoff)

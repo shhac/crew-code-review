@@ -103,9 +103,9 @@ func TestSteeringLifecycle(t *testing.T) {
 		s := newTestStore(t)
 		queued(t, s, "sha1")
 		steer(t, s, "x")
-		mustClaim(t, s, "o/r", 1, time.Now(), t.TempDir())
+		mustClaim(t, s, "o/r", 1, time.Now(), "/work/1")
 		if err := s.Complete(ctx, Review{
-			Repo: "o/r", Number: 1, HeadSHA: "sha1", Verdict: VerdictCommented,
+			Repo: "o/r", Number: 1, HeadSHA: "sha1", WorkDir: "/work/1", Verdict: VerdictCommented,
 			Engine: "codex", ReviewedAt: time.Now(),
 		}); err != nil {
 			t.Fatal(err)
@@ -124,10 +124,10 @@ func TestSteeringLifecycle(t *testing.T) {
 		s := newTestStore(t)
 		queued(t, s, "sha1")
 		steer(t, s, "still relevant")
-		mustClaim(t, s, "o/r", 1, time.Now(), t.TempDir())
+		mustClaim(t, s, "o/r", 1, time.Now(), "/work/1")
 		queued(t, s, "sha2") // discovery advances the head under the claim
 		if err := s.Complete(ctx, Review{
-			Repo: "o/r", Number: 1, HeadSHA: "sha1", Verdict: VerdictCommented,
+			Repo: "o/r", Number: 1, HeadSHA: "sha1", WorkDir: "/work/1", Verdict: VerdictCommented,
 			Engine: "codex", ReviewedAt: time.Now(),
 		}); err != nil {
 			t.Fatal(err)

@@ -58,7 +58,7 @@ func (s *Scheduler) recoverAbandoned(ctx context.Context, c store.Candidate) err
 	if err := s.store.AppendHistory(ctx, abandonedRecord(c)); err != nil {
 		return err
 	}
-	return s.store.ClearClaim(ctx, c.Repo, c.Number)
+	return s.store.ReleaseClaim(ctx, c.Repo, c.Number, c.WorkDir, nil)
 }
 
 // pidAlive is the production liveness probe: signal 0 reaches any process we

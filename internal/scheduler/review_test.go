@@ -40,6 +40,7 @@ type fakeSchedStore struct {
 	holds     []map[string]time.Time
 	past      []store.Review // history from before the test, oldest first
 	cleared   []int          // queue rows whose claim was released
+	releasing []string       // the workspace each release was for
 }
 
 func (f *fakeSchedStore) AppendHistory(_ context.Context, r store.Review) error {
@@ -57,20 +58,17 @@ func (f *fakeSchedStore) RecentOutcomes(_ context.Context, _ string, _, limit in
 	return recent[:min(limit, len(recent))], nil
 }
 
-func (f *fakeSchedStore) SetHolds(_ context.Context, _ string, _ int, h map[string]time.Time) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.holds = append(f.holds, h)
-	return nil
-}
-
-// ClearClaim records a released claim. It lives on the base fake because both
+// ReleaseClaim records a released claim. It lives on the base fake because both
 // paths that release one (a failed candidacy recheck, reconciling a crashed
 // daemon's leftovers) have to be observable from the same place.
-func (f *fakeSchedStore) ClearClaim(_ context.Context, _ string, number int) error {
+func (f *fakeSchedStore) ReleaseClaim(_ context.Context, _ string, number int, workDir string, holds map[string]time.Time) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.cleared = append(f.cleared, number)
+	f.releasing = append(f.releasing, workDir)
+	if len(holds) > 0 {
+		f.holds = append(f.holds, holds)
+	}
 	return nil
 }
 
@@ -226,6 +224,9 @@ func TestReviewOneEngineError(t *testing.T) {
 		}
 		if len(fs.cleared) != 1 {
 			t.Errorf("the claim must be released so the retry can happen, got %+v", fs.cleared)
+		}
+		if !slices.Equal(fs.releasing, fs.workDirs) {
+			t.Errorf("released %v, want only the claim this attempt made: %v", fs.releasing, fs.workDirs)
 		}
 	})
 
@@ -898,17 +899,17 @@ func TestReviewOneZeroErrorBackoffRetiresOnFirstError(t *testing.T) {
 	}
 }
 
-// holdsFailStore is the review fake with SetHolds broken, the one write in
-// the retry path that lands between two others.
-type holdsFailStore struct {
+// releaseFailStore is the review fake with ReleaseClaim broken, the retry
+// path's last write.
+type releaseFailStore struct {
 	*fakeSchedStore
 }
 
-func (holdsFailStore) SetHolds(context.Context, string, int, map[string]time.Time) error {
+func (releaseFailStore) ReleaseClaim(context.Context, string, int, string, map[string]time.Time) error {
 	return errors.New("store unavailable")
 }
 
-// TestReviewOneRetryHoldFailure pins what a failed retry hold leaves behind.
+// TestReviewOneRetryReleaseFailure pins what a failed release leaves behind.
 // The attempt is already in history, the row is neither retired nor released,
 // and the STORE error is what surfaces (the dispatcher backs off on it). Not
 // releasing is the safe half: a released claim with no hold would hand the PR
@@ -916,17 +917,17 @@ func (holdsFailStore) SetHolds(context.Context, string, int, map[string]time.Tim
 // The claim instead ages out over the lease window, and because the ERROR row
 // is recorded, a second failure at this head retires the PR rather than
 // retrying again.
-func TestReviewOneRetryHoldFailure(t *testing.T) {
+func TestReviewOneRetryReleaseFailure(t *testing.T) {
 	fs := &fakeSchedStore{}
 	fe := &fakeEngine{verdict: review.Verdict{Decision: review.DecisionError}, err: errors.New("boom")}
-	s := newScheduler(Deps{Store: holdsFailStore{fs}, NewEngine: fixedEngine(fe)})
+	s := newScheduler(Deps{Store: releaseFailStore{fs}, NewEngine: fixedEngine(fe)})
 
 	err := reviewOne(s, fe, store.Candidate{Repo: "o/r", Number: 5, HeadSHA: "sha1"})
 	if err == nil || err.Error() != "store unavailable" {
-		t.Fatalf("err = %v, want the SetHolds failure rather than the engine's", err)
+		t.Fatalf("err = %v, want the release failure rather than the engine's", err)
 	}
 	if len(fs.appended) != 1 || fs.appended[0].Verdict != review.DecisionError {
-		t.Errorf("the attempt is recorded before the hold is attempted, got %+v", fs.appended)
+		t.Errorf("the attempt is recorded before the release is attempted, got %+v", fs.appended)
 	}
 	if len(fs.completed) != 0 {
 		t.Errorf("the row must not be retired, got %+v", fs.completed)

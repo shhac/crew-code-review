@@ -815,8 +815,12 @@ internal/
   failed pass is simply retried by the next one.
 
 - **Crash/concurrency safety.** Claims are compare-and-swap leases carrying
-  host+pid (`Store.Claim` returns whether you won; losing is a clean skip),
-  and boot runs `Scheduler.Reconcile` to release claims left by a dead pid on
+  host+pid (`Store.Claim` returns whether you won; losing is a clean skip).
+  A review can outrun its lease and find the row claimed by someone else, so
+  `Complete` and `ReleaseClaim` act only on the claim made with the caller's
+  own `work_dir` (fresh per attempt, so it names the claim): the outcome is
+  recorded either way, and the row stays with whoever holds it now. On top,
+  boot runs `Scheduler.Reconcile` to release claims left by a dead pid on
   this host, so a mid-review crash never blocks that PR for the lease window.
   Run rows are gone with the batch cycle; the claim is the only lock. `serve` binds the dashboard port before starting any
   loop, so a second instance on the same address exits before it can claim

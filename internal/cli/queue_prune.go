@@ -129,8 +129,8 @@ func (p pruner) sweep(ctx context.Context, queue []store.Candidate, warnf func(n
 // reported as a row instead.
 //
 // A daemon may claim a row between the listing and the write. That is safe:
-// its own recheck asks the same question of the same PR, so a row this skips
-// is one the daemon would skip too, never one it reviews.
+// Complete leaves a row with a newer claim for its holder, whose own recheck
+// asks the same question of the same PR and so skips it too.
 func (p pruner) row(ctx context.Context, c store.Candidate) (pruneRow, error) {
 	row := pruneRow{PR: prKey(c.Repo, c.Number), Source: c.Source}
 	if c.ClaimActive(p.now, p.lease) {

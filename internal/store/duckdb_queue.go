@@ -146,10 +146,19 @@ func (d *duckDB) Claim(ctx context.Context, repo string, number int, l Lease) (b
 	return len(rows) > 0, nil
 }
 
-func (d *duckDB) ClearClaim(ctx context.Context, repo string, number int) error {
-	return d.exec(ctx, fmt.Sprintf(
-		"UPDATE queue SET claimed_at = NULL, claim_host = NULL, claim_pid = NULL WHERE %s",
-		prWhere(repo, number)))
+// claimIs matches a claim made with workDir. The workspace is what tells one
+// claim from another: a fresh one is made for each attempt, where claimed_at
+// is kept to the second and two attempts can share a process.
+func claimIs(workDir string) string {
+	return "claimed_at IS NOT NULL AND work_dir IS NOT DISTINCT FROM " + nullText(workDir)
+}
+
+func (d *duckDB) ReleaseClaim(ctx context.Context, repo string, number int, workDir string, holds map[string]time.Time) error {
+	set := "claimed_at = NULL, claim_host = NULL, claim_pid = NULL"
+	if len(holds) > 0 {
+		set += ", " + mergeHolds(holdsJSON(holds))
+	}
+	return d.exec(ctx, fmt.Sprintf("UPDATE queue SET %s WHERE %s AND %s", set, prWhere(repo, number), claimIs(workDir)))
 }
 
 // Complete runs as one multi-statement batch; a single duckdb invocation is
@@ -158,6 +167,11 @@ func (d *duckDB) ClearClaim(ctx context.Context, repo string, number int) error 
 // the reviewed head SHA: if new commits arrived mid-review (discovery updates
 // head_sha on the claimed row), the row survives with its claim cleared so
 // the next cycle reviews the newer commits.
+//
+// A review that outran its lease may find the row claimed by another worker.
+// Its outcome is still recorded, because the review happened, but the row and
+// the claim on it are left for that worker: retiring it would hide a review in
+// progress, and clearing the claim would let a third one start.
 func (d *duckDB) Complete(ctx context.Context, r Review) error {
 	// Steering needs no clause of its own: it lives on the row, so it is
 	// retired by the same DELETE and survives the same stale-SHA path, where
@@ -165,12 +179,13 @@ func (d *duckDB) Complete(ctx context.Context, r Review) error {
 	// code. That used to be an EXISTS subquery re-deriving whether this very
 	// DELETE was about to fire.
 	pr := prWhere(r.Repo, r.Number)
-	retiring := pr + " AND head_sha IS NOT DISTINCT FROM " + nullText(r.HeadSHA)
+	ours := claimIs(r.WorkDir)
+	retiring := fmt.Sprintf("%s AND head_sha IS NOT DISTINCT FROM %s AND (claimed_at IS NULL OR (%s))", pr, nullText(r.HeadSHA), ours)
 	sql := fmt.Sprintf(`BEGIN;
 	%s
 	DELETE FROM queue WHERE %s;
-	UPDATE queue SET claimed_at = NULL, claim_host = NULL, claim_pid = NULL WHERE %s;
-	COMMIT;`, historyInsert(r), retiring, pr)
+	UPDATE queue SET claimed_at = NULL, claim_host = NULL, claim_pid = NULL WHERE %s AND %s;
+	COMMIT;`, historyInsert(r), retiring, pr, ours)
 	return d.exec(ctx, sql)
 }
 
@@ -238,12 +253,16 @@ func (d *duckDB) ClearHolds(ctx context.Context, repo string, number int, names 
 	return d.exec(ctx, d.patchHolds(repo, number, clearHoldsJSON(names...)))
 }
 
-// patchHolds renders a per-name merge over the stored holds. Shared by both
-// hold writers and shaped like Enqueue's conflict arm, so the merge rule has
-// one definition rather than three that could drift apart.
+// patchHolds renders a per-name merge over a row's stored holds, for the two
+// writers that do nothing else to it.
 func (d *duckDB) patchHolds(repo string, number int, patch string) string {
-	return fmt.Sprintf("UPDATE queue SET holds = json_merge_patch(COALESCE(holds, '{}'), %s) WHERE %s",
-		patch, prWhere(repo, number))
+	return fmt.Sprintf("UPDATE queue SET %s WHERE %s", mergeHolds(patch), prWhere(repo, number))
+}
+
+// mergeHolds is the per-name merge itself, shaped like Enqueue's conflict arm,
+// so the rule has one definition rather than several that could drift apart.
+func mergeHolds(patch string) string {
+	return fmt.Sprintf("holds = json_merge_patch(COALESCE(holds, '{}'), %s)", patch)
 }
 
 // Promote floats the row to the top (negative queue_pos sorts ahead of the

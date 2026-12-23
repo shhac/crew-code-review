@@ -64,14 +64,12 @@ type Sweeper interface {
 type SchedulerStore interface {
 	ListQueue(context.Context, string) ([]store.Candidate, error)
 	Claim(context.Context, string, int, store.Lease) (bool, error)
-	ClearClaim(context.Context, string, int) error
+	ReleaseClaim(ctx context.Context, repo string, number int, workDir string, holds map[string]time.Time) error
 	AppendHistory(context.Context, store.Review) error
 	Complete(context.Context, store.Review) error
-	// RecentOutcomes and SetHolds are the retry path: how often this revision
-	// has already failed, and the hold that keeps a retry from becoming a hot
-	// loop.
+	// RecentOutcomes is how often this revision has already failed, which
+	// decides whether it gets a retry.
 	RecentOutcomes(context.Context, string, int, int) ([]store.Review, error)
-	SetHolds(context.Context, string, int, map[string]time.Time) error
 	AuthorGroup(context.Context, string, string) (config.Membership, error)
 	// ScoreContext resolves which revision of the PR this review is, for the
 	// attempt decay. Read AFTER the verdict, but it is one cheap local query

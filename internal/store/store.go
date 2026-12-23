@@ -43,13 +43,19 @@ type Store interface {
 	// instances, can never both win the same row. false = another worker
 	// holds a live claim; skip the row.
 	Claim(ctx context.Context, repo string, number int, l Lease) (bool, error)
-	// ClearClaim releases a claim without recording an outcome; boot
-	// reconciliation uses it to free rows abandoned by a dead process.
-	ClearClaim(ctx context.Context, repo string, number int) error
+	// ReleaseClaim puts a claimed row back in the queue without recording an
+	// outcome, under any holds given, in one write: released first and held
+	// second, the dispatcher could take it in between. It releases only the
+	// claim made with workDir, so a worker whose lease ran out cannot free a
+	// row another has since taken over. work_dir itself stays on the row: the
+	// next attempt reads it to find a session it can resume.
+	ReleaseClaim(ctx context.Context, repo string, number int, workDir string, holds map[string]time.Time) error
 	// Complete records r in history and removes the queue row, atomically,
 	// in one store round-trip. The delete is gated on r.HeadSHA: if the row's
 	// head has advanced while the review ran, the row survives (its claim is
-	// cleared instead) so the newer commits get reviewed next cycle.
+	// cleared instead) so the newer commits get reviewed next cycle. A row
+	// claimed with any workspace but r.WorkDir is someone else's and is left
+	// alone; the outcome is recorded all the same.
 	Complete(ctx context.Context, r Review) error
 	// Dequeue drops a candidate without recording an outcome: the "changed
 	// our mind" path.

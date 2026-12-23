@@ -47,7 +47,7 @@ func TestQueueLifecycle(t *testing.T) {
 	}
 
 	// Complete removes the row and records history, atomically.
-	if err := s.Complete(ctx, Review{Repo: "o/r", Number: 7, HeadSHA: "sha1", Verdict: "APPROVED", Engine: "test", ReviewedAt: time.Now()}); err != nil {
+	if err := s.Complete(ctx, Review{Repo: "o/r", Number: 7, HeadSHA: "sha1", WorkDir: "/tmp/example-workdir-7", Verdict: "APPROVED", Engine: "test", ReviewedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := getQueued(t, s, "o/r", 7); ok {
@@ -406,7 +406,7 @@ func TestEnqueueHoldSemantics(t *testing.T) {
 
 // TestClaimCAS pins the compare-and-swap lease: a live claim cannot be
 // stolen, a stale one can, host+pid are recorded for reconciliation, and
-// ClearClaim releases everything.
+// its holder can release it.
 func TestClaimCAS(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
@@ -445,12 +445,110 @@ func TestClaimCAS(t *testing.T) {
 		t.Errorf("reclaim must record the new holder: %+v", c)
 	}
 
-	// ClearClaim releases the row entirely.
-	if err := s.ClearClaim(ctx, "o/r", 30); err != nil {
+	// Its holder releases the row entirely.
+	if err := s.ReleaseClaim(ctx, "o/r", 30, "/tmp/example-workdir-30", nil); err != nil {
 		t.Fatal(err)
 	}
 	if c, _ := getQueued(t, s, "o/r", 30); c.ClaimedAt != nil || c.ClaimHost != "" || c.ClaimPID != 0 {
-		t.Errorf("ClearClaim must clear the whole lease: %+v", c)
+		t.Errorf("ReleaseClaim must clear the whole lease: %+v", c)
+	}
+}
+
+// TestReleaseClaimHoldsTheRow: a retry's hold lands with the release, beside
+// whatever else was holding the row.
+func TestReleaseClaimHoldsTheRow(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+	editing, retry := now.Add(time.Minute), now.Add(time.Hour)
+
+	if err := s.Enqueue(ctx, Candidate{Repo: "o/r", Number: 31, Type: TypeNew, HeadSHA: "sha1"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetHolds(ctx, "o/r", 31, map[string]time.Time{HoldEditing: editing}); err != nil {
+		t.Fatal(err)
+	}
+	mustClaim(t, s, "o/r", 31, now, "/work/ours")
+	if err := s.ReleaseClaim(ctx, "o/r", 31, "/work/ours", map[string]time.Time{HoldRetry: retry}); err != nil {
+		t.Fatal(err)
+	}
+	c, _ := getQueued(t, s, "o/r", 31)
+	if c.ClaimedAt != nil || !c.Holds[HoldRetry].Equal(retry) || !c.Holds[HoldEditing].Equal(editing) {
+		t.Errorf("want the claim gone and both holds standing: %+v", c)
+	}
+	if c.WorkDir != "/work/ours" {
+		t.Errorf("work_dir = %q: the next attempt needs it to resume", c.WorkDir)
+	}
+}
+
+// TestTakenOverClaimIsLeftAlone: a review that outran its lease finds the row
+// claimed by another worker. Nothing it does on the way out may touch that
+// claim, or a third worker could start on a PR already being reviewed.
+func TestTakenOverClaimIsLeftAlone(t *testing.T) {
+	ctx := context.Background()
+	started := time.Now().UTC().Truncate(time.Second).Add(-3 * time.Hour)
+	complete := func(head string) func(Store) error {
+		return func(s Store) error {
+			return s.Complete(ctx, Review{Repo: "o/r", Number: 32, HeadSHA: head, WorkDir: "/work/late", Verdict: VerdictCommented, ReviewedAt: time.Now()})
+		}
+	}
+	for name, tc := range map[string]struct {
+		leave    func(Store) error
+		recorded bool
+	}{
+		"completing at the queued head": {complete("sha1"), true},
+		"completing at an older head":   {complete("sha0"), true},
+		"releasing for a retry": {func(s Store) error {
+			return s.ReleaseClaim(ctx, "o/r", 32, "/work/late", map[string]time.Time{HoldRetry: time.Now().Add(time.Hour)})
+		}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newTestStore(t)
+			if err := s.Enqueue(ctx, Candidate{Repo: "o/r", Number: 32, Type: TypeNew, HeadSHA: "sha1"}); err != nil {
+				t.Fatal(err)
+			}
+			mustClaim(t, s, "o/r", 32, started, "/work/late")
+			mustClaim(t, s, "o/r", 32, started.Add(3*time.Hour), "/work/holder")
+
+			if err := tc.leave(s); err != nil {
+				t.Fatal(err)
+			}
+			c, queued := getQueued(t, s, "o/r", 32)
+			if !queued || c.ClaimedAt == nil || c.ClaimHost == "" || c.WorkDir != "/work/holder" || len(c.Holds) != 0 {
+				t.Errorf("the other worker's row must be untouched: queued=%v %+v", queued, c)
+			}
+			if _, ok, err := s.LastOutcome(ctx, "o/r", 32); err != nil || ok != tc.recorded {
+				t.Errorf("recorded = %v (err %v), want %v: a review that happened keeps its record", ok, err, tc.recorded)
+			}
+
+			// The holder's own completion still retires it.
+			if err := s.Complete(ctx, Review{Repo: "o/r", Number: 32, HeadSHA: "sha1", WorkDir: "/work/holder", Verdict: VerdictCommented, ReviewedAt: time.Now()}); err != nil {
+				t.Fatal(err)
+			}
+			if _, queued := getQueued(t, s, "o/r", 32); queued {
+				t.Error("the holder must be able to retire its row")
+			}
+		})
+	}
+}
+
+// TestCompleteRetiresAnUnclaimedRow: a workspace left on the row by an earlier
+// attempt is not a claim, so it must not keep the row from being retired.
+func TestCompleteRetiresAnUnclaimedRow(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	if err := s.Enqueue(ctx, Candidate{Repo: "o/r", Number: 33, Type: TypeNew, HeadSHA: "sha1"}); err != nil {
+		t.Fatal(err)
+	}
+	mustClaim(t, s, "o/r", 33, time.Now(), "/work/earlier")
+	if err := s.ReleaseClaim(ctx, "o/r", 33, "/work/earlier", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Complete(ctx, Review{Repo: "o/r", Number: 33, HeadSHA: "sha1", WorkDir: "/work/late", Verdict: VerdictCommented, ReviewedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if _, queued := getQueued(t, s, "o/r", 33); queued {
+		t.Error("nobody holds this row, so its review must retire it")
 	}
 }
 
