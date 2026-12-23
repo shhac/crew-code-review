@@ -36,6 +36,20 @@ export function reconcileFlock(birds: readonly Bird[], scene: Scene, now: number
   return settled;
 }
 
+// The birds once the page has been laid out again, and which were put down
+// afresh. A change below a bird that is only standing leaves it as it was,
+// partway through whatever it was at, unless all are to start again.
+export function resettleFlock(birds: readonly Bird[], before: Scene, after: Scene, now: number, random: () => number, all: boolean): { birds: Bird[]; afresh: number[] } {
+  const checked = reconcileFlock(birds, after, now, random);
+  const undisturbed = (bird: Bird, i: number) => {
+    if (all || !bird.perch || bird.action || bird.alert || checked[i].perch !== bird.perch) return false;
+    const was = before.floors.get(bird.perch.floor), is = after.floors.get(bird.perch.floor);
+    return !!was && !!is && was.left === is.left && was.y === is.y;
+  };
+  const kept = birds.map(undisturbed);
+  return { birds: birds.map((bird, i) => (kept[i] ? bird : checked[i])), afresh: kept.flatMap((k, i) => (k ? [] : [i])) };
+}
+
 export function advanceFlock(birds: readonly Bird[], scene: Scene, now: number, random: () => number, cursor: Segment | null = null): Bird[] {
   const next = [...birds];
   for (let i = 0; i < next.length; i++) {

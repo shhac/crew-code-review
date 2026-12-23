@@ -71,8 +71,12 @@ const REGROW = 9000;
 const FALL = 260;
 const REACH = 4;
 
-// When each icicle was last snapped, by its key.
-export type Snapped = ReadonlyMap<string, number>;
+// When each icicle was last snapped, by its key, until it has grown back.
+type Snapped = ReadonlyMap<string, number>;
+// What a cursor has done to them: those snapped, and the pieces on their way
+// down to break on something.
+export type Broken = { snapped: Snapped; dropping: readonly { ice: Icicle; lands: number }[] };
+export const UNBROKEN: Broken = { snapped: new Map(), dropping: [] };
 
 // How much of an icicle there is: all of it, none once snapped, then growing.
 export const regrown = (at: number | undefined, now: number) => (at === undefined ? 1 : clamp01((now - at - REGROW_FROM) / REGROW));
@@ -87,18 +91,32 @@ export function falling(ice: Icicle, at: number | undefined, now: number): { dro
   // With no floor to break on it fades as it goes.
   return { drop, opacity: ice.falls === Infinity ? 1 - (now - at) / lands : 1 };
 }
-// When a piece breaks on what is below it; never, with nothing there.
-export const shatters = (ice: Icicle, at: number) => (ice.falls === Infinity ? null : at + landsAfter(ice));
 
-// The icicles a stroke of the cursor passes through snap.
-export function snap(icicles: readonly Icicle[], floors: ReadonlyMap<number, Ledge>, snapped: Snapped, stroke: Segment): { snapped: Snapped; broke: Icicle[] } {
-  const broke = icicles.filter((ice) => {
+// The icicles a stroke of the cursor passes through snap. With nothing below
+// it a piece fades as it falls, and never lands.
+export function snap(icicles: readonly Icicle[], floors: ReadonlyMap<number, Ledge>, broken: Broken, stroke: Segment): Broken {
+  const { at } = stroke;
+  const hit = icicles.filter((ice) => {
     const f = floors.get(ice.floor);
-    if (!f || regrown(snapped.get(ice.key), stroke.at) < 1) return false;
+    if (!f || regrown(broken.snapped.get(ice.key), at) < 1) return false;
     const x = f.left + ice.x;
     return [0.15, 0.45, 0.75].some((k) => distance({ x, y: f.base + ice.length * k }, stroke.from, stroke.to) < REACH);
   });
-  return broke.length ? { snapped: new Map([...snapped, ...broke.map((ice) => [ice.key, stroke.at] as const)]), broke } : { snapped, broke };
+  if (!hit.length) return broken;
+  return {
+    snapped: new Map([...broken.snapped, ...hit.map((ice) => [ice.key, at] as const)]),
+    dropping: [...broken.dropping, ...hit.filter((ice) => ice.falls < Infinity).map((ice) => ({ ice, lands: at + landsAfter(ice) }))],
+  };
+}
+
+// As they are by now: the pieces that have just broken on what was below
+// them, and the rest, less any icicle that has grown back.
+export function settle(broken: Broken, now: number): { broken: Broken; landed: Icicle[] } {
+  if (!broken.snapped.size && !broken.dropping.length) return { broken, landed: [] };
+  const landed = broken.dropping.filter((piece) => piece.lands <= now).map((piece) => piece.ice);
+  const snapped = new Map([...broken.snapped].filter(([, at]) => regrown(at, now) < 1));
+  if (!landed.length && snapped.size === broken.snapped.size) return { broken, landed };
+  return { broken: { snapped, dropping: broken.dropping.filter((piece) => piece.lands > now) }, landed };
 }
 
 // --- Dripping ---------------------------------------------------------------

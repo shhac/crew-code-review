@@ -10,7 +10,7 @@
   import { observePointer, pointerTracker, type Cursor, type Point } from '../pointer';
   import { between } from '../seed';
   import { feet, sameFeet } from '../year/feet';
-  import { advanceFlock, answerFlock, createFlock, reconcileFlock } from './flock';
+  import { advanceFlock, answerFlock, createFlock, resettleFlock } from './flock';
   import RobinArt from './RobinArt.svelte';
   import { createRobinPlayback } from './robin-playback';
   import { birdPose, type Bird, type Scene } from './robin';
@@ -64,27 +64,16 @@
       const previousScene = scene;
       page = measureShared(frame);
       scene = view(page);
-      const sameGeometry = samePage(scene, previousScene);
       // Until the page's data is in there is only the heading to share.
       const filling = time < outing && outing < Infinity && scene.floors.size > previousScene.floors.size;
       if (fresh || filling) {
         outing = lively ? time + between(random, 1500, 4500) : Infinity;
         players.forEach((player) => player.reset());
         birds = goingOut(createFlock(scene, time, random), time);
-      }
-      else if (restarting || !sameGeometry) {
-        const checked = reconcileFlock(birds, scene, time, random);
-        birds = birds.map((bird, index) => {
-          const before = bird.perch && previousScene.floors.get(bird.perch.floor);
-          const after = bird.perch && scene.floors.get(bird.perch.floor);
-          // Live updates below a safe perch preserve each bird's idle cycle.
-          const idleUnmoved = !bird.action && !bird.alert && checked[index].perch === bird.perch
-            && before && after && before.left === after.left && before.y === after.y;
-          if (!restarting && idleUnmoved) return bird;
-          players[index].reset();
-          return checked[index];
-        });
-        birds = goingOut(birds, time);
+      } else if (restarting || !samePage(scene, previousScene)) {
+        const resettled = resettleFlock(birds, previousScene, scene, time, random, restarting);
+        resettled.afresh.forEach((i) => players[i].reset());
+        birds = goingOut(resettled.birds, time);
       }
       fresh = false; restarting = false; dirty = false; measuredAt = performance.now();
     };

@@ -6,7 +6,7 @@ import { dayIndex, yearAt } from '../calendar';
 import { brushFlowers, nodOf } from './flowers';
 import { BARE, hangIcicles, kicked, layGround, signatureOf, slumpAt, type Ground } from './ground';
 import { bankedBy } from '../landmark';
-import { depthBelow, dropAt, falling, regrown, shatters, snap } from './icicles';
+import { depthBelow, dropAt, falling, regrown, settle, snap, UNBROKEN } from './icicles';
 import { addFlecks, burst, fleckAt, MAX_FLECKS } from '../puffs';
 
 const page = dashboardPage();
@@ -106,15 +106,40 @@ describe('icicles', () => {
     const all = hangIcicles(p.floors, p, 1);
     const ice = all.find((i) => i.floor === 2 && i.length > 12)!;
     const y = f.base + ice.length * 0.45;
-    const { snapped, broke } = snap(all, p.floors, new Map(), { from: { x: f.left + ice.x - 3, y }, to: { x: f.left + ice.x + 3, y }, at: 5000 });
-    expect(broke.map((i) => i.key)).toContain(ice.key);
-    const lands = shatters(ice, 5000)!;
+    const through = (at: number) => ({ from: { x: f.left + ice.x - 3, y }, to: { x: f.left + ice.x + 3, y }, at });
+    const broken = snap(all, p.floors, UNBROKEN, through(5000));
+    const lands = broken.dropping.find((piece) => piece.ice === ice)!.lands;
+    expect(broken.snapped.get(ice.key)).toBe(5000);
     expect(lands).toBeGreaterThan(5100);
     expect(falling(ice, 5000, lands - 1)!.drop).toBeCloseTo(100 - ice.length, 0);
     expect(falling(ice, 5000, lands + 1)).toBeNull();
     expect([regrown(5000, 6000), regrown(5000, 30_000)]).toEqual([0, 1]);
     // Already gone, it cannot be snapped again.
-    expect(snap(all, p.floors, snapped, { from: { x: f.left + ice.x - 3, y }, to: { x: f.left + ice.x + 3, y }, at: 6000 }).broke.map((i) => i.key)).not.toContain(ice.key);
+    expect(snap(all, p.floors, broken, through(6000))).toBe(broken);
+  });
+
+  it('break once each as they land, and are forgotten once grown back', () => {
+    const f = page.floors.get(2)!;
+    const p = under(f, 100);
+    const all = hangIcicles(p.floors, p, 1).filter((i) => i.floor === 2);
+    const y = f.base + 3;
+    const broken = snap(all, p.floors, UNBROKEN, { from: { x: f.left, y }, to: { x: f.right, y }, at: 1000 });
+    expect(broken.dropping).toHaveLength(all.length);
+    expect(settle(broken, 1001)).toEqual({ broken, landed: [] });
+    const down = settle(broken, 2000);
+    expect(new Set(down.landed)).toEqual(new Set(all));
+    expect(settle(down.broken, 2100)).toEqual({ broken: down.broken, landed: [] });
+    expect(settle(down.broken, 15_999).broken.snapped.size).toBe(all.length);
+    expect(settle(down.broken, 16_000).broken).toEqual(UNBROKEN);
+  });
+
+  it('fall away and fade where there is nothing to break on', () => {
+    const all = icicles.filter((ice) => ice.falls === Infinity);
+    const ice = all[0], f = page.floors.get(ice.floor)!, y = f.base + ice.length * 0.45;
+    const broken = snap([ice], page.floors, UNBROKEN, { from: { x: f.left + ice.x - 3, y }, to: { x: f.left + ice.x + 3, y }, at: 0 });
+    expect(broken.dropping).toEqual([]);
+    expect(broken.snapped.has(ice.key)).toBe(true);
+    expect(falling(ice, 0, 300)!.opacity).toBeLessThan(1);
   });
 
   it('drip from the tip down, never past what is below', () => {

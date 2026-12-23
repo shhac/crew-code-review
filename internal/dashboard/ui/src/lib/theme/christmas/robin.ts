@@ -8,7 +8,7 @@ export type Scene = PageMap;
 // The room a bird standing still takes: either way from its feet, and up.
 export const STANDING = { half: 30, tall: 37 };
 const FLYING = { half: 35, tall: 59 };
-type Action = { from: Point; to: Point; target: Perch; start: number; duration: number; rise: number; kind: 'hop' | 'flight'; route?: FlightCurve[] };
+export type Action = { from: Point; to: Point; target: Perch; start: number; duration: number; rise: number; kind: 'hop' | 'flight'; route?: FlightCurve[] };
 export type Bird = { perch: Perch | null; action: Action | null; restUntil: number; flightAt: number; cooldown: number; nearAt: number; alert: boolean; escapeHops: number;
   // Where along the page it is hopping to, come to see something.
   keen?: number | null };
@@ -105,37 +105,58 @@ function planFlight(perch: Perch, dir: 1 | -1, s: Scene, now: number, rand: () =
   }
   return null;
 }
+const samePoint = (a: Point, b: Point) => a.x === b.x && a.y === b.y;
+
+// Whether where it is bound, and the way there, are still as they were when
+// it set out.
+function stillClear(a: Action, perch: Perch, s: Scene): boolean {
+  if (!s.floors.has(a.target.floor) || choosePerch(s.floors, s.width, s.height, a.target) !== a.target) return false;
+  if (!(a.route ? clearFlight(a.route, s) : safeRoute(a.from, a.to, a.rise, s, a.kind))) return false;
+  return samePoint(position(perch, s), a.from) && samePoint(position(a.target, s), a.to);
+}
+
+// On its way somewhere: there in the end, then on again if it is keen.
+function underWay(b: Bird, perch: Perch, a: Action, s: Scene, now: number, rand: () => number, cursor: Segment | null): Bird {
+  if (!stillClear(a, perch, s)) return reconcileBird(b, s, now, rand);
+  if (now < a.start + a.duration) return b;
+  const onward = b.keen == null || cursor ? null : hopTowards({ ...b, perch: a.target }, s, now, rand, b.keen);
+  return onward ?? { ...b, perch: a.target, action: null, keen: null, restUntil: restFrom(now, rand) };
+}
+
+// How near a cursor is watched, and how near sends it off.
+const WATCHED = 90;
+const TOO_NEAR = 48;
+
+// Standing: watching a cursor that has come near, off if it comes nearer, and
+// now and then off somewhere anyway.
+function settled(b: Bird, perch: Perch, s: Scene, now: number, rand: () => number, cursor: Segment | null, flightAllowed: boolean): Bird {
+  const here = position(perch, s);
+  const near = cursor && { away: apart(cursor.to, here), side: cursor.to.x >= here.x ? 1 : -1 } satisfies { away: number; side: 1 | -1 };
+  const calm = { ...b, alert: now - b.nearAt < 3000, escapeHops: now - b.nearAt > 5000 ? 0 : b.escapeHops };
+  const next: Bird = near && near.away <= WATCHED ? { ...calm, nearAt: now, alert: true, perch: { ...perch, dir: near.side } } : calm;
+  const scared = near && near.away <= TOO_NEAR && now >= b.cooldown ? near : null;
+  const chased = scared !== null && next.escapeHops >= 2;
+  if (!scared && (cursor || now < b.restUntil || next.alert)) return next;
+
+  const dir: 1 | -1 = scared ? (scared.side > 0 ? -1 : 1) : rand() < 0.5 ? -1 : 1;
+  const length = between(rand, 18, 32), rise = between(rand, 6, 10);
+  const hop = hopTo(here, { ...perch, x: perch.x + dir * length, dir }, rise, s, now, rand);
+  const flies = flightAllowed && (now >= b.flightAt || chased) && (!scared || !hop || chased);
+  const action = (flies ? planFlight(perch, dir, s, now, rand, scared ? cursor : null) : null) ?? hop;
+  if (!action) return { ...next, restUntil: restFrom(now, rand) };
+
+  const off: Bird = { ...next, keen: null, action, alert: false,
+    perch: { ...perch, dir: action.route ? routeFacing(action.route, 0) : dir },
+    cooldown: scared ? now + action.duration + 2000 : b.cooldown };
+  if (action.kind === 'flight') return { ...off, escapeHops: 0, flightAt: nextFlightFrom(now, rand) };
+  return { ...off, escapeHops: scared ? next.escapeHops + 1 : 0 };
+}
+
 export function advanceBird(b: Bird, s: Scene, now: number, rand: () => number, cursor: Segment | null = null, flightAllowed = true): Bird {
   if (!b.perch) return b;
   if (!s.floors.has(b.perch.floor)) return reconcileBird(b, s, now, rand);
-  if (b.action) {
-    const a = b.action;
-    if (!s.floors.has(a.target.floor) || choosePerch(s.floors, s.width, s.height, a.target) !== a.target
-      || !(a.route ? clearFlight(a.route, s) : safeRoute(a.from, a.to, a.rise, s, a.kind))) return reconcileBird(b, s, now, rand);
-    const from = position(b.perch, s), to = position(a.target, s);
-    if (from.x !== a.from.x || from.y !== a.from.y || to.x !== a.to.x || to.y !== a.to.y) return reconcileBird(b, s, now, rand);
-    if (now < b.action.start + b.action.duration) return b;
-    const onward = b.keen == null || cursor ? null : hopTowards({ ...b, perch: a.target }, s, now, rand, b.keen);
-    if (onward) return onward;
-    return { ...b, perch: b.action.target, action: null, keen: null, restUntil: restFrom(now, rand) };
-  }
-  const here = position(b.perch, s);
-  const d = cursor ? apart(cursor.to, here) : Infinity;
-  let next = { ...b, alert: now - b.nearAt < 3000, escapeHops: now - b.nearAt > 5000 ? 0 : b.escapeHops };
-  if (d <= 90) next = { ...next, nearAt: now, alert: true, perch: { ...b.perch, dir: cursor!.to.x >= here.x ? 1 : -1 } };
-  const escape = d <= 48 && now >= b.cooldown;
-  const chased = escape && next.escapeHops >= 2;
-  if (!escape && (cursor || now < b.restUntil || next.alert)) return next;
-  const dir: 1 | -1 = escape ? (cursor!.to.x >= here.x ? -1 : 1) : rand() < .5 ? -1 : 1;
-  const length = between(rand, 18, 32), rise = between(rand, 6, 10);
-  const hop = hopTo(here, { ...b.perch, x: b.perch.x + dir * length, dir }, rise, s, now, rand);
-  const flies = flightAllowed && (now >= b.flightAt || chased) && (!escape || !hop || chased);
-  const action = (flies ? planFlight(b.perch, dir, s, now, rand, escape ? cursor : null) : null) ?? hop;
-  if (!action) return { ...next, restUntil: restFrom(now, rand) };
-  return { ...next, keen: null, perch: { ...b.perch, dir: action.route ? routeFacing(action.route, 0) : dir }, action, alert: false,
-    escapeHops: action.kind === 'flight' ? 0 : escape ? next.escapeHops + 1 : 0,
-    cooldown: escape ? now + action.duration + 2000 : b.cooldown,
-    flightAt: action.kind === 'flight' ? nextFlightFrom(now, rand) : b.flightAt };
+  if (b.action) return underWay(b, b.perch, b.action, s, now, rand, cursor);
+  return settled(b, b.perch, s, now, rand, cursor, flightAllowed);
 }
 
 // One hop along its ledge towards x, stopping short of it. Null where it is

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { advanceFlock, answerFlock, createFlock, reconcileFlock } from './flock';
+import { advanceFlock, answerFlock, createFlock, reconcileFlock, resettleFlock } from './flock';
 import { advanceBird, birdPose, createBird, position, safeRoute, type Bird, type Scene } from './robin';
 import { clearFlight, flightRoute, routePoint } from './flight-route';
 import { createRobinPlayback } from './robin-playback';
@@ -155,4 +155,17 @@ it('comes along its ledge to what it cannot fly to, and stops short of it', () =
 it('leaves the birds be when what there is to see is far below them', () => {
   const flock = createFlock(scene, 0, random);
   expect(answerFlock(flock, { ...scene, floors: new Map([...scene.floors].slice(0, 1)) }, 1000, random, { x: 400, y: 5000 })).toBe(flock);
+});
+
+it('leaves a bird be when the page changes somewhere else, and says which it put down again', () => {
+  const birds = createFlock(scene, 0, random);
+  expect(birds.map((bird) => bird.perch?.floor)).toEqual([1, 2]);
+  const lower: Scene = { ...scene, floors: new Map([[1, scene.floors.get(1)!], [2, { ...scene.floors.get(2)!, y: 480, base: 580 }]]),
+    obstacles: [scene.obstacles[0], { left: 100, right: 500, top: 480, bottom: 580 }] };
+  const moved = resettleFlock(birds, scene, lower, 5000, random, false);
+  expect(moved.birds[0]).toBe(birds[0]);
+  expect(moved.afresh).toEqual([1]);
+  expect(resettleFlock(birds, scene, lower, 5000, random, true).afresh).toEqual([0, 1]);
+  const alert = birds.map((bird) => ({ ...bird, alert: true }));
+  expect(resettleFlock(alert, scene, scene, 5000, random, false).afresh).toEqual([0, 1]);
 });

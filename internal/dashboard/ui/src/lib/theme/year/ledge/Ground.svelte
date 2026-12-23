@@ -15,7 +15,7 @@
   import { feet } from '../feet';
   import Flecks from '../Flecks.svelte';
   import { BARE, brushGround, hangIcicles, kicked, layGround, roomAt, signatureOf, slumpAt, stirring, type Banked, type Ground } from './ground';
-  import { dripping, dropAt, falling, regrown, shatters, snap, spike, type Icicle, type Snapped } from './icicles';
+  import { dripping, dropAt, falling, regrown, settle, snap, spike, UNBROKEN, type Broken, type Icicle } from './icicles';
   import { bankedBy } from '../landmark';
   import LedgeArt from './LedgeArt.svelte';
   import { breathe } from './litter';
@@ -41,14 +41,12 @@
   const SLOW = 66;
   // A flick over snow throws up a puff at most this often.
   const PUFF_EVERY = 70;
-  const FORGET = 20000;
 
   let floors: ReadonlyMap<number, Ledge> = new Map();
   let ids: ReadonlyMap<number, number> = new Map();
   let ground: Ground = BARE;
   let icicles: Icicle[] = [];
-  let snapped: Snapped = new Map();
-  let breaking: { ice: Icicle; at: number }[] = [];
+  let broken: Broken = UNBROKEN;
   let flecks: Fleck[] = [];
   let slow = 0;
   // Every frame, but only while something quick is going on.
@@ -83,20 +81,12 @@
   };
 
   function shatter(now: number) {
-    const due = breaking.filter((b) => b.at <= now);
-    if (!due.length) return;
-    breaking = breaking.filter((b) => b.at > now);
-    due.forEach(({ ice }) => {
+    const settled = settle(broken, now);
+    broken = settled.broken;
+    settled.landed.forEach((ice) => {
       const f = floors.get(ice.floor);
       if (f) flecks = addFlecks(flecks, burst({ x: f.left + ice.x, y: f.base + ice.falls }, ice.falls - ice.length, 5, now, Math.random, { colour: ICE }), now);
     });
-  }
-
-  function breakOff(stroke: Segment) {
-    const { snapped: now, broke } = snap(icicles, floors, snapped, stroke);
-    if (!broke.length) return;
-    snapped = new Map([...now].filter(([, at]) => stroke.at - at < FORGET));
-    breaking = [...breaking, ...broke.flatMap((ice) => { const at = shatters(ice, stroke.at); return at === null ? [] : [{ ice, at }]; })];
   }
 
   // The ledges a stroke comes near: most come near none, and cost nothing.
@@ -119,7 +109,7 @@
     return ledgeScene({
       motion(still) {
         reduced = still;
-        laid = ''; ground = BARE; snapped = new Map(); breaking = []; flecks = [];
+        laid = ''; ground = BARE; broken = UNBROKEN; flecks = [];
       },
       measured(measured) { page = measured; },
       frame(time, step) {
@@ -128,13 +118,12 @@
         if (!step) return;
         slump(time);
         shatter(time);
-        const busy = flecks.length || breaking.length || drips.length || [...snapped.values()].some((at) => time - at < FORGET)
-          || stirring(ground, time);
+        const busy = flecks.length || broken.snapped.size || drips.length || stirring(ground, time);
         if (busy) quick = time;
         if (flecks.length && allSpent(flecks, time)) flecks = [];
       },
       stroke(segment: Segment) {
-        breakOff(segment);
+        broken = snap(icicles, floors, broken, segment);
         const near = nearby(segment);
         if (!near.size) return;
         const kick = kicked(ground.snow, near, segment);
@@ -167,7 +156,7 @@
   {#each icicles as ice (ice.key)}
     {@const f = floors.get(ice.floor)}
     {#if f}
-      {@const at = snapped.get(ice.key)}
+      {@const at = broken.snapped.get(ice.key)}
       <g transform="translate({f.left + ice.x} {f.base})">
         <path data-icicle d={spike(ice)} fill="url(#year-ice)" transform={at === undefined ? null : `scale(1 ${regrown(at, quick)})`} />
         {#if at !== undefined}
@@ -179,7 +168,7 @@
   {/each}
   {#each drips as ice (ice.key)}
     {@const f = floors.get(ice.floor)}
-    {@const drop = snapped.has(ice.key) ? null : dropAt(ice, quick)}
+    {@const drop = broken.snapped.has(ice.key) ? null : dropAt(ice, quick)}
     {#if f && drop}<circle class="drop" cx={f.left + ice.x} cy={f.base + drop.y} r={drop.r} opacity={drop.opacity} />{/if}
   {/each}
   <Flecks {flecks} now={quick} />
