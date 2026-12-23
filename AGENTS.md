@@ -431,8 +431,11 @@ internal/
   conditional GET on the stored ETag, so an unchanged database costs a 304
   with an empty body instead of 1.6MB. A refresh parses before it writes and
   swaps in by rename, so a truncated or reshaped download leaves the last good
-  copy intact. Pricing is an enrichment: an absent or stale table costs an
-  estimate, never a review, which is why its doctor check is non-blocking.
+  copy intact. `runServe` opens the one `Cache` and hands it to both the poll
+  and the scheduler: a `Cache` only reads the disk when it is opened, so a
+  second one would price reviews at boot-time rates. Pricing is an enrichment:
+  an absent or stale table costs an estimate, never a review, which is why its
+  doctor check is non-blocking.
 
 - **Two spend figures per review, one rule.** `cost_usd` is what the engine
   reported (claude only); `est_cost_usd` is our valuation of the same run's
