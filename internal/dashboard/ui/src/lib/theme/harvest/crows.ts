@@ -254,6 +254,7 @@ export function stepCrows(g: Crows, field: Field, now: number, dt: number, rand:
 // After a layout change. A standing crow keeps its place while its run is
 // still there with a way out, pulled inside it if it shrank; else it is
 // placed afresh at a feeding spot, or taken away to come back later. A
+// crow crouched to take off keeps its route while that starts at its feet. A
 // flying crow keeps its route while the rest of it is clear; a leaving one
 // otherwise finds a new way out from where it is, an arriving one a new way
 // down to its spot, or turns back; with no way it is taken away.
@@ -270,6 +271,7 @@ const unplaced = (c: Crow) => c.mode === 'away' && c.from === null && c.wait ===
 function keep(c: Crow, others: readonly Crow[], field: Field, now: number, rand: Rand): Crow {
   if (unplaced(c)) return keepUnplaced(c, others, field, now, rand);
   if (c.mode === 'away') return c;
+  if (c.mode === 'takeoff' && c.flight && now < c.flight.start) return keepCrouched(c, c.flight, others, field, now, rand);
   if (c.mode === 'depart' || c.mode === 'takeoff') return keepLeaving(c, field, now, rand);
   if (c.mode === 'arrive') return keepArriving(c, field, now, rand);
   return keepStanding(c, others, field, now, rand);
@@ -278,6 +280,15 @@ function keep(c: Crow, others: readonly Crow[], field: Field, now: number, rand:
 function keepUnplaced(c: Crow, others: readonly Crow[], field: Field, now: number, rand: Rand): Crow {
   const spot = pickSpot(field, claimsOf(others), now, rand);
   return spot ? standing(c.id, spot.floor, spot.x, rand() < 0.5 ? 1 : -1, now, rand) : c;
+}
+
+// Crouched to spring, it still stands on its ledge and goes where that goes,
+// so its route is only any good while it starts at its feet. Else it stands
+// again, and finds another from there.
+function keepCrouched(c: Crow, flight: Flight, others: readonly Crow[], field: Field, now: number, rand: Rand): Crow {
+  const feet = feetAt(field, c);
+  if (feet && apart(feet, flight.curves[0].from) < 1 && field.clear(flight, 'depart')) return c;
+  return keepStanding({ ...standing(c.id, c.floor, c.x, c.dir, now, rand), wait: c.wait, back: c.back, leave: now }, others, field, now, rand);
 }
 
 function keepLeaving(c: Crow, field: Field, now: number, rand: Rand): Crow {

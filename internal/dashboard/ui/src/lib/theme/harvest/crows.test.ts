@@ -5,7 +5,7 @@ import type { Rand } from '../seed';
 import { seeded, spacedAfterRelayout } from '../test-scene';
 import type { Alarm } from './alarm';
 import { peck, type Chaff } from './chaff';
-import { away, comeIn, grounded, standing, WALKER, type Crow } from './crow';
+import { away, comeIn, CROUCH, grounded, standing, takeOff, WALKER, type Crow } from './crow';
 import { AWAY, createCrows, feedingSpots, LOOK_AGAIN, pointOf, reconcileCrows, RESTLESS_AWAY, restingCrows, RETURN_GAP, SPOT_APART, SPOT_GRAIN, STAGGER, stepCrows, type Crows, type Field } from './crows';
 import { card, field, OPEN, PAGE, SHUT, STACKED } from './fixtures';
 import { arrive, flightAt, leave } from './flight';
@@ -270,6 +270,20 @@ describe('the crows', () => {
     expect(rerouted.mode).toBe('depart');
     expect(rerouted.flight).not.toBe(leaving.flight);
     expect(reconcileCrows(g, { ...f, clear: SHUT }, 300, seeded(1)).crows[0].mode).toBe('away');
+  });
+
+  it('leave from where their ledge now is when it moves as they crouch to spring', () => {
+    const f = field();
+    const from = { x: 600, y: 200 };
+    const crouched = takeOff(standing(0, 1, 300, 1, 0, () => 0), leave(from, 1440, OPEN, CROUCH, 200)!, 0);
+    const g: Crows = { crows: [crouched], size: 1, alarm: null, restless: Infinity, landed: -Infinity };
+    expect(pointOf(standing(0, 1, 300, 1, 0, () => 0), PAGE, 0)).toEqual(from);
+    expect(reconcileCrows(g, f, 50, seeded(1)).crows[0]).toBe(crouched);
+    // Every ledge 300px further down the page.
+    const lower: PageMap = { ...PAGE, floors: new Map([...PAGE.floors].map(([id, l]) => [id, { ...l, y: l.y + 300, base: l.base + 300 }])) };
+    const { frames } = run(reconcileCrows(g, field(lower), 50, seeded(1)), field(lower), 50, 600);
+    const flown = frames.flatMap(({ now, group: { crows: [c] } }) => (c.flight && now >= c.flight.start ? [flightAt(c.flight, now).at] : []));
+    expect(Math.hypot(flown[0].x - 600, flown[0].y - 500)).toBeLessThan(10);
   });
 
   it('keep coming in by a clear route through a layout change, else come down from where they are, or turn back', () => {
