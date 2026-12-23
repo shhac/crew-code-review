@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { accentOf, serveTheme } from './seasonal';
+import { accentOf, arrived, serveTheme } from './seasonal';
 
 // The seasonal decorations are drawn OVER the page, so the one property that
 // matters is that they never get between a person and what they clicked.
@@ -114,11 +114,15 @@ test('a roaming spider does not block a click', async ({ page }) => {
 // A label or a placeholder tells a person what to do, so whatever else the
 // spiders cross, they are never in front of a control, and webs hang behind.
 test('no spider or web is ever in front of a button or a box to type in', async ({ browser }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   const visits = [[1440, '/'], [1024, '/'], [1024, '/config'], [1280, '/prompt'], [390, '/history'], [390, '/metrics']] as const;
   const results = await Promise.all(visits.map(async ([width, route]) => {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     await page.goto(`${route}?theme=halloween`);
+    // Until the page has its data a button can still turn up under a spider,
+    // which is then gone in a blink; spiderwalk.test.ts has that.
+    await arrived(page);
+    await page.waitForTimeout(500);
     await expect(page.locator('.crawler').first()).toBeAttached({ timeout: 25_000 });
     const found = await page.evaluate(async () => {
       const covered = new Set<string>();
