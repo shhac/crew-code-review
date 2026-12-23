@@ -4,7 +4,7 @@ import { distance, type Point, type Segment } from '../pointer';
 
 // The scarecrow on the rail's shelf: its arms stir in the wind, and a moving
 // cursor passing near makes it flap them, which scares every crow off the
-// page. Pure timing here; HarvestShelf.svelte draws it and sends the alarm.
+// page. Pure timing here; ScarecrowStand.svelte draws it and sends the alarm.
 
 // A stroke passing this close to the scarecrow's box at rest sets it off.
 export const NEAR = 32;

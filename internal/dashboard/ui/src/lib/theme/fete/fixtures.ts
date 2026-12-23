@@ -10,10 +10,10 @@ import { reconcileWasps, stepWasps } from './wasps';
 export const places: Places = { cake: CAKE, jar: JAR };
 // The stage sits 34px in from the window's left edge (the rail's padding and
 // the stage centred on the shelf), its top 700px down. The rail's air is the
-// shelf's box (200px wide) with the sky above it, up to 240px tall.
+// shelf's box (200px wide), whatever height the window leaves it.
 export const STAGE = { left: 34, top: 700 };
 const railAir = (above: number) => ({ left: 18, top: STAGE.top - above, width: 200, height: above + 72 });
-// Tall: the whole sky. Medium: 54px above the cake's top, as on a 1024x768
+// Tall: as in a 900px window. Medium: 54px above the cake's top, as on a 1024x768
 // window, room for the low orbit only. Short: neither.
 export const TALL = waspAir(railAir(262), STAGE)!;
 export const MEDIUM = waspAir(railAir(54 - CAKE.y), STAGE)!;

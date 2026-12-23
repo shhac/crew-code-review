@@ -119,7 +119,7 @@ describe('foxes together', () => {
         shown.forEach((a, i) => shown.slice(i + 1).forEach((b) => {
           if (a.floor === b.floor) expect(Math.abs(a.x - b.x)).toBeGreaterThanOrEqual(SPACING - 1e-6);
         }));
-        expect(x.foxes.filter((f) => f.mode !== 'asleep').length).toBeLessThanOrEqual(1);
+        expect(x.foxes.filter((f) => !['asleep', 'sit', 'settle'].includes(f.mode)).length).toBeLessThanOrEqual(1);
       }
     }
   });

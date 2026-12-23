@@ -4,7 +4,7 @@ import { pageOf } from '../ledges';
 import { apart } from '../math';
 import type { Cursor, Point } from '../pointer';
 import { between, type Rand } from '../seed';
-import { createFox, fresh, reconcileFox, restingFox, stepFox, type Fox } from './fox';
+import { createFox, fresh, reconcileFox, restingFox, satUp, stepFox, type Fox } from './fox';
 
 // The foxes on the page together: how many to keep, and the rules that keep
 // them apart, on top of each one's night in fox.ts.
@@ -17,16 +17,16 @@ const LOOK_REACH = 220;
 // they were placed), and each one.
 export type Foxes = { target: number; foxes: Fox[] };
 
-// The last of them wakes soon after it is first seen, so a short visit sees
-// one up and about.
-const EARLY = { min: 1800, max: 4000 };
+// The last of them is awake when it is first seen, sat looking about, and
+// soon off, so a short visit sees one up and about.
+const EARLY = { min: 2600, max: 4400 };
 
 // alone: just the one, come as a guest among other animals.
 export function createFoxes(scene: PageMap, now: number, rand: Rand, { alone = false } = {}): Foxes {
   const placed = placeIds<Fox>(alone ? [0] : [0, 1, 2], (others, id) => createFox(scene, now, rand, others, fresh(id)));
   const target = alone ? 1 : troupeSize(placed);
   const foxes = placed.slice(0, target);
-  return { target, foxes: foxes.map((fox, i) => (i === foxes.length - 1 ? { ...fox, until: now + between(rand, EARLY.min, EARLY.max) } : fox)) };
+  return { target, foxes: foxes.map((fox, i) => (i === foxes.length - 1 ? satUp(fox, now, now + between(rand, EARLY.min, EARLY.max)) : fox)) };
 }
 
 // Each kept where it can be (group.ts's regroup), one that must move placed
@@ -56,12 +56,14 @@ export function stepFoxes(group: Foxes, scene: PageMap, now: number, dt: number,
   return { ...group, foxes: inTurn(group.foxes, step, lookUp) };
 }
 
-// Something worth a look: those asleep within sight of it raise their heads.
+// Something worth a look: those asleep or sat within sight of it raise their
+// heads.
+const HEEDFUL: readonly Fox['mode'][] = ['asleep', 'sit'];
 const SIGHT = 700;
 const HEED = 2500;
 export function heed(group: Foxes, scene: PageMap, now: number, point: Point): Foxes {
   return { ...group, foxes: group.foxes.map((fox) => {
-    const at = fox.mode === 'asleep' ? pageOf(scene, fox) : null;
+    const at = HEEDFUL.includes(fox.mode) ? pageOf(scene, fox) : null;
     return at && apart(at, point) <= SIGHT ? { ...fox, look: now + HEED, dir: point.x >= at.x ? 1 : -1 } : fox;
   }) };
 }

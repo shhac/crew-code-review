@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { arrived, coveredBy, coversOf, SETS } from './seasonal';
+import { arrived, COVERS, coveredBy, SETS } from './seasonal';
 
 for (const width of [1440, 390]) {
   test(`shipped Christmas robin stays registered and click-through at ${width}px`, async ({ page }, info) => {
@@ -45,7 +45,7 @@ test('on a crowded phone the snow and the robins keep off the queue and its cont
   await arrived(page);
   await page.waitForTimeout(400);
   const christmas = SETS.find((set) => set.theme === 'christmas')!;
-  expect(await coveredBy(page, christmas, coversOf(christmas))).toEqual([]);
+  expect(await coveredBy(page, christmas, COVERS)).toEqual([]);
 });
 
 test('live data updates preserve breathing and resting pecks in the shipped renderer', async ({ page }) => {
@@ -70,12 +70,12 @@ test('live data updates preserve breathing and resting pecks in the shipped rend
   await expect.poll(bodyTransform).toBe(before);
   await advance(2500);
   const scale = (await bodyTransform())!.match(/scale\(([^ ]+)/)![1];
-  expect(Number(scale)).toBeCloseTo(1.003, 4);
+  expect(Number(scale)).toBeCloseTo(1.0045, 4);
   // New log content changes measured obstacles but leaves the perch safe.
   await page.locator('.terminal').evaluate(el => { const p = document.createElement('p'); p.textContent = 'test log update'; el.append(p); });
   await advance(6000); await advance(6420);
   await expect(rig).toHaveAttribute('data-peck-weight', '1');
-  await expect(rig).toHaveAttribute('data-head-angle', '82');
+  await expect(rig).toHaveAttribute('data-head-angle', '67');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await advance(20000);
   await expect(rig).toHaveAttribute('data-peck-weight', '0');

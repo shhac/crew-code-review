@@ -8,18 +8,24 @@
   import { cueOf, debugOn } from '../cue';
   import { pageAt } from '../ledges';
   import { samePage, type Ledge, type PageMap } from '../floors';
-  import Geometry from '../Geometry.svelte';
-  import { ledgeScene, placeTroupe } from '../layout';
+  import { ledgeScene, placeTroupe, restOf, type About } from '../layout';
   import Rig from '../rig/Rig.svelte';
   import { easeGazes } from '../rig/gaze';
   import { alarm, type Alarm } from './alarm';
-  import { GRAIN_PATH, grainOpacity, peck, reconcileChaff, regrow, type Chaff } from './chaff';
+  import { peck, reconcileChaff, regrow, type Chaff } from './chaff';
+  import ChaffArt from './ChaffArt.svelte';
   import { grounded, type Crow } from './crow';
   import { crowGaze, crowRig } from './crow-rig';
   import { createCrows, feedingSpots, pointOf, reconcileCrows, restingCrows, stepCrows, type Crows, type Field } from './crows';
   import { crowAir, fieldOf, sweep } from './field';
   import { leave } from './flight';
   import { crowView, remembered, type Memory } from './view';
+
+  // How much of it lies about (0 to 1), which of its animals are here, and
+  // what of the page is theirs.
+  export let amount = 1;
+  export let animals: About = 'troupe';
+  export let view: (page: PageMap) => PageMap = (page) => page;
 
   const debug = debugOn();
   // `?theme-cue=scatter` (tests only): the crows are scattered once they
@@ -49,6 +55,8 @@
   // The latest alarm: the scarecrow's, or the cue's.
   const latest = () => (cued && (!heard || cued.at > heard.at) ? cued : heard);
 
+  // A grain fades back in slowly.
+  $: slow = Math.floor(now / 100) * 100;
   $: shown = (group?.crows ?? []).flatMap((c) => {
     const view = crowView(c, page, now, memory.get(c.id) ?? { walked: 0, depth: 1 });
     return view ? [{ c, view }] : [];
@@ -67,7 +75,11 @@
 
   // Leaving reduced motion brings a fresh family; entering it keeps these
   // where they stand.
-  const troupe = placeTroupe<Crows, Field>({ create: createCrows, reconcile: reconcileCrows, resting: restingCrows });
+  const alone = animals === 'alone';
+  const troupe = placeTroupe<Crows, Field>({
+    create: (f, time, rand) => createCrows(f, time, rand, { alone }), reconcile: reconcileCrows,
+    resting: (f, previous) => restingCrows(f, previous, { alone }),
+  });
 
   // Each head turns toward a cursor near enough, eased; flying, it looks
   // ahead.
@@ -80,15 +92,20 @@
     gazes = easeGazes(crows, (c) => c.id, toward, gazes, dt);
   }
 
+  // Doing nothing quick.
+  const RESTING: ReadonlySet<string> = new Set(['away', 'scan', 'wary']);
+
   onMount(() => ledgeScene({
     motion(still) { reduced = still; group = troupe.motion(group, still); },
-    measured(measured, previous, time) {
-      page = measured;
+    measured(measured, _previous, time) {
+      const before = page;
+      page = view(measured);
       floors = measured.floors;
-      chaff = reconcileChaff(floors, measured.obstacles, chaff);
-      field = fieldOf(measured, chaff);
+      chaff = reconcileChaff(floors, measured.obstacles, chaff, amount);
+      if (!animals) return;
+      field = fieldOf(page, chaff);
       const fresh = !group;
-      group = troupe.place(group, field, samePage(measured, previous), time, reduced);
+      group = troupe.place(group, field, samePage(page, before), time, reduced);
       if (fresh) placedAt = time;
     },
     frame(time, step) {
@@ -104,30 +121,19 @@
       chaff = regrow(chaff, floors, group.crows.flatMap((c) => pointOf(c, page, time) ?? []), time);
       memory = remembered(memory, before, group.crows, step.dt, time);
       look(group.crows, step.cursor, step.dt);
+      return restOf(group.crows, RESTING);
     },
     stroke() {},
   }));
 </script>
 
 <div class="seasonal-overlay" aria-hidden="true" data-harvest>
-  <Geometry {floors} />
   <svg width="100%" height="100%">
     {#each [...chaff] as [id, c] (id)}
       {@const f = floors.get(id)}
       {#if f && c.stalks.length + c.grains.length}
         <g transform="translate({f.left} {f.y})" data-chaff>
-          <path class="straw light" d={c.straw[0]} />
-          <path class="straw dark" d={c.straw[1]} />
-          <path class="node" d={c.nodes} />
-          {#each c.grains as g (g.key)}
-            {@const opacity = grainOpacity(g, now, reduced)}
-            {#if opacity > 0}
-              <g class="grain" transform="translate({g.x} {-0.55}) rotate({g.tilt})" {opacity} data-grain>
-                <path class="husk" d={GRAIN_PATH.body} />
-                <path class="crease" d={GRAIN_PATH.crease} />
-              </g>
-            {/if}
-          {/each}
+          <ChaffArt chaff={c} now={slow} {reduced} />
         </g>
       {/if}
     {/each}
@@ -158,11 +164,9 @@
 
 <style>
   svg { position: absolute; inset: 0; }
-  .straw.light { fill: #e9c973; }
-  .straw.dark { fill: #cfa448; }
-  .node { fill: #9c7330; }
-  .husk { fill: #e2a640; }
-  .crease { fill: none; stroke: #8a5a1c; stroke-width: .35; stroke-linecap: round; }
+  /* A black bird on a dark page: the moon catches its edge, all round the
+     whole of it, so no joint inside it is lit. */
+  .seasonal-overlay :global(svg[data-crow]) { filter: drop-shadow(0 0 .7px rgb(150 175 215 / .9)); }
   .spot { fill: none; stroke: #c39be0; stroke-width: 1.5; }
   .spot.hollow { stroke: #ff6b6b; stroke-dasharray: 1 1; }
   .route { fill: none; stroke: #c39be0; stroke-dasharray: 4 3; }

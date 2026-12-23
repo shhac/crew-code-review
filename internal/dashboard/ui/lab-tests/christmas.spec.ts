@@ -61,9 +61,9 @@ for (const width of [1440, 480]) {
     await expect(page.locator('[data-species]')).toHaveCount(1);
     await expect(page.locator('.robin')).toHaveCount(2);
     // The tree and the presents, and nothing at all in a rail too short.
-    await expect(page.locator('.winter-shelf img')).toHaveCount(width > 760 ? 2 : 0);
-    if (width > 760) await expect(page.locator('.winter-shelf')).toBeVisible();
-    else await expect(page.locator('.winter-shelf')).toBeHidden();
+    await expect(page.locator('.year-shelf img')).toHaveCount(width > 760 ? 2 : 0);
+    if (width > 760) await expect(page.locator('.year-shelf')).toBeVisible();
+    else await expect(page.locator('.year-shelf')).toBeHidden();
     const bounds = await page.locator('[data-snow]').evaluateAll((els) => els.map((el) => {
       if (!(el instanceof SVGGraphicsElement)) throw new Error("snow must be SVG geometry");
       const box = el.getBBox();
@@ -118,7 +118,7 @@ test('both live robins use idle, peck, hop and all eight wing profiles, and chan
   expect(await rig.getAttribute('data-head-angle')).not.toBe(await second.locator('[data-layered-robin]').getAttribute('data-head-angle'));
   await advance(4350);
   await expect(rig).toHaveAttribute('data-closed', 'true');
-  await advance(5900);
+  await advance(5150);
   const tail = await rig.locator('[data-part="tail"]').evaluate(el => el.closest('[data-slot]')!.getAttribute('transform'));
   expect(tail).not.toContain('rotate(0 46 65)');
   await advance(6000); await advance(6420);
@@ -127,13 +127,13 @@ test('both live robins use idle, peck, hop and all eight wing profiles, and chan
   await expect(first).toHaveAttribute('data-action', 'hop');
   await advance(11135);
   await expect(rig.locator('[data-part="leg-near-toes"]:not([visibility])')).toBeAttached();
-  await advance(11300);
+  await advance(11450);
   const origin = await first.getAttribute('data-floor');
-  await advance(22300);
+  await advance(22460);
   await expect(first).toHaveAttribute('data-action', 'flight');
   const wingProfiles = new Set<string>();
   const flightFrames: { x: number; y: number; facing: number; rotation: number }[] = [];
-  for (let time = 22500; time < 23300; time += 25) {
+  for (let time = 22660; time < 23460; time += 25) {
     await advance(time);
     flightFrames.push(await first.evaluate(el => {
       if (!(el instanceof HTMLElement)) throw new Error('missing robin');
@@ -198,12 +198,12 @@ test('a cursor chasing a rendered robin triggers flight after two hops', async (
   await chase();
   await expect(bird).toHaveAttribute('data-action', 'hop');
   await leave();
-  await advance(300);
+  await advance(500);
   await advance(2000);
   await chase();
   await expect(bird).toHaveAttribute('data-action', 'hop');
   await leave();
-  await advance(300);
+  await advance(500);
   await advance(2000);
   await chase();
   await expect(bird).toHaveAttribute('data-action', 'flight');
@@ -345,18 +345,16 @@ for (const width of [1440, 480]) {
   });
 }
 
-// Every seasonal shelf must obey the same real rail/identity footer contract.
-// The scene registry says which sets have one, so a month's shelf is held to
-// it as soon as its scene names it.
-test('each theme shelf sits above identity and hides on cramped rails', async ({ page }) => {
+// Every set must obey the same real rail/identity footer contract.
+test('the shelf fills the rail above identity whatever the set, and hides on cramped rails', async ({ page }) => {
+  test.setTimeout(90_000);
   const api: string[] = [];
   await page.route('**/api/**', (route) => { api.push(route.request().url()); return route.abort(); });
   await page.goto('/lab/scene.html');
   const shelved = await page.evaluate(async () => {
-    const registry = '/src/lib/theme/scenes.ts';
-    const { scenes } = await import(registry);
-    const named = await Promise.all(Object.keys(scenes).map(async (name) => ({ name, scene: (await scenes[name]()).default })));
-    return named.filter(({ scene }) => scene.Shelf).map(({ name }) => name);
+    const names = '/src/lib/theme/theme.ts';
+    const { THEMES } = await import(names);
+    return THEMES.filter((name: string) => name !== 'none');
   });
   expect(shelved).toEqual(expect.arrayContaining(['halloween', 'bonfire', 'christmas', 'aurora', 'valentine']));
   for (const theme of shelved) {
@@ -380,11 +378,8 @@ test('each theme shelf sits above identity and hides on cramped rails', async ({
           identityMargin: getComputedStyle(chip).marginTop,
         };
       });
-      // Winter's fills the rail between the nav and identity.
-      const winter = ['christmas', 'aurora', 'valentine'].includes(theme);
       expect(position.aboveIdentity).toBeCloseTo(position.gap, 0);
-      if (winter) expect(position.spaceBelowNav).toBeCloseTo(position.gap, 0);
-      else expect(position.spaceBelowNav).toBeGreaterThan(position.gap + 40);
+      expect(position.spaceBelowNav).toBeCloseTo(position.gap, 0);
       expect(position.identityMargin).toBe('0px');
       for (const viewport of [
         { width: 1440, height: 640 },

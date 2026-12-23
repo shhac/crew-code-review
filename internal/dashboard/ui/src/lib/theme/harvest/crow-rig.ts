@@ -405,7 +405,7 @@ function flying(crow: RigCrow, look: CrowLook): RigPose {
   const level = levelled(crow);
   const body = turnAbout(level - pose.pitch - (crow.climb ?? 0), HIPS);
   const folded = pose.wings.fold > 120;
-  const [far, near] = [FAR_WING.pose(pose.wings, 0, !folded), NEAR_WING.pose(pose.wings, 0, !folded)];
+  const [far, near] = [FAR_WING.pose(pose.wings, !folded), NEAR_WING.pose(pose.wings, !folded)];
   // Pitched up to brake, the long tail is lifted so it stays clear of the
   // ledge, fanned and pressed down a little against the air; the head held
   // level as the body tips forward under it.
@@ -445,10 +445,10 @@ export type Footprint = { width: number; height: number; down?: number };
 export const FOOTPRINTS: Record<CrowPose, Footprint> = {
   stand: { width: 39, height: 27.25 }, walk: { width: 41.5, height: 27 }, sidle: { width: 39, height: 27.25 },
   peck: { width: 41, height: 20 }, alert: { width: 38.5, height: 30 },
-  takeoff: { width: 51, height: 51.5, down: 4.75 }, flap: { width: 50.5, height: 43.5, down: 5.75 }, skim: { width: 46, height: 27 },
-  glide: { width: 46, height: 28.75 }, flare: { width: 45.5, height: 50, down: 3.75 }, settle: { width: 47, height: 48.5, down: 2.75 },
+  takeoff: { width: 53.5, height: 51.5, down: 4.75 }, flap: { width: 54.25, height: 43.5, down: 5.75 }, skim: { width: 46, height: 28.5 },
+  glide: { width: 46, height: 30.5 }, flare: { width: 45.5, height: 50, down: 3.75 }, settle: { width: 47, height: 48.5, down: 2.75 },
 };
 // Taking off, landing and settling low (depth 0), where only a skim fits.
 export const LOW_FOOTPRINTS: Record<'takeoff' | 'flare' | 'settle', Footprint> = {
-  takeoff: { width: 50.5, height: 30.5, down: 1.75 }, flare: { width: 43, height: 27.75, down: 1.5 }, settle: { width: 47, height: 27.75, down: 1.5 },
+  takeoff: { width: 50.5, height: 32.5, down: 1.75 }, flare: { width: 43, height: 30, down: 1.5 }, settle: { width: 47, height: 30, down: 1.5 },
 };

@@ -1,5 +1,9 @@
 # Mad March hares (2026-10-10)
 
+> Since 2026-12-22 March is part of one scene for the whole year
+> ([the year loop](../decisions/2026-12-the-year-loop.md)): its own shelf file is
+> gone, and what it drew lives on in `hares/HareTroupe.svelte`.
+
 **Pins**: written against `ea7e9d5` (the hedgehog's rebuild and the shared
 leg draw order). Code-internal.
 

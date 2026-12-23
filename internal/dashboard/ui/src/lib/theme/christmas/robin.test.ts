@@ -10,14 +10,17 @@ it('samples rest and flight intervals at both bounds', () => {
     expect(b.flightAt).toBe(100 + 12000 + r * 8000);
   }
 });
-it('hops 18–32px in 220–320ms with 6–10px rise and rests after landing', () => {
+it('hops 18–32px in 380–480ms with 6–10px rise and rests after landing', () => {
   const b = createBird(scene, 0, rand);
   expect(advanceBird(b, scene, 10999, rand).action).toBeNull();
   const hop = advanceBird(b, scene, 11000, rand);
-  expect(hop.action).toMatchObject({ kind: 'hop', duration: 270, rise: 8 });
+  expect(hop.action).toMatchObject({ kind: 'hop', duration: 430, rise: 8 });
   expect(hop.action!.to.x - hop.action!.from.x).toBe(25);
-  expect(birdPose(hop, scene, 11135)!.y).toBe(192);
-  expect(advanceBird(hop, scene, 11270, rand).action).toBeNull();
+  // Crouched to spring before it leaves the ledge, down again to take up the landing.
+  expect(birdPose(hop, scene, 11120)!.y).toBe(200);
+  expect(birdPose(hop, scene, 11000 + 430 * 0.52)!.y).toBeCloseTo(192, 5);
+  expect(birdPose(hop, scene, 11330)!).toMatchObject({ x: hop.action!.to.x, y: 200 });
+  expect(advanceBird(hop, scene, 11430, rand).action).toBeNull();
   expect(advanceBird(hop, scene, 1e9, rand).action).toBeNull();
 });
 it('rejects swept-body, text/chart and wing crossings despite safe endpoints', () => {
@@ -37,9 +40,9 @@ it('faces and alerts within 90px, escapes away within 48px and ignores action st
   const escape = advanceBird(alert, scene, 100, rand, cursor(270));
   expect(escape.action!.to.x).toBeLessThan(escape.action!.from.x);
   expect(advanceBird(escape, scene, 200, rand, cursor(240))).toBe(escape);
-  const landed = advanceBird(escape, scene, 370, rand);
-  expect(advanceBird(landed, scene, 400, rand, cursor(240)).action).toBeNull();
-  expect(advanceBird(landed, scene, 2370, rand, cursor(240)).action).not.toBeNull();
+  const landed = advanceBird(escape, scene, 540, rand);
+  expect(advanceBird(landed, scene, 570, rand, cursor(240)).action).toBeNull();
+  expect(advanceBird(landed, scene, 2540, rand, cursor(240)).action).not.toBeNull();
   expect(advanceBird(alert, scene, 3000, rand).alert).toBe(false);
 });
 it('cornered birds fly only after the flight gate, remain still when blocked', () => {
@@ -62,7 +65,7 @@ it.each([0, 1])('pins hop and flight bounds at randomness %s', (r) => {
   const base = createBird(scene, 0, random);
   const b = { ...base, perch: { floor: 1, x: 150, dir: 1 as const } };
   const hop = advanceBird(b, scene, b.restUntil, random);
-  expect(hop.action!.duration).toBe(220 + 100 * r);
+  expect(hop.action!.duration).toBe(380 + 100 * r);
   expect(hop.action!.rise).toBe(6 + 4 * r);
   expect(Math.abs(hop.action!.to.x - hop.action!.from.x)).toBe(18 + 14 * r);
   const flight = advanceBird(base, scene, base.flightAt, random, cursor(140));
@@ -113,21 +116,21 @@ it('uses locally clear heading pockets without covering text or controls', () =>
 
 it('escalates a continuing chase from two evasive hops to flight before the idle flight timer', () => {
   let bird: Bird = { ...createBird(scene, 0, rand), perch: { floor: 1, x: 150, dir: 1 } };
-  for (const time of [100, 2370]) {
+  for (const time of [100, 2540]) {
     const here = birdPose(bird, scene, time)!;
     bird = advanceBird(bird, scene, time, rand, cursor(here.x + 10));
     expect(bird.action?.kind).toBe('hop');
     bird = advanceBird(bird, scene, time + bird.action!.duration, rand);
   }
   expect(bird.escapeHops).toBe(2);
-  const here = birdPose(bird, scene, 4640)!;
-  const flying = advanceBird(bird, scene, 4640, rand, cursor(here.x + 10));
-  expect(4640).toBeLessThan(bird.flightAt);
+  const here = birdPose(bird, scene, 4980)!;
+  const flying = advanceBird(bird, scene, 4980, rand, cursor(here.x + 10));
+  expect(4980).toBeLessThan(bird.flightAt);
   expect(flying.action?.kind).toBe('flight');
   expect(flying.action!.to.x).toBeLessThan(here.x);
   expect(flying.escapeHops).toBe(0);
   expect(advanceBird(bird, scene, 8000, rand).escapeHops).toBe(0);
   // One robin already flying can temporarily block escalation without losing
   // the chase count or making this robin pass through its route.
-  expect(advanceBird(bird, scene, 4640, rand, cursor(here.x + 10), false).action?.kind).toBe('hop');
+  expect(advanceBird(bird, scene, 4980, rand, cursor(here.x + 10), false).action?.kind).toBe('hop');
 });

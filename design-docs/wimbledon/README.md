@@ -1,5 +1,9 @@
 # Summer tennis (2026-10-10)
 
+> Since 2026-12-22 summer tennis is part of one scene for the whole year
+> ([the year loop](../decisions/2026-12-the-year-loop.md)): its own shelf file is
+> gone, and what it drew lives on in `wimbledon/WimbledonLayer.svelte`.
+
 **Status**: built, on the bird and surfaces kits, and switched on for July
 (see "As built" under each section, and "Verification, as built" below).
 

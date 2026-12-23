@@ -6,6 +6,14 @@ import { airOn, dashboard } from './fixtures';
 import { along, flyReach, holdRoute, placeRoute, plan, routeFrom } from './route';
 
 describe('the bees\' routes', () => {
+  it('go down past whatever a theme has standing on a card\'s corner, but not through text there', () => {
+    // Over the strip beside the first card, the way down to the rail.
+    const bank = { left: 246, right: 380, top: 152, bottom: 181 };
+    const down = { left: 250, right: 280, top: 150, bottom: 180 };
+    expect(clear(airOn(dashboard(0, [bank])), down)).toBe(false);
+    expect(clear(airOn(dashboard(0, [{ ...bank, scenery: true }])), down)).toBe(true);
+  });
+
   it('go round the cards, never through a gutter narrower than a bee, clear all the way', () => {
     const air = airOn();
     // From above the first row to the margin below it.

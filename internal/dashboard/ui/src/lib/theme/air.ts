@@ -42,9 +42,11 @@ export const GAP = 4;
 
 // What a flier keeps off of an obstacle: a box it may not meet, or null
 // where there is nothing to keep off (a card too small to have an inside).
-// By default every obstacle widened by GAP.
+// By default every obstacle widened by GAP, and nothing of what a theme
+// itself has standing on a ledge: fliers pass in front of it, or a hawk would
+// never come down the row it is on.
 type KeepOff = (o: Obstacle) => Box | null;
-const gapped: KeepOff = (o) => grow(o, GAP);
+const gapped: KeepOff = (o) => (o.scenery ? null : grow(o, GAP));
 
 // A month whose fliers reach into cards' empty edges, as the ledge animals
 // do: from a card's own edge, `top` px down into it from above, `bottom` px
@@ -54,6 +56,7 @@ const gapped: KeepOff = (o) => grow(o, GAP);
 // with no inside left is null.
 type CardReach = { top?: number; bottom?: number; sides?: number; content?: number };
 export const cardReach = ({ top = -GAP, bottom = -GAP, sides = -GAP, content = GAP }: CardReach = {}): KeepOff => (o) => {
+  if (o.scenery) return null;
   if (!o.block) return grow(o, content);
   const off = { left: o.left + sides, right: o.right - sides, top: o.top + top, bottom: o.bottom - bottom };
   return off.left < off.right && off.top < off.bottom ? off : null;

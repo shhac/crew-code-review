@@ -25,6 +25,7 @@ export const POSES = {
   alert: { width: 23.5, height: 22.25 },
   trot: { width: 45.5, height: 26 },
   bow: { width: 47.5, height: 27.75 },
+  sit: { width: 47.75, height: 26.75 },
   pounce: { width: 48, height: 28.5 },
 } as const;
 type Pose = keyof typeof POSES;
@@ -49,22 +50,29 @@ const MOVING = 120;
 const NEAR = 64;
 const LINGER = 1500;
 const WAKE = 500;
-const STRETCH = 1100;
+export const STRETCH = 1100;
 export const SPEED = 40;
 export const FADE = 14;
 // Settling, it turns about twice.
 const TURN = 300;
 const SETTLE = 3 * TURN;
-const CROUCH = 500;
+export const CROUCH = 650;
 export const LEAP = 600;
 const LEAP_LENGTH = 36;
 const MAX_HOP = 12;
 const MIN_HOP = 4;
 const DIG = 900;
+export const SHAKE = 700;
+// How long sitting down takes, and getting up again; and how long one sits
+// looking about before it curls up, once it has got where it was going.
+export const SIT_DOWN = 420;
+const SITS = { min: 5000, max: 9000 };
+// A cursor lingering by one already awake moves it on sooner.
+const LINGER_AWAKE = 700;
 // Foxes on one ledge lie at least this far apart, centre to centre.
 const SPACING = 120;
 
-export type Mode = 'asleep' | 'waking' | 'stretch' | 'trot' | 'exit' | 'away' | 'enter' | 'settle' | 'crouch' | 'leap' | 'dig';
+export type Mode = 'asleep' | 'waking' | 'stretch' | 'trot' | 'exit' | 'away' | 'enter' | 'settle' | 'crouch' | 'leap' | 'dig' | 'shake' | 'sit';
 // Where a fox changing ledge is going: the end of the ledge it trots in from,
 // and where it will lie down.
 export type { Trip };
@@ -81,6 +89,8 @@ export type Fox = {
   x: number;
   dir: 1 | -1;
   mode: Mode;
+  // When it took up what it is doing now.
+  since: number;
   // When the current timed mode ends; asleep, when it wakes on its own.
   until: number;
   // Where a trot or a leap ends, and where a leap or an entry began.
@@ -95,6 +105,8 @@ export type Fox = {
   near: number | null;
   // Whether this waking was the cursor's doing.
   startled: boolean;
+  // Sat down to curl up where it is, not to be off again.
+  drowsy: boolean;
 };
 // Where it lies or trots, its whole body stays on the clear run, not just
 // its middle, and it keeps SPACING from the other foxes.
@@ -107,7 +119,7 @@ type Self = Pick<Fox, 'id' | 'seed' | 'walked'>;
 export const fresh = (id: number): Self => ({ id, seed: id + 1, walked: 0 });
 
 function asleepAt(self: Self, floor: number, x: number, now: number, restless: number, dir: 1 | -1 = 1): Fox {
-  return { ...self, look: 0, floor, x, dir, mode: 'asleep', until: now + restless, target: x, from: x, hop: 0, trip: null, ear: 0, earRest: 0, near: null, startled: false };
+  return { ...self, look: 0, floor, x, dir, mode: 'asleep', since: now, until: now + restless, target: x, from: x, hop: 0, trip: null, ear: 0, earRest: 0, near: null, startled: false, drowsy: false };
 }
 
 // Where the other foxes are, or are going: on the ledge they are on, where a
@@ -190,7 +202,8 @@ export function poseOf(fox: Pick<Fox, 'mode' | 'ear' | 'look'>, now: number): Po
     case 'asleep': return fox.ear > now || fox.look > now ? 'alert' : 'curled';
     case 'waking': return 'alert';
     case 'stretch': case 'crouch': return 'bow';
-    case 'leap': case 'dig': return 'pounce';
+    case 'leap': case 'dig': case 'shake': return 'pounce';
+    case 'sit': return 'sit';
     default: return 'trot';
   }
 }
@@ -246,6 +259,11 @@ const waysOn = (fox: Fox, scene: PageMap, rand: Rand, taken: readonly Claim[]): 
 
 const settle = (fox: Fox, now: number): Fox => ({ ...fox, mode: 'settle', until: now + SETTLE, trip: null });
 
+// Sat up looking about before it curls up; or, already up when it is first
+// seen, until it is off somewhere.
+const sit = (fox: Fox, now: number, rand: Rand): Fox => ({ ...fox, mode: 'sit', until: now + between(rand, SITS.min, SITS.max), trip: null, near: null, startled: false, drowsy: true });
+export const satUp = (fox: Fox, now: number, until: number): Fox => ({ ...fox, mode: 'sit', since: now - SIT_DOWN, until, drowsy: false });
+
 function wake(fox: Fox, now: number, startled: boolean): Fox {
   return { ...fox, mode: 'waking', until: now + WAKE, startled, near: null, ear: 0 };
 }
@@ -269,13 +287,22 @@ function rise(fox: Fox, f: Ledge, scene: PageMap, now: number, taken: readonly C
   return leap && { ...fox, mode: 'crouch', until: now + CROUCH, target: leap.target, hop: leap.hop, dir: sign(leap.target - fox.x) };
 }
 
-// Whether a fox is up and about: anything but asleep where it lies.
-const up = (fox: Fox) => fox.mode !== 'asleep';
+// Whether a fox is up and about: anything but asleep, sat or lying down where
+// it is; one getting up to be off already is.
+const up = (now: number) => (fox: Fox) => {
+  if (fox.mode === 'sit') return (fox.startled || !fox.drowsy) && fox.until - now <= SIT_DOWN;
+  return fox.mode !== 'asleep' && fox.mode !== 'settle';
+};
 
 // One step of a fox's night, given the other foxes. dt is in milliseconds.
 // While another is up, it sleeps on: a cursor lingering by it only makes it
 // look up, and waking on its own waits a while.
 export function stepFox(fox: Fox, scene: PageMap, now: number, dt: number, rand: Rand, cursor: Cursor | null, others: readonly Fox[] = []): Fox {
+  const next = stepped(fox, scene, now, dt, rand, cursor, others);
+  return next.mode === fox.mode ? next : { ...next, since: now };
+}
+
+function stepped(fox: Fox, scene: PageMap, now: number, dt: number, rand: Rand, cursor: Cursor | null, others: readonly Fox[]): Fox {
   const taken = claims(others);
   if (fox.mode === 'away') return now < fox.until ? fox : arrive(fox, scene, now, rand, others);
   const f = scene.floors.get(fox.floor);
@@ -283,7 +310,7 @@ export function stepFox(fox: Fox, scene: PageMap, now: number, dt: number, rand:
   switch (fox.mode) {
     case 'asleep': {
       const next = notice(fox, f, now, cursor);
-      const busy = others.some(up);
+      const busy = others.some(up(now));
       const lingered = next.near !== null && now - next.near >= LINGER;
       if (lingered) return busy ? { ...next, look: now + 300 } : wake(next, now, true);
       if (now < fox.until) return next;
@@ -301,11 +328,23 @@ export function stepFox(fox: Fox, scene: PageMap, now: number, dt: number, rand:
       return { ...fox, x: fox.from + (fox.target - fox.from) * leapt(fox, now) };
     }
     case 'dig':
-      return now < fox.until ? fox : settle(fox, now);
+      return now < fox.until ? fox : { ...fox, mode: 'shake', until: now + SHAKE };
+    case 'shake':
+      return now < fox.until ? fox : sit(fox, now, rand);
+    case 'sit': {
+      const next = notice(fox, f, now, cursor);
+      const lingered = next.near !== null && now - next.near >= LINGER_AWAKE;
+      // Still sat until it starts to get up, it waits its turn to be off.
+      if (now < fox.until - SIT_DOWN) return lingered && !others.some(up(now)) ? { ...next, until: now + SIT_DOWN, startled: true } : next;
+      if (now < fox.until) return fox.drowsy || fox.startled || !others.some(up(now)) ? next : { ...next, until: now + between(rand, 2000, 4000) };
+      if (fox.startled) return depart(fox, scene, now, rand, cursor, taken);
+      if (fox.drowsy) return settle(fox, now);
+      return rise(fox, f, scene, now, taken) ?? depart(fox, scene, now, rand, cursor, taken);
+    }
     case 'trot':
     case 'enter': {
       const moved = walk(fox, dt);
-      return moved.x === fox.target ? settle(moved, now) : moved;
+      return moved.x === fox.target ? sit(moved, now, rand) : moved;
     }
     case 'exit': {
       const moved = walk(fox, dt);

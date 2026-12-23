@@ -66,12 +66,18 @@ function reachLeft(f: Ledge, scene: PageMap, hi: number): number {
   return hi - STEP * (free === -1 ? steps.length : free);
 }
 
+// Where a ledge ends for the woodpile: short of whatever stands at its right.
+function endOf(f: Ledge, scene: PageMap): number {
+  const standing = scene.obstacles.filter((o) => o.scenery && o.top < f.y && o.bottom > f.y - HEADROOM && o.left > (f.left + f.right) / 2 && o.left < f.right);
+  return Math.min(f.right, ...standing.map((o) => o.left)) - f.left;
+}
+
 // The woodpile goes near the right end, opening to the left; the hedgehog's
 // range runs leftwards from it to the first thing in the way. A new home must
 // be in view; an existing one is kept while its card scrolls away, so the
 // pile never jumps to another card.
 function homeOn(id: number, f: Ledge, scene: PageMap, fresh = true): Home | null {
-  const width = f.right - f.left;
+  const width = endOf(f, scene);
   if (width < MIN_WIDTH || f.headroom + REACH < HEADROOM) return null;
   if (fresh && !inView(f, scene)) return null;
   const pile = width - INSET - PILE.width / 2;

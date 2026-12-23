@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { coveredContent } from './content';
 import { arrived, CATCH_UP } from './seasonal';
 
-// Winter's middle of February: cupids hovering in the page's open air that shoot at a still
-// cursor. What every set keeps is seasonal.spec.ts's; this is Valentine's
+// The middle of February: cupids hovering in the page's open air that shoot
+// at a still cursor. What every set keeps is seasonal.spec.ts's; this is Valentine's
 // own. Flits, dodges and the airspace rules over long runs are timed and
 // random, so the models' unit tests cover those; this checks the page as a
 // browser lays it out.

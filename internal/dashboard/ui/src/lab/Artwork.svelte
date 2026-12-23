@@ -4,7 +4,7 @@
   import pumpkins from '../lib/theme/halloween/pumpkins.webp';
   import candles from '../lib/theme/halloween/candles.webp';
   import spider from '../lib/theme/halloween/spider-body.webp';
-  import HalloweenShelf from '../lib/theme/halloween/HalloweenShelf.svelte';
+  import Pumpkins from '../lib/theme/halloween/Pumpkins.svelte';
 
   const poses = ['perch', 'alert', 'flight'] as const;
   const backgrounds = ['dark', 'white', 'checker'] as const;
@@ -18,7 +18,7 @@
       <section class={background} aria-label="{background}, {zoom}×">
         <h2>{background}, {zoom}×</h2>
         <div class="shelf-comparison" style="height: {105 * zoom}px; grid-template-columns: {192 * zoom}px">
-          <div style="transform: scale({zoom}); transform-origin: 0 0"><HalloweenShelf /></div>
+          <div style="transform: scale({zoom}); transform-origin: 0 0"><Pumpkins /></div>
         </div>
         <div class="comparison">
           <div>

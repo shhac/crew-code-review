@@ -12,9 +12,9 @@
   $: paths = draw(samples, now, feet, reduced);
 </script>
 
-<path data-snow={id} d={paths.cover} fill="url(#winter-snow)" />
+<path data-snow={id} d={paths.cover} fill="url(#year-snow)" />
 <path class="shadow" d={paths.shadow} />
 
 <style>
-  .shadow { fill: #8fa9b8; }
+  .shadow { fill: #7d9cc4; }
 </style>

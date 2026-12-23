@@ -1,7 +1,7 @@
 import type { Point } from '../pointer';
 import { beatsFor, flexion, flightAt, flightLift, gaitPhase, onSoles, restingFeet, stepping, type Gait, type Landings, type Step } from '../rig/gait';
 import { gazeFrom } from '../rig/gaze';
-import { blinking, breath } from '../rig/life';
+import { blinking, breath, glancing } from '../rig/life';
 import { lidLayers, turnAbout, type Foot, type Frame, type Fur, type LimbArt, type RigPose, type Turn } from '../rig/rig';
 import { compose } from '../rig/skeleton/compose';
 import { head, MAMMAL, picture, spine, tetrapod, type HingedArtLeg } from '../rig/skeleton/tetrapod';
@@ -134,7 +134,9 @@ export const BOUND: Gait = { stride: 13, lift: 3.5, stance: 0.27, beats: beatsFo
 // How high the body flies in a bound's longest flight.
 const FLIGHT = 1.5;
 // Running, the body is carried lower than standing, its legs more bent.
-const CROUCH = 3;
+const CROUCH = 1.9;
+// Flying between ledges, it is stretched out low, its back near level.
+const LEAP_LOW = 2.9;
 
 // How far the head turns toward a cursor, and from how far it notices one.
 const LOOK = 14;
@@ -198,6 +200,8 @@ const FIST = 75;
 
 // How far through its tuck a hind foot folds in a lope's low swing.
 const LOPE_TUCK = 0.6;
+// How long after its head its ears go round (ms).
+const EARS_AFTER = 260;
 
 // Flying between ledges, the hind legs stream out behind, the hock opened
 // so the long foot runs on near in line with the shank, its toes trailing
@@ -213,14 +217,20 @@ function stance(hare: RigHare, look: HareLook): Stance {
   const walked = hare.walked / SCALE;
   switch (hare.pose) {
     case 'graze': {
-      // Low on its folded hind legs, nose to the grass, its jaw working.
+      // Low on its folded hind legs, nose to the grass, its jaw working;
+      // now and then it lifts its head to look, chewing still.
       const chew = 1.5 * Math.sin(look.now / 140);
-      return still(turnAbout(12, HIPS, 0, 2.2), 48 + chew, -26 + flick(hare.seed, look.now), onSoles(LEGS, 1), planted(1.2, 2.6));
+      const wary = look.still ? 0 : Math.max(0, glancing(hare.seed, look.now) - 0.35) / 0.65;
+      return still(turnAbout(12 - 5 * wary, HIPS, 0, 2.2), 48 - 26 * wary + chew, -26 - 6 * wary + flick(hare.seed, look.now), onSoles(LEGS, 1), planted(1.2, 2.6));
     }
-    case 'sit':
+    case 'sit': {
       // Up on its haunches, the long hind feet flat. Keep the shoulders
-      // low enough for the forelegs to reach without stretching a bone.
-      return still(turnAbout(-23, HIPS, -0.82, 3), 19 + look.gaze, -6 - look.gaze, onSoles(LEGS, 1), planted(0.3, 3.2));
+      // low enough for the forelegs to reach without stretching a bone. It
+      // looks about, its ears going round after its head does.
+      const about = look.still ? 0 : look.gaze || -7 * glancing(hare.seed, look.now);
+      const after = look.still ? 0 : -7 * glancing(hare.seed, look.now - EARS_AFTER);
+      return still(turnAbout(-23, HIPS, -0.82, 3), 19 + about, -6 - about + (look.gaze ? 0 : after) + flick(hare.seed, look.now), onSoles(LEGS, 1), planted(0.3, 3.2));
+    }
     case 'alert':
       // Crouched low and still, ears up, head toward what it heard.
       return still(turnAbout(-4, HIPS, 0, 5), -4 + look.gaze, -22 - look.gaze, onSoles(LEGS, 1), planted(1.6, 2.4));
@@ -251,11 +261,11 @@ function stance(hare: RigHare, look: HareLook): Stance {
       // comes to land, forelegs reaching and hind legs trailing.
       const t = hare.leapt ?? 0.5;
       const reach = (h: Point, i: number): Point => (LEGS[i].fore
-        ? { x: h.x + 4.5 - 2 * t, y: h.y + 4.6 - 1.2 * t }
+        ? { x: h.x + 3.8 + 0.9 * t, y: h.y + 3.9 - 0.7 * t }
         : { x: h.x - 8.5 + 5 * t, y: h.y + 3.5 - t });
       // Both pairs free: the hind feet trailing, the forepaws reaching.
       const held = (leg: HingedArtLeg): Held => (leg.fore ? { contact: 0, fold: -0.2, digits: REACHING_TOES } : { contact: 0, fold: TRAILING_FOLD, digits: TRAILING_TOES });
-      return { body: turnAbout(-8 + 16 * t, HIPS, 0, CROUCH - 0.1), head: 6 - 10 * t, ears: -88, legs: LEGS, feet: (hips) => hips.map(reach), steps: [], held };
+      return { body: turnAbout(-8 + 14 * t, HIPS, 0, LEAP_LOW), head: 6 - 9 * t, ears: -88, legs: LEGS, feet: (hips) => hips.map(reach), steps: [], held };
     }
     case 'box': {
       // Reared up on the long hind feet, forepaws striking in turn.

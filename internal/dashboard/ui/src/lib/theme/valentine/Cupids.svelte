@@ -8,13 +8,14 @@
   import { debugOn } from '../cue';
   import { samePage, type Ledge, type PageMap } from '../floors';
   import { onInterest } from '../interest';
-  import { ledgeScene, placeTroupe } from '../layout';
+  import { ledgeScene, placeTroupe, restOf } from '../layout';
   import { strokeSpeed } from '../pointer';
   import Rig from '../rig/Rig.svelte';
   import { between } from '../seed';
   import ArrowArt from './ArrowArt.svelte';
   import { HEART_PATH, hearts, opacity, STUCK_LENGTH, wobble } from './arrows';
   import { footprintOf } from './cupid';
+  import { lookOf } from './cupid-looks';
   import { cupidRig } from './cupid-rig';
   import { arrowAt, call, createCupids, dash, reconcileCupids, restingCupids, stepCupids, views, type Cupids } from './cupids';
   import { SPOT } from './footprints';
@@ -38,6 +39,9 @@
   // ones' spots.
   const troupe = placeTroupe({ create: createCupids, reconcile: reconcileCupids, resting: restingCupids });
 
+  // Doing nothing quick.
+  const RESTING: ReadonlySet<string> = new Set(['hover']);
+
   onMount(() => {
     // The first arrow soon enough for someone only looking in to see it.
     let opening = performance.now() + between(Math.random, 2000, 4000);
@@ -54,10 +58,12 @@
         now = time;
         if (!step || !air || !group) return;
         group = stepCupids(group, air, time, step.dt, Math.random, step.cursor);
-        if (time < opening) return;
-        opening = Infinity;
-        const first = views(group, page, time)[0];
-        if (first) group = call(group, air, time, first.view);
+        if (time >= opening) {
+          opening = Infinity;
+          const first = views(group, page, time)[0];
+          if (first) group = call(group, air, time, first.view);
+        }
+        return group.flying || group.bursts.length ? 0 : restOf(group.cupids, RESTING);
       },
       stroke(segment) {
         const speed = strokeSpeed(segment, lastStroke.at);
@@ -98,7 +104,7 @@
 </svg>
 {#each shown as { c, view } (c.id)}
   <Rig
-    pose={cupidRig({ pose: view.pose, seed: c.seed, beat: c.beat, progress: view.progress, aim: c.target?.aim ?? 0, speed: view.speed, accel: view.accel, gaze: c.gaze }, { now, still: reduced })}
+    pose={cupidRig({ pose: view.pose, seed: c.seed, beat: c.beat, progress: view.progress, aim: c.target?.aim ?? 0, speed: view.speed, accel: view.accel, gaze: c.gaze, look: lookOf(c.id) }, { now, still: reduced })}
     x={view.x} y={view.y} dir={view.dir} opacity={view.opacity} data-cupid={c.mode} data-pose={view.pose} data-id={c.id}
   />
 {/each}

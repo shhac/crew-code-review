@@ -2,16 +2,21 @@
   // The fête's bunting over the page: pennants on a tape, festooned under
   // page headings' rules and strung across the gutters between cards side
   // by side, only where the gap between the ledges is free. It flutters in a
-  // breeze and swings where a cursor brushes it. The wasps are the shelf's;
-  // nothing else of June is on the page. The layer takes no pointer events.
+  // breeze and swings where a cursor brushes it. The layer takes no pointer events.
   import { onMount } from 'svelte';
-  import type { Ledge } from '../floors';
-  import Geometry from '../Geometry.svelte';
   import { gapDepth, measureGaps } from '../gaps';
   import { ledgeScene } from '../layout';
+  import { hash } from '../seed';
   import { brush, COLOURS, drawSwag, EDGES, hangAll, keepSwings, TAPE, type Swag, type Swing } from './bunting';
 
-  let floors: ReadonlyMap<number, Ledge> = new Map();
+  // How much of it is up, 0 none to 1 all.
+  export let amount = 1;
+  const isUp = (_: Swag, i: number) => amount >= 1 || hash(i * 7 + 3) < amount;
+
+  // It only stirs, until a cursor brushes it.
+  const BREEZE = 60;
+  const SWINGS = 5000;
+
   let swags: Swag[] = [];
   let swings: ReadonlyMap<string, Swing> = new Map();
   let now = 0;
@@ -24,11 +29,13 @@
   onMount(() => ledgeScene({
     motion(still) { reduced = still; if (still) swings = new Map(); },
     measured(page) {
-      floors = page.floors;
-      swags = hangAll(measureGaps(page).map((gap) => ({ gap, depth: (x0: number, x1: number) => gapDepth(gap, page.obstacles, x0 - gap.from.x, x1 - gap.from.x) })));
+      swags = hangAll(measureGaps(page).map((gap) => ({ gap, depth: (x0: number, x1: number) => gapDepth(gap, page.obstacles, x0 - gap.from.x, x1 - gap.from.x) }))).filter(isUp);
       swings = keepSwings(swags, swings);
     },
-    frame(time) { now = time; },
+    frame(time) {
+      now = time;
+      return swings.size && time - lastStroke < SWINGS ? 0 : BREEZE;
+    },
     stroke(segment) {
       const speed = (Math.hypot(segment.to.x - segment.from.x, segment.to.y - segment.from.y) * 1000) / Math.max(1, segment.at - lastStroke);
       lastStroke = segment.at;
@@ -38,7 +45,6 @@
 </script>
 
 <div class="seasonal-overlay" aria-hidden="true" data-fete>
-  <Geometry {floors} />
   <svg width="100%" height="100%">
     {#each drawn as d (d.id)}
       <g data-bunting={d.id}>

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { arrived } from './seasonal';
 
-// Winter's January: the northern lights in the rail's sky, and frost plus
+// January: the northern lights in the rail's sky, and frost plus
 // sleeping Arctic foxes on the page's ledges. What
 // every set keeps (palette, inert overlay, counts, content clear, a still
 // scene) is seasonal.spec.ts's; this is the aurora's own. The foxes' longer
@@ -9,15 +9,13 @@ import { arrived } from './seasonal';
 // random, and how their legs and heads move is drawing, so those are
 // covered by the model's and the rig's unit tests and the lab instead.
 
-test('the foxes start the night asleep, curled up, and one is soon awake', async ({ page }) => {
-  // The first of them up as late as it can be, so the look at all of them
-  // asleep comes well before.
+test('the foxes start the night curled up asleep but for one, sat looking about', async ({ page }) => {
   await page.addInitScript(() => { Math.random = () => 0.95; });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?theme=aurora');
   await expect.poll(() => page.locator('[data-fox]').count()).toBeGreaterThanOrEqual(2);
-  expect(new Set(await page.locator('[data-fox]').evaluateAll((els) => els.map((el) => el.getAttribute('data-fox'))))).toEqual(new Set(['asleep']));
-  await expect(page.locator('[data-fox]:not([data-fox="asleep"])')).toHaveCount(1, { timeout: 10_000 });
+  await expect(page.locator('[data-fox="asleep"]').first()).toBeAttached();
+  await expect(page.locator('[data-fox]:not([data-fox="asleep"])')).toHaveCount(1);
 });
 
 test('the fox twitches an ear at a passing cursor, and wakes when it lingers', async ({ page }) => {
@@ -41,8 +39,7 @@ test('the fox twitches an ear at a passing cursor, and wakes when it lingers', a
 test('the aurora stays inside the rail, between the nav and the card at its foot', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?theme=aurora');
-  const lights = page.locator('.winter-shelf [data-aurora]');
-  await expect(lights.locator('> g')).toHaveCount(3);
+  const lights = page.locator('.year-shelf [data-aurora]');
   // Polled: the viewer chip fills in after the page loads and lifts the
   // shelf, and the sky is remeasured on the next frame.
   await expect.poll(() => lights.evaluate((el) => {
@@ -58,17 +55,17 @@ test('reduced motion stills the sky and the frost', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?theme=aurora');
-  const lights = page.locator('.winter-shelf [data-aurora]');
-  await expect(lights.locator('> g')).toHaveCount(3);
+  const lights = page.locator('.year-shelf [data-aurora]');
   // The nav gains a link once the config arrives, which moves the sky, and
   // the page's data lays it out again; a still scene is redrawn for each,
   // so it is compared once both have arrived.
   await arrived(page);
   await page.waitForTimeout(500);
-  const sky = () => lights.innerHTML();
+  const sky = () => lights.evaluate((el) => (el instanceof HTMLCanvasElement ? el.toDataURL() : ''));
   const before = await sky();
-  expect(await page.locator('.winter-shelf .star').first().evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
-  await expect(page.locator('[data-species] .glint')).toHaveCount(0);
+  expect(before.length).toBeGreaterThan(1000);
+  expect(await page.locator('.year-shelf .star').first().evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
+  await expect(page.locator('[data-ground] .glint')).toHaveCount(0);
   await page.waitForTimeout(2500);
   expect(await sky()).toEqual(before);
 });
@@ -77,5 +74,5 @@ test('a phone draws no sky at all', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('/metrics?theme=aurora');
   await expect(page.locator('[data-species]')).toBeAttached();
-  await expect(page.locator('.winter-shelf .sky')).toHaveCount(0);
+  await expect(page.locator('.year-shelf .sky')).toHaveCount(0);
 });

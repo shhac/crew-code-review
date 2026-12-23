@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { rimeOn } from './aurora/frost';
 import { snowPath, snowProfile } from './christmas/snow';
-import { dropAt, roundedBox, steepTo } from './corners';
+import { dropAt, steepTo } from './corners';
 import type { Ledge } from './floors';
 
 const ledge = (round?: number): Ledge => ({ left: 100, right: 500, y: 200, base: 400, room: 60, headroom: Infinity, kind: 'card', round });
@@ -31,10 +31,5 @@ describe("a card's corners", () => {
   it.each(RADII)('have frost that goes round them at %ipx', (round) => {
     const rim = rimeOn(3, ledge(round), []).d.split('M')[1];
     for (const [, x, y] of rim.matchAll(/([\d.]+) (-?[\d.]+)/g)) expect(Number(y)).toBeCloseTo(dropAt(ledge(round), Number(x)) - 0.5, 1);
-  });
-
-  it('are drawn whole, however round', () => {
-    expect(roundedBox({ left: 0, right: 40, round: 0 }, 0, 20)).toContain('H40');
-    expect(roundedBox({ left: 0, right: 40, round: 99 }, 0, 20)).toContain('A10 10');
   });
 });

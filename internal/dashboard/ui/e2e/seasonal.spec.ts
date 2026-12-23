@@ -1,23 +1,23 @@
 import { expect, test } from '@playwright/test';
 import {
-  CATCH_UP, ROOMY, ROUTES, SETS, WIDTHS, accentOf, animals, catching, coveredBy, coversOf, framesCoveredBy, knownAt, landsOnDecoration,
+  CATCH_UP, COVERS, DAYS, ROOMY, ROUTES, SETS, SHELF, WIDTHS, accentOf, animals, catching, coveredBy, decorations, framesCoveredBy, knownAt, landsOnDecoration,
   modesOf, present, queryOf, sceneOf, seedRandom, serveTheme, settled, titleOf, watchCovered, type Width,
 } from './seasonal';
 
 // The overlay contract, run for every seasonal set with animals (see
 // seasonal.ts). Each set's own spec covers only its own behaviour.
 
-for (const set of SETS) {
+for (const set of [...SETS, ...DAYS]) {
   test.describe(titleOf(set), () => {
     test('the daemon-resolved set decorates the page and takes its palette', async ({ page }) => {
       await serveTheme(page, set.theme, set.day);
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto('/');
       await expect(page.locator(set.overlay)).toBeAttached();
-      await expect(page.locator(set.shelf)).toBeVisible();
+      await expect(page.locator(SHELF)).toBeVisible();
       await expect(page.locator('html')).toHaveAttribute('data-theme', set.theme);
-      expect(await accentOf(page)).toBe(set.accent);
-      await expect(page.locator(`${set.overlay} ${set.decoration}`).first()).toBeAttached();
+      if (set.accent) expect(await accentOf(page)).toBe(set.accent);
+      await expect(decorations(page, set).first()).toBeAttached();
     });
 
     test('nothing takes pointer events, it all sits below dialogs, and it is hidden from assistive tech', async ({ page }) => {
@@ -31,7 +31,7 @@ for (const set of SETS) {
       // The modal sits at 50.
       expect(Number(await page.locator(set.overlay).evaluate((el) => getComputedStyle(el).zIndex))).toBeLessThan(50);
       await expect(page.locator(set.overlay)).toHaveAttribute('aria-hidden', 'true');
-      await expect(page.locator(set.shelf)).toHaveAttribute('aria-hidden', 'true');
+      await expect(page.locator(SHELF)).toHaveAttribute('aria-hidden', 'true');
     });
 
     for (const width of WIDTHS) {
@@ -47,14 +47,14 @@ for (const set of SETS) {
           await page.goto(`${route}?${queryOf(set)}`);
           await expect(page.locator(set.overlay)).toBeAttached();
           if (ROOMY.includes(route)) {
-            await expect(page.locator(set.shelf)).toBeVisible({ visible: width !== 390 });
+            await expect(page.locator(SHELF)).toBeVisible({ visible: width !== 390 });
             await expect.poll(() => animals(page, set).count(), { message: route, timeout: 20_000 }).toBeGreaterThanOrEqual(set.min[width]);
             if (set.none?.includes(width)) {
               await settled(page, set);
               expect(await animals(page, set).count(), `${route}: none at ${width}px`).toBe(0);
             }
           }
-          const looks = coversOf(set).filter((what) => !knownAt(set.theme, width, what).some((k) => k.route === route));
+          const looks = COVERS.filter((what) => !knownAt(set.theme, width, what).some((k) => k.route === route));
           if (!looks.length) continue;
           await settled(page, set);
           await page.waitForTimeout(CATCH_UP);
@@ -62,7 +62,7 @@ for (const set of SETS) {
         }
       });
 
-      for (const what of coversOf(set)) {
+      for (const what of COVERS) {
         for (const k of knownAt(set.theme, width, what)) {
           test(`at ${width}px on ${k.route} its ${what} cover content (known bug: ${k.bug})`, async ({ page }) => {
             test.fail();
@@ -129,7 +129,7 @@ for (const set of SETS) {
         await expect.poll(() => animals(page, set).count(), { message: step.name, timeout: 20_000 }).toBeGreaterThanOrEqual(set.min[step.width]);
         await page.waitForTimeout(Math.max(set.settle, CATCH_UP));
         if (set.none?.includes(step.width)) expect(await animals(page, set).count(), `${step.name}: none at ${step.width}px`).toBe(0);
-        const looks = coversOf(set).filter((what) => !knownAt(set.theme, step.width, what).some((k) => k.route === step.route));
+        const looks = COVERS.filter((what) => !knownAt(set.theme, step.width, what).some((k) => k.route === step.route));
         const look = () => coveredBy(page, set, looks);
         expect(await watchCovered(page, look), step.name).toEqual([]);
       }
@@ -147,7 +147,7 @@ for (const set of SETS) {
         // step over, and the cue comes only once.
         await page.waitForFunction((flying) => !!document.querySelector(flying), `${set.home ?? set.overlay} ${cue.flying}`, { polling: 'raf', timeout: 20_000 });
         await page.setViewportSize({ width: 1024, height: 800 });
-        const looks = coversOf(set).filter((what) => !knownAt(set.theme, 1024, what).some((k) => k.route === '/'));
+        const looks = COVERS.filter((what) => !knownAt(set.theme, 1024, what).some((k) => k.route === '/'));
         expect((await framesCoveredBy(page, set, looks, 4000)).covered).toEqual([]);
         await expect.poll(() => present(page, set).count(), { timeout: 30_000 }).toBeGreaterThanOrEqual(cue.back ?? set.min[1024]);
       });

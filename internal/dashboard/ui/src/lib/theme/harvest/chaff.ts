@@ -119,10 +119,13 @@ export function chaffOn(id: number, f: Ledge, obstacles: readonly Obstacle[]): C
 }
 
 // The chaff on every ledge, each grain keeping whether it has been eaten;
-// capped at MAX_STALKS stalks and MAX_GRAINS grains in all.
-export function reconcileChaff(floors: ReadonlyMap<number, Ledge>, obstacles: readonly Obstacle[], old: ReadonlyMap<number, Chaff> = new Map()): Map<number, Chaff> {
+// capped at MAX_STALKS stalks and MAX_GRAINS grains in all. amount: how much
+// of it has been dropped yet, 0 none to 1 all.
+export function reconcileChaff(floors: ReadonlyMap<number, Ledge>, obstacles: readonly Obstacle[], old: ReadonlyMap<number, Chaff> = new Map(), amount = 1): Map<number, Chaff> {
+  const lies = (d: { x: number }) => amount >= 1 || hash(d.x * 7.3) < amount;
   const fresh = [...floors].map(([id, f]) => {
-    const chaff = chaffOn(id, f, obstacles);
+    const all = chaffOn(id, f, obstacles);
+    const chaff = { ...all, stalks: all.stalks.filter(lies), grains: all.grains.filter(lies) };
     return [id, { ...chaff, grains: keepByKey(old.get(id)?.grains, chaff.grains) }] as const;
   });
   const keptStalks = shareOut(fresh.map(([, c]) => c.stalks), MAX_STALKS);

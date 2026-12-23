@@ -16,10 +16,3 @@ export function dropAt({ left, right, round = 0 }: Edge, x: number): number {
 // How far in from each end the surface is level enough to hold anything: past
 // half way round the corner.
 export const steepTo = ({ round = 0 }: Pick<Ledge, 'round'>): number => round * (1 - Math.SQRT1_2);
-
-// A box with corners this round, as a path.
-export function roundedBox({ left, right, round = 0 }: Edge, top: number, bottom: number): string {
-  const r = Math.min(round, (right - left) / 2, (bottom - top) / 2);
-  const turn = (x: number, y: number) => `A${r} ${r} 0 0 1 ${x} ${y}`;
-  return `M${left + r} ${top}H${right - r}${turn(right, top + r)}V${bottom - r}${turn(right - r, bottom)}H${left + r}${turn(left, bottom - r)}V${top + r}${turn(left + r, top)}Z`;
-}

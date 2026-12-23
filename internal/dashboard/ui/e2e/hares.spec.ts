@@ -25,14 +25,14 @@ test('a hare freezes as the cursor comes near, then bolts', async ({ page }) => 
   await expect.poll(async () => (await hare.count()) === 0 || ['bolt', 'run'].includes((await hare.getAttribute('data-hare')) ?? ''), { timeout: 3_000 }).toBe(true);
 });
 
-test('reduced motion stands the grass and the daffodils still', async ({ page }) => {
+test('reduced motion stands the grass still, in the sidebar too', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?theme=hares');
   await expect.poll(() => hares(page).count()).toBeGreaterThanOrEqual(2);
-  const grass = await page.locator('[data-hares] [data-plant]').evaluateAll((els) => els.slice(0, 20).map((el) => el.getAttribute('transform')));
+  const grass = await page.locator('[data-plant]').evaluateAll((els) => els.slice(0, 20).map((el) => el.getAttribute('transform')));
   expect(grass.length).toBeGreaterThan(0);
   expect(grass.every((t) => t?.endsWith('rotate(0)'))).toBe(true);
-  expect(await page.locator('.hares-shelf .tuft').first().evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
-  await expect(page.locator('[data-hares] [data-lid]')).toHaveCount(0);
+  expect(await page.locator('.year-shelf [data-plant]').count()).toBeGreaterThan(0);
+  await expect(page.locator('[data-species] [data-lid]')).toHaveCount(0);
 });

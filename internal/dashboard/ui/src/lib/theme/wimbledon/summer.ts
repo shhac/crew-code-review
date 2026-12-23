@@ -28,11 +28,14 @@ const CUED = 300;
 type Chalk = Puff & { floor: number };
 export type Play = { flock: Flock; rally: Rally; chalk: readonly Chalk[] };
 
-export function createPlay(s: Summer, now: number, rand: Rand, cue: Cue = null): Play {
+// tennis: whether it is the fortnight for it, and so for the hawk that
+// keeps the pigeons off the courts. alone: one pigeon, come as a guest.
+export function createPlay(s: Summer, now: number, rand: Rand, cue: Cue = null, { tennis = true, alone = false } = {}): Play {
   // Cued for a rally, the pigeons are placed off the courts, so it can start.
   const avoid = cue === 'rally' ? s.courts.flatMap((c) => courtClaims(c, s.page)) : [];
-  const flock = createFlock(s.page, s.sky, now, rand, avoid);
+  const flock = createFlock(s.page, s.sky, now, rand, avoid, alone);
   const rally = createRally(now, rand);
+  if (!tennis) return { flock: { ...flock, hawk: { ...flock.hawk, next: Infinity } }, rally: { ...rally, next: Infinity }, chalk: [] };
   return {
     flock: cue === 'sweep' ? { ...flock, hawk: { ...flock.hawk, next: now + CUED } } : flock,
     rally: cue === 'rally' ? { ...rally, next: now + CUED } : rally,
@@ -44,8 +47,8 @@ export const reconcilePlay = (p: Play, s: Summer, now: number, rand: Rand): Play
   ({ ...p, flock: reconcileFlock(p.flock, s.page, s.sky, now, rand), rally: remeasured(p.rally, s.page, now, rand) });
 
 // Reduced motion: the pigeons stand still on their spots; no hawk, no ball.
-export const restingPlay = (s: Summer, previous: Play | null, now: number): Play =>
-  ({ flock: restingFlock(s.page, s.sky, previous?.flock ?? null, now), rally: { next: Infinity, play: null }, chalk: [] });
+export const restingPlay = (s: Summer, previous: Play | null, now: number, alone = false): Play =>
+  ({ flock: restingFlock(s.page, s.sky, previous?.flock ?? null, now, alone), rally: { next: Infinity, play: null }, chalk: [] });
 
 // What the cursor did this frame: where it rests, the stroke it moved along
 // (if it moved), and how fast.

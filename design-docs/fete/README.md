@@ -1,5 +1,9 @@
 # Village fête (2026-10-10)
 
+> Since 2026-12-22 the fête is part of one scene for the whole year
+> ([the year loop](../decisions/2026-12-the-year-loop.md)): its own shelf file is
+> gone, and what it drew lives on in `fete/FeteLayer.svelte` and `CakeStall.svelte`.
+
 **Status**: built and shown under `?theme=fete`: the shelf, the bunting
 on the shared gaps (`FeteLayer.svelte`), the two wasps in the rail's air
 (`FeteShelf.svelte`) on the insect rig, the seasonal contract's row and

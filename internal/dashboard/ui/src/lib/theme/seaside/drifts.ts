@@ -14,7 +14,7 @@ const CLEAR = 6;
 const INSET = 8;
 const SLOT = 56;
 // About this many slots get a drift.
-const DRIFTS = 0.55;
+const DRIFTS = 0.8;
 const SHORTEST = 16;
 const LONGEST = 44;
 const LOWEST = 1.5;
@@ -44,11 +44,11 @@ export const windOf = (id: number): 1 | -1 => (hash(id * 7 + 3) < 0.5 ? 1 : -1);
 const slots = (r: Run) => Array.from({ length: Math.max(0, Math.floor((r.hi - r.lo) / SLOT)) }, (_, i) => i);
 
 // The drift in slot i of run r, or none; with its shell, if it has one.
-function driftIn(id: number, r: Run, i: number, wind: 1 | -1): { drift: Drift; shell: Shell | null } | null {
+function driftIn(id: number, r: Run, i: number, wind: 1 | -1, amount: number): { drift: Drift; shell: Shell | null } | null {
   const seed = id * 29 + Math.round(r.lo) * 5 + i * 13;
-  if (hash(seed) >= DRIFTS) return null;
+  if (hash(seed) >= DRIFTS * amount) return null;
   const length = SHORTEST + (LONGEST - SHORTEST) * hash(seed + 1);
-  const height = LOWEST + (HIGHEST - LOWEST) * hash(seed + 2);
+  const height = LOWEST + (HIGHEST - LOWEST) * hash(seed + 2) * amount;
   const start = r.lo + i * SLOT;
   // The lee end of the slot is kept free for a shell.
   const lo = start + (wind === 1 ? 0 : SHELL_ROOM) + (SLOT - SHELL_ROOM - length) * hash(seed + 3);
@@ -81,9 +81,10 @@ function grainsOf(lo: number, hi: number, crest: number, height: number, seed: n
 }
 
 // The drifts and shells along one ledge, before the page's cap on shells.
-export function beachOn(id: number, f: Ledge, obstacles: readonly Obstacle[]): Beach {
+// amount: how much sand has blown up, 0 none to 1 all of it.
+export function beachOn(id: number, f: Ledge, obstacles: readonly Obstacle[], amount = 1): Beach {
   const wind = windOf(id);
-  const found = clearRuns(f, obstacles, CLEAR, { inset: INSET }).flatMap((r) => slots(r).flatMap((i) => driftIn(id, r, i, wind) ?? []));
+  const found = clearRuns(f, obstacles, CLEAR, { inset: INSET }).flatMap((r) => slots(r).flatMap((i) => driftIn(id, r, i, wind, amount) ?? []));
   const drifts = found.map((d) => d.drift);
   return { drifts, ...pathsOf(drifts), shells: found.flatMap((d) => d.shell ?? []) };
 }
@@ -115,8 +116,8 @@ function pathsOf(drifts: readonly Drift[]) {
 
 // The sand on every ledge, with at most MAX_SHELLS shells on the page,
 // shared out a ledge at a time so later cards are not left bare.
-export function reconcileBeaches(floors: ReadonlyMap<number, Ledge>, obstacles: readonly Obstacle[]): Map<number, Beach> {
-  const fresh = [...floors].map(([id, f]) => [id, beachOn(id, f, obstacles)] as const);
+export function reconcileBeaches(floors: ReadonlyMap<number, Ledge>, obstacles: readonly Obstacle[], amount = 1): Map<number, Beach> {
+  const fresh = [...floors].map(([id, f]) => [id, beachOn(id, f, obstacles, amount)] as const);
   const kept = shareOut(fresh.map(([, b]) => b.shells), MAX_SHELLS);
   return new Map(fresh.map(([id, b]) => [id, { ...b, shells: b.shells.filter((s) => kept.has(s)) }]));
 }

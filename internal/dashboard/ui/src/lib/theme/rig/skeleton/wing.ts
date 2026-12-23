@@ -8,6 +8,7 @@
 // underside, the one facing the eye shown (both, each on its own side of
 // level, crossing over as it passes edge-on); folded away into the body's
 // own folded wing, neither.
+import { clamp01 } from '../../math';
 import type { Point } from '../../pointer';
 import { foreshortening, wingFaces, type WingArt, type WingPose } from '../wings';
 import type { BoneSpec, JointPose, JointSpec, Piece, PoseSpec, Shown, Side } from './types';
@@ -22,10 +23,29 @@ export type Wing = {
   bones: readonly BoneSpec[];
   pieces: readonly Piece[];
   ids: { shoulder: string; wrist: string; tip: string };
-  // Its joints held as `pose` and the face shown, seen from `view` degrees
-  // above level; not `shown`, every piece drawn unseen.
-  pose: (pose: WingPose, view?: number, shown?: boolean) => Pick<PoseSpec, 'joints' | 'show'>;
+  // Its joints held as `pose` and the face shown; not \`shown\`, every piece
+  // drawn unseen.
+  pose: (pose: WingPose, shown?: boolean) => Pick<PoseSpec, 'joints' | 'show'>;
 };
+
+// Where a bird is seen from: straight side on, its two wings would lie one
+// behind the other and it would seem to have but one. Seen a little from
+// above, the far wing stands this much higher than the near (degrees)
+// through the whole beat, the near one lagging at the top of its stroke and
+// the far at the bottom, so neither beats further than its stroke; and seen
+// a little from ahead, the far is swept this much further forward. Folding
+// away, both come back along the body.
+const ABOVE = 15;
+const AHEAD = 5;
+const SPREAD = 120;
+const DEEP = 45;
+// How a wing held as \`wing\` is seen, on that side.
+export function viewed(wing: WingPose, side: Side): WingPose {
+  const spread = clamp01(1 - wing.fold / SPREAD);
+  const raised = clamp01((wing.lift + DEEP) / (2 * DEEP));
+  if (side === 'near') return { ...wing, lift: wing.lift - ABOVE * raised * spread };
+  return { ...wing, lift: wing.lift + ABOVE * (1 - raised) * spread, sweep: wing.sweep - AHEAD * spread };
+}
 
 export function wingOf({ art, side, parent, root, tip, z }: WingSpec): Wing {
   const code = `L${side === 'far' ? 1 : 0}`;
@@ -53,8 +73,9 @@ export function wingOf({ art, side, parent, root, tip, z }: WingSpec): Wing {
     };
   };
   const pieces = [piece('hand', ids.wrist), piece('arm', ids.shoulder)];
-  const pose = (wing: WingPose, view = 0, shown = true) => {
-    const face: Shown = shown ? wingFaces(wing.lift, side === 'far', view) : false;
+  const pose = (held: WingPose, shown = true) => {
+    const wing = viewed(held, side);
+    const face: Shown = shown ? wingFaces(wing.lift, side === 'far') : false;
     const posed: Record<string, JointPose> = {
       [ids.shoulder]: { angle: -wing.sweep, foreshorten: foreshortening(wing.lift), shift: { x: root.x - art.shoulder.x, y: root.y - art.shoulder.y } },
       [ids.wrist]: { angle: -wing.fold },

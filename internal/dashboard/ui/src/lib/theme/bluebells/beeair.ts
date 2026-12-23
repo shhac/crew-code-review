@@ -23,22 +23,22 @@ export type BeeAir = {
   // clear of the top bar and the window's bottom edge.
   views: readonly Box[];
   // The rail's air, held by the rail (which does not scroll); null with
-  // the shelf hidden or its sky too short.
+  // the shelf hidden or its air too shallow.
   rail: Box | null;
 };
 
 const MARGIN = 2;
-// The rail's air is used only where its sky is at least this tall.
-const SKY = 60;
+// The rail's air is used only where it is this tall: the shelf's flowers,
+// and room to come in over them.
+const DEEP = 132;
 // Obstacles are looked up by band, so a test looks at those near it only.
 const BAND = 48;
 
-// The rail's air as the bees use it (the sky down through the shelf, as
-// sky.ts measures it), widened rightward to main's left edge: the rail's
-// padding beside the sky is empty, the nav above it and the shelf below.
-// Only where the sky above the shelf is SKY px tall or more.
-export function railRoom(sky: Sky | null, railAir: Sky | null, page: PageMap): Box | null {
-  if (!sky || !railAir || !page.main || sky.height < SKY) return null;
+// The rail's air as the bees use it (sky.ts), widened rightward to
+// main's left edge, the rail's padding beside it being empty. Only where it
+// is DEEP px tall or more.
+export function railRoom(railAir: Sky | null, page: PageMap): Box | null {
+  if (!railAir || !page.main || railAir.height < DEEP) return null;
   return { left: railAir.left, right: Math.max(railAir.left + railAir.width, page.main.left), top: railAir.top, bottom: railAir.top + railAir.height };
 }
 

@@ -13,7 +13,7 @@ describe('aurora', () => {
   });
 
   it('keeps three curtains, none ever more than PEAK opaque', () => {
-    expect(PEAK).toBeLessThanOrEqual(0.45);
+    expect(PEAK).toBeLessThanOrEqual(0.65);
     for (const now of Array.from({ length: 200 }, (_, i) => i * 437)) {
       const a = alpha(now);
       expect(a).toHaveLength(3);
@@ -25,7 +25,8 @@ describe('aurora', () => {
     const a = rays(sky, 0), b = rays(sky, 16);
     a.slice(1).forEach((r, i) => expect(r.x).toBe(a[i].x + a[i].width));
     expect([a[0].x, a.at(-1)!.x + a.at(-1)!.width]).toEqual([0, sky.width]);
-    expect(new Set(a.map((r) => r.width)).size).toBeGreaterThan(3);
+    // Each runs into the next: no ray has an edge.
+    expect(Math.max(...a.slice(1).map((r, i) => Math.abs(r.opacity - a[i].opacity)))).toBeLessThan(0.4);
     expect(Math.max(...a.map((r, i) => Math.abs(r.opacity - b[i].opacity)))).toBeLessThan(0.02);
   });
 

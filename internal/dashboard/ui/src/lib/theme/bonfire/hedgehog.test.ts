@@ -26,6 +26,12 @@ describe('hedgehog home', () => {
     expect(home.lo).toBeGreaterThanOrEqual(24 + HOG.width / 2);
   });
 
+  it('piles it short of a bank on the corner, which nobody walks through', () => {
+    const bank = { left: card.right - 80, right: card.right + 40, top: card.y - 28, bottom: card.y - 1, scenery: true };
+    const home = chooseHome(scene([[1, card]], [bank]))!;
+    expect(home.pile).toBe(520 - 24 - PILE.width / 2);
+  });
+
   it('refuses cramped, short and off-screen ledges', () => {
     expect(chooseHome(scene([[1, card]], [{ left: 0, right: 1000, top: 250, bottom: 290 }]))).toBeNull();
     for (const f of [{ ...card, headroom: 20 }, { ...card, y: 20 }, { ...card, right: 250 }]) {

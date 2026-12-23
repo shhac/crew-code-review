@@ -3,8 +3,8 @@ import { firstShut, imagesOf, legsOf, lidsOf, pageReach } from '../rig/test-rig'
 import { LEAP, POSES, poseOf, type Mode } from './fox';
 import { foxRig, type FoxLook, type RigFox } from './fox-rig';
 
-const fox = (mode: Mode, over: Partial<RigFox> = {}): RigFox => ({ mode, walked: 0, seed: 1, until: LEAP, ear: 0, look: 0, ...over });
-const look = (over: Partial<FoxLook> = {}): FoxLook => ({ now: 0, still: false, ...over });
+const fox = (mode: Mode, over: Partial<RigFox> = {}): RigFox => ({ mode, walked: 0, seed: 1, since: 0, until: LEAP, ear: 0, look: 0, ...over });
+const look = (over: Partial<FoxLook> = {}): FoxLook => ({ now: 0, gaze: 0, still: false, ...over });
 const OPEN = 3900;
 // Long enough for a whole leap and a whole sway of the tail.
 const MOMENTS = Array.from({ length: 230 }, (_, i) => i * 20);
@@ -17,7 +17,7 @@ const BREATH = 0.5;
 describe('fox rig', () => {
   // Placement and clearance work from POSES, so the drawing must never
   // reach past them, whatever the moment in its stride, leap or sway.
-  const modes: Mode[] = ['trot', 'exit', 'enter', 'settle', 'stretch', 'crouch', 'leap', 'dig', 'asleep'];
+  const modes: Mode[] = ['trot', 'exit', 'enter', 'settle', 'stretch', 'crouch', 'leap', 'dig', 'shake', 'sit', 'asleep'];
   for (const mode of modes) {
     it(`stays inside its footprint while it does ${mode}`, () => {
       for (const now of MOMENTS) {

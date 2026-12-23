@@ -8,28 +8,26 @@
   import { onMount } from 'svelte';
   import { cueOf, debugOn } from '../cue';
   import { samePage, type Box, type Ledge, type PageMap } from '../floors';
-  import Geometry from '../Geometry.svelte';
-  import { ledgeScene, placeTroupe } from '../layout';
+  import { ledgeScene, placeTroupe, type About } from '../layout';
   import type { Cursor } from '../pointer';
   import { easeGazes, gazeFrom } from '../rig/gaze';
   import Rig from '../rig/Rig.svelte';
-  import { measureRailAir, measureRailSky, watchRailSky } from '../sky';
-  import { CLUMPS, CUSHIONS } from './art';
+  import { measureRailAir, watchRailSky } from '../sky';
   import type { BeeView } from './bee';
   import { ANCHOR, beeRig, EYE, SCALE } from './bee-rig';
   import { beeAirOf, railRoom } from './beeair';
   import { beeViews, boxesOf, createBees, meadowOf, reconcileBees, restingBees, stepBees, type Bees, type Meadow } from './bees';
   import { bonksOf } from './bonks';
-  import clump0 from './clump-0.webp';
-  import clump1 from './clump-1.webp';
-  import clump2 from './clump-2.webp';
-  import cushion0 from './cushion-0.webp';
-  import cushion1 from './cushion-1.webp';
   import { flowersOf } from './flowers';
-  import { growMoss, MOSS_LINE, type Moss } from './moss';
+  import { growMoss, type Moss } from './moss';
+  import MossArt from './MossArt.svelte';
 
-  const CLUMP_ART = [clump0, clump1, clump2];
-  const CUSHION_ART = [cushion0, cushion1];
+  // How much of it lies about (0 to 1), which of its animals are here, and
+  // what of the page is theirs.
+  export let amount = 1;
+  export let animals: About = 'troupe';
+  export let view: (page: PageMap) => PageMap = (page) => page;
+
   const debug = debugOn();
   // Perched or hovering, a bee's antennae lean toward a cursor within 120px.
   const gaze = gazeFrom({ eye: EYE, anchor: ANCHOR, scale: SCALE, look: 15, reach: 120 });
@@ -54,6 +52,7 @@
   let stopRail: (() => void) | null = null;
 
   $: shown = group ? beeViews(group, page, now) : [];
+  const NONE: ReadonlySet<string> = new Set();
   $: dipped = new Set(shown.flatMap(({ view }) => (view.on ? [view.on.flower] : [])));
   $: boxes = debug && group ? boxesOf(group, page, now) : [];
 
@@ -62,7 +61,7 @@
   }
 
   const rectBox = (r: DOMRect): Box => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
-  const shelfEl = () => document.querySelector<HTMLElement>('.bluebells-shelf');
+  const shelfEl = () => document.querySelector<HTMLElement>('.theme-shelf');
   // The shelf may mount after the layer, or not at all (the lab's scene),
   // so it is looked for at each frame until found.
   function watchRail() {
@@ -70,15 +69,16 @@
     if (el) stopRail = watchRailSky(el, () => { railStale = true; });
   }
   // The rail's air the bees may use, and the shelf's flowers in it: none
-  // with the shelf hidden or its sky too short.
+  // with the shelf hidden or its air too shallow.
   function railNow(measured: PageMap): typeof rail {
     const el = shelfEl();
-    const room = railRoom(measureRailSky(el), measureRailAir(el), measured);
-    const art = el?.querySelector('[data-bluebell-shelf]');
+    const room = railRoom(measureRailAir(el), measured);
+    const art = el?.querySelector('[data-picture="bluebells"]');
     return { room, shelf: room && art ? rectBox(art.getBoundingClientRect()) : null };
   }
   const sameRail = (a: typeof rail, b: typeof rail) => JSON.stringify(a) === JSON.stringify(b);
-  const meadowFor = (measured: PageMap) => meadowOf(beeAirOf(measured, rail.room), flowersOf(wood, rail.shelf), bonksOf(measured), CUE);
+  const theirs = (id: number) => page.floors.has(id);
+  const meadowFor = () => meadowOf(beeAirOf(page, rail.room), flowersOf(new Map([...wood].filter(([id]) => theirs(id))), rail.shelf), bonksOf(page), CUE);
 
   // Leaving reduced motion brings fresh bees; entering it perches these
   // ones where they are.
@@ -87,26 +87,29 @@
   onMount(() => {
     const stopScene = ledgeScene({
       motion(still) { reduced = still; group = troupe.motion(group, still); },
-      measured(measured, previous, time) {
-        page = measured;
+      measured(measured, _previous, time) {
+        const before = page;
+        page = view(measured);
         floors = measured.floors;
-        wood = growMoss(floors, measured.obstacles);
+        wood = growMoss(floors, measured.obstacles, amount);
+        if (!animals) return;
         const railed = railNow(measured);
-        const same = samePage(measured, previous) && sameRail(railed, rail);
+        const same = samePage(page, before) && sameRail(railed, rail);
         rail = railed;
         railStale = false;
-        meadow = meadowFor(measured);
+        meadow = meadowFor();
         group = troupe.place(group, meadow, same, time, reduced);
       },
       frame(time, step) {
         now = time;
+        if (!animals) return;
         watchRail();
         if (railStale) {
           railStale = false;
           const railed = railNow(page);
           if (!sameRail(railed, rail)) {
             rail = railed;
-            meadow = meadowFor(page);
+            meadow = meadowFor();
             group = troupe.place(group, meadow, false, time, reduced);
           }
         }
@@ -121,32 +124,12 @@
 </script>
 
 <div class="seasonal-overlay" aria-hidden="true" data-bluebells>
-  <Geometry {floors} />
   <svg width="100%" height="100%">
     {#each [...wood] as [id, m] (id)}
       {@const f = floors.get(id)}
       {#if f}
         <g transform="translate({f.left} {f.y})">
-          {#if m.d}
-            <g data-moss>
-              <path class="moss" d={m.d} stroke-width={MOSS_LINE} />
-              <path class="tops" d={m.tops} />
-            </g>
-          {/if}
-          {#each m.cushions as c (c.key)}
-            {@const art = CUSHIONS[c.art]}
-            <g data-cushion transform="translate({c.x} 0) scale({c.flip ? -1 : 1} 1)">
-              <image href={CUSHION_ART[c.art]} x={-art.width / 2} y={-art.height} width={art.width} height={art.height} />
-            </g>
-          {/each}
-          {#each m.clumps as c (c.key)}
-            {@const art = CLUMPS[c.art]}
-            <g data-clump={c.key} transform="translate({c.x} 0) scale({c.flip ? -1 : 1} 1)">
-              <g class="clump" class:dipped={!reduced && dipped.has(`${id}:${c.key}`)} style="--dip: {1 - 1 / art.height}">
-                <image href={CLUMP_ART[c.art]} x={-art.width / 2} y={-art.height} width={art.width} height={art.height} />
-              </g>
-            </g>
-          {/each}
+          <MossArt moss={m} {amount} dipped={reduced ? NONE : dipped} id={id} />
         </g>
       {/if}
     {/each}
@@ -169,12 +152,6 @@
 
 <style>
   svg { position: absolute; inset: 0; }
-  .moss { fill: #62a012; stroke: #2c4f0e; stroke-linejoin: round; }
-  .tops { fill: #8cc626; }
-  /* A bell under a perched bee dips a pixel: the clump squashed from its
-     foot, eased. */
-  .clump { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .35s ease-out; }
-  .clump.dipped { transform: scaleY(var(--dip)); }
   .footprint { fill: none; stroke: #f4c25b; stroke-dasharray: 2 2; }
   .mode { fill: #f4c25b; font: 10px ui-monospace, monospace; }
 </style>

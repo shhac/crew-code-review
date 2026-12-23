@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Ledge, PageMap } from '../floors';
 import type { Cursor } from '../pointer';
 import { fixed, scene, steps } from '../test-scene';
-import { createFox, FADE, foxView, POSES, reconcileFox, restingFox, stepFox, type Fox, type Trip } from './fox';
+import { createFox, FADE, foxView, POSES, reconcileFox, restingFox, satUp, stepFox, type Fox, type Trip } from './fox';
 import { asleep, card, rule, still } from './fox-fixtures';
 
 // Runs the fox forward in 50ms steps, keeping every state it passes through.
@@ -68,10 +68,11 @@ describe('fox woken by the cursor', () => {
     const s = scene([[1, rule], [2, lower], [3, far]]);
     const cursor = still(rule.left + 300 + 40, rule.y - 8);
     const states = trace(asleep(1, 300), s, 0, 30000, () => cursor);
-    expect(modes(states).slice(0, 8)).toEqual(['asleep', 'waking', 'stretch', 'exit', 'away', 'enter', 'settle', 'asleep']);
+    expect(modes(states).slice(0, 8)).toEqual(['asleep', 'waking', 'stretch', 'exit', 'away', 'enter', 'sit', 'settle']);
     const landed = states.find((f) => f.mode === 'enter')!;
     expect(landed.floor).toBe(3);
-    expect(states.at(-1)).toMatchObject({ floor: 3, mode: 'asleep' });
+    expect(states.at(-1)).toMatchObject({ floor: 3 });
+    expect(states.find((f) => f.mode === 'settle')).toMatchObject({ floor: 3 });
   });
 
   it('skips the stretch where there is no room to bow', () => {
@@ -122,12 +123,36 @@ describe('fox woken by the cursor', () => {
   });
 });
 
+describe('fox sat up', () => {
+  const s = scene([[1, rule]]);
+  const beside = still(rule.left + 330, rule.y - 8);
+
+  it('sits looking about where it came to, then curls up', () => {
+    const states = trace(asleep(1, 300, { mode: 'trot', target: 400, dir: 1 }), s, 0, 14000);
+    expect(modes(states)).toEqual(['trot', 'sit', 'settle', 'asleep']);
+    expect(states.filter((f) => f.mode === 'sit').length * 50).toBeGreaterThanOrEqual(5000);
+  });
+
+  it('is off, awake as it is first seen, once it has looked about', () => {
+    const states = trace(satUp(asleep(1, 300), 0, 3000), s, 0, 4000);
+    expect(modes(states).slice(0, 2)).toEqual(['sit', 'crouch']);
+  });
+
+  it('is off sooner from a cursor lingering by it, and stays put while another is up', () => {
+    const sat = satUp(asleep(1, 300), 0, 9000);
+    expect(modes(trace(sat, s, 0, 3000, () => beside)).slice(0, 2)).toEqual(['sit', 'trot']);
+    const other = asleep(1, 560, { id: 1, mode: 'trot', target: 580 });
+    const kept = Array.from({ length: 200 }).reduce<{ fox: Fox; now: number }>(({ fox, now }) => ({ fox: stepFox(fox, s, now, 50, fixed(0.5), beside, [other]), now: now + 50 }), { fox: sat, now: 0 });
+    expect(kept.fox.mode).toBe('sit');
+  });
+});
+
 describe('fox on its own', () => {
   it('wakes when restless and pounces where there is room, the arc held under the clear space', () => {
     const s = scene([[1, rule]], [{ left: 0, right: 1000, top: 140, bottom: 160 }]);
     const fox = asleep(1, 300, { until: 100 });
     const states = trace(fox, s, 0, 5000);
-    expect(modes(states).slice(0, 6)).toEqual(['asleep', 'waking', 'crouch', 'leap', 'dig', 'settle']);
+    expect(modes(states).slice(0, 6)).toEqual(['asleep', 'waking', 'crouch', 'leap', 'dig', 'shake']);
     const leaps = states.map((f, i) => [f, foxView(f, s, (i - 1) * 50)!] as const).filter(([f]) => f.mode === 'leap');
     const top = Math.min(...leaps.map(([, v]) => v.y - POSES.pounce.height));
     expect(top).toBeGreaterThanOrEqual(160);
@@ -143,7 +168,7 @@ describe('fox on its own', () => {
 
   it('lies down facing the way it came in, and stays asleep a good while', () => {
     const s = scene([[1, rule]]);
-    const states = trace(asleep(1, 300, { mode: 'trot', target: 400, dir: 1 }), s, 0, 5000);
+    const states = trace(asleep(1, 300, { mode: 'trot', target: 400, dir: 1 }), s, 0, 14000);
     const turning = states.flatMap((f, i) => (f.mode === 'settle' ? [foxView(f, s, (i - 1) * 50)!.dir] : []));
     expect(turning.filter((d, i) => i > 0 && d !== turning[i - 1]).length).toBe(2);
     expect(states.at(-1)).toMatchObject({ mode: 'asleep', x: 400, dir: 1 });
@@ -238,7 +263,7 @@ describe('fox body on the ledge', () => {
     const s = scene([[1, rule]], [text]);
     const reconciled = reconcileFox(leaving, s, 0, fixed(0.5))!;
     expect(reconciled).toMatchObject({ mode: 'trot', trip: null });
-    const states = trace(reconciled, s, 0, 10000);
+    const states = trace(reconciled, s, 0, 20000);
     expect(states.some((f) => f.mode === 'away')).toBe(false);
     expect(states.at(-1)).toMatchObject({ mode: 'asleep', floor: 1 });
     expect(clearOf(states.at(-1)!.x)).toBe(true);

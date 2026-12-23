@@ -24,6 +24,12 @@ function track(time: number, points: [number, number][]) {
   return points[points.length - 1][1];
 }
 
+// What an idle robin does in each 12s besides breathe: it cocks its head,
+// quickly, and holds it there; flicks its wings; bobs, its tail going up as
+// it dips; and fluffs itself up with a shiver.
+const COCKED: [number, number][] = [[0, 0], [1200, 0], [1330, 1], [2350, 1], [2500, -.75], [3500, -.75], [3640, 0], [8500, 0], [8630, .8], [9200, .8], [9340, 0], [12000, 0]];
+const twice = (time: number, start: number, duration: number, gap: number) => pulse(time, start, duration) + pulse(time, start + gap, duration);
+
 const wingStates = ['up', 'high-fall', 'forward', 'low-fall', 'down', 'low-rise', 'recovery', 'high-rise'] as const;
 function wingDrawing(state: typeof wingStates[number], far = false) {
   const id = ('wing-' + (far ? 'far-' : '') + state) as keyof typeof manifest.parts;
@@ -54,15 +60,22 @@ export function partsViewport(mode: string, reduced = false) {
   return [0, 0, 128, 112];
 }
 
+// Pecking, it tips forward about its hips, up on its legs, and nods the
+// rest of the way.
+const PECK = { crouch: -3, lean: 36, down: 67, up: 48 };
+
 export function partsPose(elapsed: number, mode = 'alive', reduced = false) {
   const time = Math.max(0, elapsed) % 12000;
   const breathes = !reduced && (mode === 'alive' || mode === 'breathing');
   const breathing = breathes ? (1 - Math.cos(time * Math.PI * 2 / 3000)) / 2 : 0;
   const headBreath = breathes ? (1 - Math.cos((time - 160) * Math.PI * 2 / 3000)) / 2 : 0;
   const tilt = reduced ? 0 : mode === 'tilt' ? Math.sin(time * Math.PI * 2 / 3000)
-    : mode === 'alive' ? pulse(time, 2300, 1600) - .65 * pulse(time, 7900, 1900) : 0;
+    : mode === 'alive' ? track(time, COCKED) : 0;
   const flick = reduced ? 0 : mode === 'tail' ? Math.sin(time * Math.PI * 2 / 2000)
-    : mode === 'alive' ? pulse(time, 5700, 650) - .45 * pulse(time, 6100, 800) : 0;
+    : mode === 'alive' ? 1.3 * twice(time, 5000, 300, 420) + pulse(time, 10900, 500) : 0;
+  const bobs = !reduced && mode === 'alive' ? twice(time, 5000, 300, 420) : 0;
+  const flutter = !reduced && mode === 'alive' ? twice(time, 4100, 170, 230) : 0;
+  const fluff = !reduced && mode === 'alive' ? pulse(time, 9700, 1300) : 0;
   const closed = !reduced && (mode === 'alive' || mode === 'blink')
     && (mode === 'blink' ? time % 2000 > 1500 && time % 2000 < 1630
       : time > 4300 && time < 4430 || time > 9700 && time < 9830);
@@ -71,16 +84,16 @@ export function partsPose(elapsed: number, mode = 'alive', reduced = false) {
   const flying = !reduced && mode.startsWith('flight');
   const lift = hopping ? track(beat, [[0, 0], [1050, 0], [1250, -25], [1540, 0], [4000, 0]]) : 0;
   const crouch = hopping ? track(beat, [[0, 0], [700, 0], [940, 5], [1050, 0], [1540, 0], [1640, 4], [1920, 0], [4000, 0]])
-    : pecking ? track(beat, [[0, 0], [700, 0], [1120, 4], [1580, 4], [2200, 0], [4000, 0]]) : 0;
-  const lean = pecking ? track(beat, [[0, 0], [700, 0], [1120, 25], [1580, 25], [2200, 0], [4000, 0]])
-    : flying ? 28 : hopping ? -lift * .12 : 0;
-  const headAngle = pecking ? track(beat, [[0, 0], [700, 0], [1120, 82], [1250, 68], [1350, 82], [1480, 68], [1580, 82], [1900, 14], [2200, 0], [4000, 0]])
-    : flying ? -20 : tilt * 9;
+    : pecking ? track(beat, [[0, 0], [700, 0], [1120, PECK.crouch], [1580, PECK.crouch], [2200, 0], [4000, 0]]) : bobs * 4;
+  const lean = pecking ? track(beat, [[0, 0], [700, 0], [1120, PECK.lean], [1580, PECK.lean], [2200, 0], [4000, 0]])
+    : flying ? 28 : hopping ? -lift * .12 : 3 * bobs + 1.4 * fluff * Math.sin(time / 16);
+  const headAngle = pecking ? track(beat, [[0, 0], [700, 0], [1120, PECK.down], [1250, PECK.up], [1350, PECK.down], [1480, PECK.up], [1580, PECK.down], [1900, 14], [2200, 0], [4000, 0]])
+    : flying ? -20 : tilt * 14 - 4 * bobs;
   const heldStroke = wingStates.findIndex(state => mode === 'flight-' + state);
   const phase = heldStroke >= 0 ? heldStroke / wingStates.length : time % 600 / 600;
   const nearWing = wingStroke(phase), farWing = wingStroke(mode === 'flight' ? (phase - .035 + 1) % 1 : phase, true);
   return {
-    breathing, headBreath, headAngle,
+    breathing, headBreath, headAngle, flutter, fluff,
     tailAngle: pecking ? -lean * .25 : flying ? -10 : flick * 12, closed,
     flying, pecking, flightMix: flying ? 1 : 0, peckMix: pecking ? 1 : 0, lift, crouch, lean, tuck: -lift / 25,
     bob: flying && mode === 'flight' ? -2 * Math.sin(phase * Math.PI * 2) : 0,
@@ -98,6 +111,7 @@ export function mixPartsPose(from: PartsPose, to: PartsPose, amount: number): Pa
   return { ...to, flying: from.flying || to.flying, pecking: from.pecking || to.pecking,
     breathing: mix(from.breathing, to.breathing), headBreath: mix(from.headBreath, to.headBreath),
     headAngle: mix(from.headAngle, to.headAngle),
+    flutter: mix(from.flutter, to.flutter), fluff: mix(from.fluff, to.fluff),
     tailAngle: mix(from.tailAngle, to.tailAngle), lift: mix(from.lift, to.lift),
     crouch: mix(from.crouch, to.crouch), lean: mix(from.lean, to.lean), tuck: mix(from.tuck, to.tuck),
     bob: mix(from.bob, to.bob), flightMix: mix(from.flightMix, to.flightMix), peckMix: mix(from.peckMix, to.peckMix),
@@ -172,7 +186,7 @@ export function partsTransforms(pose: ReturnType<typeof partsPose>, exploded = f
     nearTucked, farTucked } = partsPivots;
   const turns = headTurns(pose.headAngle);
   const skeletal = `translate(0 ${pose.crouch}) rotate(${pose.lean} ${px} ${py})`;
-  const body = `${skeletal} translate(${bx} ${by}) scale(${1 + pose.breathing * .012} ${1 + pose.breathing * .018}) translate(${-bx} ${-by})`;
+  const body = `${skeletal} translate(${bx} ${by}) scale(${1 + pose.breathing * .018 + pose.fluff * .075} ${1 + pose.breathing * .03 + pose.fluff * .05}) translate(${-bx} ${-by})`;
   const near = standing(NEAR_LEG, SIDES.near, skeletal, pose.tuck * 12), far = standing(FAR_LEG, SIDES.far, skeletal, -pose.tuck * 10);
   const leg = (transform: string, spread: string) => (exploded ? spread : transform);
   return {
@@ -183,7 +197,7 @@ export function partsTransforms(pose: ReturnType<typeof partsPose>, exploded = f
     tail: exploded ? 'translate(-6 5)' : `rotate(${pose.tailAngle} ${tx} ${ty})`,
     wing: exploded ? 'translate(-17 -8)' : pose.flying ? wing(pose.nearWing, sx, sy) : `rotate(${pose.breathing * -.6} ${sx} ${sy})`,
     farWing: exploded ? 'translate(20 -16)' : wing(pose.farWing, fx, fy),
-    foldedWing: exploded ? 'translate(-17 -8)' : `rotate(${pose.breathing * -.6} ${sx} ${sy})`,
+    foldedWing: exploded ? 'translate(-17 -8)' : `rotate(${pose.breathing * -.6 + pose.flutter * 20} ${sx} ${sy})`,
     // The cover's feathers point down-left (150 degrees) in its source.
     // Align them to the continuous wing trajectory, not the selected drawing.
     shoulder: exploded ? 'translate(-17 -8)' : `rotate(${pose.nearWing.angle + 360 - 150 - pose.lean} ${sx} ${sy})`,

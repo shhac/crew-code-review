@@ -4,7 +4,7 @@
   import { debugOn } from './cue';
   import { measurePage, wallRuns, walls, type Ledge, type PageMap, type Run } from './floors';
   import { courts, endId, gapRuns, measureGaps, type Gap } from './gaps';
-  import { measureRailAir, measureRailSky, watchRailSky, type Sky } from './sky';
+  import { measureRailAir, watchRailSky, type Sky } from './sky';
   export let floors: ReadonlyMap<number, Ledge>;
   // A month's lanes, which depend on its fliers' footprints.
   export let lanes: readonly Lane[] = [];
@@ -15,9 +15,8 @@
   // The rail is remeasured with the ledges, and whenever it changes on its
   // own: the shelf's art settling resizes nothing the ledges watch.
   const shelf = () => document.querySelector<HTMLElement>('.theme-shelf');
-  let sky: Sky | null = null;
   let railAir: Sky | null = null;
-  const measureRail = () => { sky = measureRailSky(shelf()); railAir = measureRailAir(shelf()); };
+  const measureRail = () => { railAir = measureRailAir(shelf()); };
   $: if (shown && floors) measureRail();
   // The page measured again alongside the layer's ledges (the ids are the
   // same, kept per element), for what is drawn from obstacles too.
@@ -131,12 +130,6 @@
       <text class="lane" x={from + 4} y={l.y - 3}>lane {l.row} +{l.above}</text>
     </g>
   {/each}
-  {#if sky}
-    <g data-sky>
-      <rect class="sky" x={sky.left} y={sky.top} width={sky.width} height={sky.height} />
-      <text x={sky.left + 4} y={sky.top + 12}>sky {Math.round(sky.width)}x{Math.round(sky.height)}</text>
-    </g>
-  {/if}
   {#if railAir}
     <g data-rail-air>
       <rect class="rail-air" x={railAir.left} y={railAir.top} width={railAir.width} height={railAir.height} />
@@ -152,7 +145,6 @@
   .floor { stroke: #78c8ff; }
   .wall { stroke: #bd9cff; }
   .wall-run { fill: #bd9cff; opacity: .12; }
-  .sky { fill: none; stroke: #78c8ff; stroke-width: 1; stroke-dasharray: 4 3; }
   .rail-air { fill: none; stroke: #9be29b; stroke-width: 1; stroke-dasharray: 2 4; }
   rect.gap { fill: none; stroke: #ffd27a; stroke-width: 1; stroke-dasharray: 3 3; }
   line.gap { stroke: #ffd27a; }

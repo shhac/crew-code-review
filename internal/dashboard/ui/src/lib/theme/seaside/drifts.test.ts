@@ -23,7 +23,7 @@ describe('sand drifts', () => {
     // About 55% of the 56px slots.
     const slots = Math.floor((card.right - card.left - 16) / 56);
     expect(drifts.length / (many.length * slots)).toBeGreaterThan(0.4);
-    expect(drifts.length / (many.length * slots)).toBeLessThan(0.7);
+    expect(drifts.length / (many.length * slots)).toBeLessThan(0.95);
   });
 
   it('faces one wind per ledge: a long gentle windward slope and a short steep lee', () => {

@@ -1,5 +1,9 @@
 # Bonfire Night (2026-10-08)
 
+> Since 2026-12-22 Bonfire Night is part of one scene for the whole year
+> ([the year loop](../decisions/2026-12-the-year-loop.md)): its own shelf file is
+> gone, and what it drew lives on in `bonfire/BonfireLayer.svelte` and `Fire.svelte`.
+
 **Pins**: built on `99822ab` (the shared page-geometry refactor). Code-internal.
 
 November's theme, from `decisions/2026-10-seasonal-theme-calendar.md`. The

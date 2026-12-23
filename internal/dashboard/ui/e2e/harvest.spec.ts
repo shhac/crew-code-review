@@ -13,7 +13,7 @@ import { SETS } from './seasonal';
 const SET = SETS.find((s) => s.theme === 'harvest')!;
 const crows = (page: Page) => page.locator('[data-harvest] [data-crow]');
 const count = (page: Page) => crows(page).count();
-const arm = (page: Page) => page.locator('.harvest-shelf .arm.left').evaluate((el) => (el instanceof HTMLElement ? Math.abs(parseFloat(el.style.rotate || '0')) : NaN));
+const arm = (page: Page) => page.locator('.year-shelf .arm.left').evaluate((el) => (el instanceof HTMLElement ? Math.abs(parseFloat(el.style.rotate || '0')) : NaN));
 
 // Every frame for `ms` or until `until` is met: what the crows cover, the
 // rail included (the nav, the sky, the shelf), which crows never fly over:
@@ -63,7 +63,7 @@ test('on a phone there is no scarecrow, and the crows feed on, a cursor near the
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('/?theme=harvest');
-  await expect(page.locator('.harvest-shelf')).toBeHidden();
+  await expect(page.locator('.year-shelf')).toBeHidden();
   await expect.poll(() => count(page), { timeout: 20_000 }).toBeGreaterThanOrEqual(SET.min[390]);
   await page.mouse.move(20, 880);
   await page.mouse.move(120, 800, { steps: 6 });

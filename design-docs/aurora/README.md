@@ -1,8 +1,8 @@
 # Northern lights (2026-10-08)
 
-> Since 2026-12-22 January is part of one winter
+> Since 2026-12-22 January is part of one scene for the whole year
 > ([the year loop](../decisions/2026-12-the-year-loop.md)): the shelf and layer
-> named below are now `lib/theme/winter/`, the foxes `aurora/Foxes.svelte`, and
+> named below are now `lib/theme/year/`, the foxes `aurora/Foxes.svelte`, and
 > the curtains are drawn as separate rays.
 
 **Pins**: written against `3505bd7` (Bonfire Night and its structure pass).

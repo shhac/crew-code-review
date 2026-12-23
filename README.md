@@ -509,132 +509,60 @@ deliberately.
   what the agent receives (allowed vs not-allowed author variants). Read-only.
 - **Logs**: a live tail of the daemon's own log.
 
-**Seasonal themes.** `dashboard.theme` adds decorations to the dashboard: `auto` (the
-default) switches a set on in its season: a winter that changes daily from December to February, Mad March hares in March, an Easter egg hunt in April, a bluebell wood in May, a village fete in June, summer tennis in July, the seaside in August, a harvest in September, Halloween in October and Bonfire Night in November. `none` turns
-decorations off, and naming a set (`aurora`, `valentine`, `hares`, `easter`, `bluebells`, `fete`, `wimbledon`, `seaside`, `harvest`, `halloween`, `bonfire` or `christmas`) forces it on. They are purely cosmetic and
-never block a click. Reduced-motion users get the decorations without the
-animation. To preview a set whatever the date, add `?theme=halloween` to the
-URL.
-For geometry checks, use `?theme=halloween&theme-debug=1`: blue lines mark
-floors and purple lines mark walls. A floor with another one above it is
-labelled with its headroom in pixels; each creature decides how much it needs
-(a spider, 34). A dashed box marks the rail's sky, where the fireworks and the
-aurora play. The overlay also passes clicks through.
+**Seasonal themes.** `dashboard.theme` decorates the dashboard with one scene
+that changes a little every day of the year and comes round again. `auto` (the
+default) shows today's; `none` turns it off; naming a set holds it on that set's
+day. It is purely cosmetic: it never blocks a click, never covers text, a
+control or a chart, and leaves you alone while you are typing. Reduced motion
+shows the day's scene, still.
+
+| When | What there is | Hold it there with |
+|---|---|---|
+| December | deepening snow, a tree and its presents, robins; fireworks for New Year | `christmas` |
+| January | frost, icicles, the northern lights, Arctic foxes | `aurora` |
+| February | the thaw, snowdrops, rose petals and cupids, then crocuses | `valentine` |
+| March | daffodils, grass, boxing hares | `hares` |
+| April | showers, primroses, rabbits; hidden eggs over the Easter weekend itself | `easter` |
+| May | moss, bluebells, bumblebees | `bluebells` |
+| June | bunting, daisies, a cake stall and its wasps, fireflies | `fete` |
+| July | chalk court lines, strawberries, pigeons and a passing hawk | `wimbledon` |
+| August | sand and shells, a 99, gulls; shooting stars | `seaside` |
+| September | straw, blackberries, a low harvest moon, crows and a scarecrow | `harvest` |
+| October | mist, leaves to kick about, toadstools, webs, pumpkins, spiders | `halloween` |
+| November | embers, a bonfire, fireworks, hedgehogs; then the first frost | `bonfire` |
+
+Nothing changes all at once: each part has its own dates, and the next animals
+arrive while the last are still about. One birch stands in the sidebar through
+all of it, snowy, bare, in bud, in catkin, in leaf and yellow. Each
+installation's page is laid out differently, from a random seed kept in its
+state directory.
+
+It plays with the cursor. Brush the snow off, snap an icicle, kick the leaves,
+hurry a bud open, shake the tree, join up the stars, startle an animal, or sit
+still and see who comes to look.
+
+To see another day, add to the URL:
+
+- `?theme-day=02-03` for a day, or `?theme=seaside` for a set's own
+- `?theme-seed=7` for another machine's page
+- `?theme-tour` for a slider through the whole year
+- `?theme=halloween&theme-debug=1` for the geometry: floors in blue (labelled
+  with their headroom), walls in purple, the sidebar's air in green
 
 A page says which of its boxes a theme can use, with `data-ledge`: `card` (a
 box with a top and sides), `top` (only its top) or `rule` (the line under a
 heading). Everything else, corner radii included, is measured, so a new or
 rearranged page needs no change to any theme.
 
-December to the end of February is one winter that changes a little every day,
-not three sets. Snow deepens towards New Year, thaws into snowdrops and then
-crocuses; icicles grow, then drip; the sidebar's night sky goes from snowfall
-through New Year fireworks and the northern lights to a rose dusk, over a tree
-that is decorated, bare, in bud and in catkin. Robins live on the ledges, then
-Arctic foxes, then cupids for the week of Valentine's Day, then hares, each
-arriving while the last are still about. Each installation's page is laid out
-differently, from a random seed kept in its state directory.
-
-It plays with the cursor: brush the snow off, snap an icicle, shake the tree,
-join up the stars, or sit still and a robin comes to look. It leaves you alone
-while you are typing. `?theme-day=02-03` previews a day, `?theme-seed=7`
-another machine's page, and `?theme-tour` adds a slider for the whole winter.
-Under `auto` the day is today; `christmas`, `aurora` and `valentine` by name
-hold it at 20 December, 18 January and 12 February. Reduced motion shows the
-day's scene, still. Design notes:
-[the year loop](design-docs/decisions/2026-12-the-year-loop.md).
-
-November is Bonfire Night: a bonfire with its guy and toffee apples on the
-rail, with occasional quiet fireworks in the rail's empty space above (never
-over the page; hidden with the shelf on small screens). Embers smoulder along
-the card tops and flare when the cursor passes. Two or three hedgehogs share
-a small woodpile on one ledge: once the page has been still for a few seconds
-they come out one at a time, potter about on stepping legs, sniff and blink,
-and one curls into a ball if the cursor comes close. Reduced motion shows the
-hedgehogs sat by their pile, one still firework and motionless flames. Preview with `?theme=bonfire`; design notes:
-[Bonfire Night](design-docs/bonfire/README.md).
-
-March is Mad March hares: a pot of daffodils on the rail, and tufts of grass
-and daffodil shoots along the ledges, swaying in a breeze and parting where
-the cursor brushes them. Two or three brown hares graze and sit up on the
-ledges; now and then a jack lopes up to the jill, they rear up and box where
-there is room, and she bolts, he chasing her ledge to ledge in bounding
-leaps, never over text, controls or charts. A cursor coming near makes them
-freeze, crouched with their ears up, then bolt. Reduced motion shows the
-hares sitting still. Preview with `?theme=hares`; design notes:
-[Mad March hares](design-docs/hares/README.md).
-
-April is an Easter egg hunt: a basket of painted eggs with three chicks on
-the rail. Eggs are tucked into the ends of the page's ledges, only their tops
-peeping over the edge; passing the cursor close to one makes it pop up, and a
-small found/total counter by the brand keeps score. The hunt is never saved:
-a reload starts a new one. Two or three European rabbits sit on the ledges
-twitching their noses, groom, and hop about on stepping legs; a cursor
-passing makes one sit up, one that lingers makes it thump and bolt for cover,
-and now and then one nudges a new egg into a ledge end. Reduced motion shows
-the rabbits sitting still and the hunt as it stands. Preview with
-`?theme=easter`; design notes: [Easter egg hunt](design-docs/easter/README.md).
-
-May is a bluebell wood: a clump of native bluebells growing from a mossy
-mound on the rail, and a low rim of moss along the page's ledges with small
-clumps of bluebells and cushions of moss where there is room. Two or three
-buff-tailed bumblebees work up a clump bell by bell, warm up and lift off,
-and bumble to another flower, the shelf's too, through the rail's air above
-it; a cursor moving close makes one dart out of its way, and now and then
-one flies head first into a card's side, bounces off and hovers, dazed. They
-are never over text, controls or charts. Reduced motion shows the bees
-perched still. Preview with `?theme=bluebells`; design notes:
-[Bluebell wood](design-docs/bluebells/README.md).
-
-June is a village fete: a cake stall on the rail (a coconut shy, a prize
-Victoria sandwich with its rosette, three jars of jam on a tablecloth), and
-bunting strung in the gaps between the page's ledges, festooned under page
-headings and across the gutters between cards, fluttering in a breeze and
-swinging when the cursor brushes it. Two common wasps circle the cake in the
-rail's air above it, never over the page, the nav or the identity chip; now
-and then one zigzags in, lands on the sponge and feeds. A cursor darting at
-one chases it off past the window's edge, and it comes back a little later.
-On a phone, where the rail has no shelf, there are no wasps. Reduced motion
-shows the wasps standing on the cake and a jar and the bunting at rest.
-Preview with `?theme=fete`; design notes:
-[Village fete](design-docs/fete/README.md).
-
-July is summer tennis: strawberries and cream, a jug of fruit cup and an
-old racquet and ball on a strip of mown lawn on the rail, and chalk court
-lines along the ledges. Two or three feral pigeons wander the first row of
-cards, walking with a bob of the head and pecking; a cursor coming close
-makes one shy away, and one swept past fast makes it clap up and fly off,
-coming back a few seconds later. Every minute or two a Harris's hawk sweeps
-low along their row and they fly away ahead of it, out of the window, and
-come back one at a time once it has gone. Now and then a ball rallies
-between two cards side by side, the gap between them the net, puffing chalk
-where it bounces on a line; a cursor swept across its path volleys it back.
-Nothing is drawn over text, controls or charts. Reduced motion shows the
-pigeons standing still. Preview with `?theme=wimbledon`; design notes:
-[Summer tennis](design-docs/wimbledon/README.md).
-
-August is the seaside: chips in their paper, a bucket and spade and a 99 on
-a drift of sand on the rail, and low drifts of sand along the page's ledges
-with a shell washed up here and there. Two or three herring gulls strut the
-ledges, eye the cursor and follow it while it moves; leave it still for five
-seconds and one swoops at it through clear air (never over text, controls or
-charts), pulls up beside it, lands and gives the long call with its bill
-wide open, while the others watch. Reduced motion shows the gulls standing
-still. Preview with `?theme=seaside`; design notes:
-[Seaside](design-docs/seaside/README.md).
-
-September is the harvest: a scarecrow beside a wheat sheaf, marrows and
-apples on the rail, and straw with scattered wheat grain along the page's
-ledges. Two or three carrion crows walk the ledges, bobbing their heads, and
-peck at the grain, which comes back once they leave it alone; they grow wary
-of a cursor coming near and sidle away from one, but never fly from it. Pass
-the cursor close to the scarecrow and it flaps its arms: every crow takes off
-and flies off the page by the top or the right edge (never over text,
-controls, charts or the rail), drifting back one at a time after a while. On
-a phone, with no scarecrow, they come and go on their own. Reduced motion
-shows the crows standing still and the scarecrow with its arms out. Preview
-with `?theme=harvest`; design notes: [Harvest](design-docs/harvest/README.md).
-
+Design notes: [the year loop](design-docs/decisions/2026-12-the-year-loop.md)
+and [its art](design-docs/year/README.md). Each set of animals has its own:
+[robins](design-docs/christmas/README.md), [foxes](design-docs/aurora/README.md),
+[cupids](design-docs/valentine/README.md), [hares](design-docs/hares/README.md),
+[rabbits](design-docs/easter/README.md), [bees](design-docs/bluebells/README.md),
+[wasps](design-docs/fete/README.md), [pigeons](design-docs/wimbledon/README.md),
+[gulls](design-docs/seaside/README.md), [crows](design-docs/harvest/README.md),
+[spiders](design-docs/halloween/README.md) and
+[hedgehogs](design-docs/bonfire/README.md).
 
 Queue add/reorder/promote are also available as JSON endpoints
 (`POST /api/queue`, `POST /api/queue/reorder`, `POST /api/queue/promote`). The dashboard has no auth, so keep it on your tailnet

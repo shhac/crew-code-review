@@ -22,14 +22,14 @@ import { arrive, flightAt, keepsApart, landFrom, leave, remaining, SPEED, type C
 export type Field = { page: PageMap; chaff: ReadonlyMap<number, Chaff>; clear: Clear; envelope: (p: Point) => Box };
 // alarm: the last alarm heard. restless: when one may next leave on its
 // own. landed: when the next may come back (the last to land, and a wait).
-export type Crows = { crows: Crow[]; size: 2 | 3; alarm: Alarm | null; restless: number; landed: number };
+export type Crows = { crows: Crow[]; size: 1 | 2 | 3; alarm: Alarm | null; restless: number; landed: number };
 type Spot = { floor: number; x: number };
 
 // Feeding spots are this far apart, and need grain this near.
 export const SPOT_APART = 90;
 export const SPOT_GRAIN = 30;
 const SPOT_STEP = 10;
-// A spot is tried at most this many times for a way out or in per frame.
+// At most this many spots are tried for a way out or in per frame.
 const TRIES = 40;
 // Scattered, they take off this far apart, nearest the scarecrow first, and
 // stay away this long after its last flap, each its own time.
@@ -100,21 +100,35 @@ function shuffled<T>(items: readonly T[], rand: Rand): T[] {
   return items.map((item) => ({ item, key: rand() })).sort((a, b) => a.key - b.key).map((k) => k.item);
 }
 
+// The spots there is time to try, in the order given: the ledges share the
+// tries, so one long ledge with no way off cannot use them all up.
+function triable(spots: readonly Spot[]): Spot[] {
+  const seen = new Map<number, number>();
+  const ranked = spots.map((s) => {
+    const rank = seen.get(s.floor) ?? 0;
+    seen.set(s.floor, rank + 1);
+    return { s, rank };
+  });
+  const tried = new Set([...ranked].sort((a, b) => a.rank - b.rank).slice(0, TRIES));
+  return ranked.filter((r) => tried.has(r)).map((r) => r.s);
+}
+
 // A feeding spot with a way out, ledges nobody is on first.
 function pickSpot(field: Field, taken: readonly Spot[], now: number, rand: Rand): Spot | null {
   const all = shuffled(feedingSpots(field, taken), rand);
   const lonely = all.filter((s) => !taken.some((t) => t.floor === s.floor));
-  return [...lonely, ...all.filter((s) => !lonely.includes(s))].slice(0, TRIES).find((s) => escapes(field, s, now)) ?? null;
+  return triable([...lonely, ...all.filter((s) => !lonely.includes(s))]).find((s) => escapes(field, s, now)) ?? null;
 }
 
 // Placed at feeding spots, scanning, two or three as the page has room;
 // one with no spot waits away and looks again.
-export function createCrows(field: Field, now: number, rand: Rand): Crows {
-  const placed = placeIds<Crow>([0, 1, 2], (others, id) => {
+// alone: just the one, come as a guest among other animals.
+export function createCrows(field: Field, now: number, rand: Rand, { alone = false } = {}): Crows {
+  const placed = placeIds<Crow>(alone ? [0] : [0, 1, 2], (others, id) => {
     const spot = pickSpot(field, claimsOf(others), now, rand);
     return spot && standing(id, spot.floor, spot.x, rand() < 0.5 ? 1 : -1, now, rand);
   });
-  const size = troupeSize(placed);
+  const size = alone ? 1 : troupeSize(placed);
   const crows = Array.from({ length: size }, (_, id) => placed.find((c) => c.id === id) ?? away(id, now + LOOK_AGAIN));
   return { crows, size, alarm: null, restless: now + between(rand, FIRST_RESTLESS.lo, FIRST_RESTLESS.hi), landed: -Infinity };
 }
@@ -207,7 +221,7 @@ function comeBack(g: Crows, field: Field, now: number, rand: Rand): Crows {
   const far = (s: Spot) => (scarecrow ? -apart(feetAt(field, s) ?? scarecrow, scarecrow) : 0);
   const left = (s: Spot) => !!c.from && c.from.floor === s.floor && Math.abs(c.from.x - s.x) < SPOT_APART;
   const spots = shuffled(feedingSpots(field, claimsOf(g.crows)), rand).sort((a, b) => Number(left(a)) - Number(left(b)) || far(a) - far(b));
-  const landing = firstOf(spots.slice(0, TRIES), (s) => {
+  const landing = firstOf(triable(spots), (s) => {
     const p = feetAt(field, s);
     const flight = p && arrive(p, field.page.width, field.clear, now, speedOf(rand));
     return flight && apartInAir(g, field, c, flight, now) ? { spot: s, flight } : null;
@@ -247,8 +261,9 @@ export function reconcileCrows(g: Crows, field: Field, now: number, rand: Rand):
 }
 
 // A crow that has never been out (the page had no spot for it when the
-// family was placed) is placed as the others were, with no arrival, once
-// the page has one; one that has left comes back by the air.
+// family was placed, or its own ledge went with the page it was on) is placed
+// as the others were, with no arrival, once the page has one; one that has
+// left comes back by the air.
 const unplaced = (c: Crow) => c.mode === 'away' && c.from === null && c.wait === 0;
 
 function keep(c: Crow, others: readonly Crow[], field: Field, now: number, rand: Rand): Crow {
@@ -290,14 +305,14 @@ function keepStanding(c: Crow, others: readonly Crow[], field: Field, now: numbe
     if (escapes(field, placed, now)) return placed;
   }
   const spot = pickSpot(field, claimsOf(others), now, rand);
-  return spot ? { ...standing(c.id, spot.floor, spot.x, c.dir, now, rand), wait: c.wait } : { ...away(c.id, now + LOOK_AGAIN), from: { floor: c.floor, x: c.x } };
+  return spot ? { ...standing(c.id, spot.floor, spot.x, c.dir, now, rand), wait: c.wait } : { ...away(c.id, now + LOOK_AGAIN), from: f ? { floor: c.floor, x: c.x } : null };
 }
 
 // Under reduced motion: every crow standing still. One already standing
 // keeps its place while its run is still there; the rest stand in the
 // middle of the longest clear runs with a way out, SPOT_APART from each
 // other, as many as the family has (or as the page has room for).
-export function restingCrows(field: Field, previous: Crows | null): Crows {
+export function restingCrows(field: Field, previous: Crows | null, { alone = false } = {}): Crows {
   const kept = (previous?.crows ?? []).filter((c) => {
     const f = field.page.floors.get(c.floor);
     return (grounded(c) || c.mode === 'takeoff') && !!f && !!runAt(f, field.page, WALKER, c.x);
@@ -310,7 +325,7 @@ export function restingCrows(field: Field, previous: Crows | null): Crows {
     return spot ? still(id, spot.floor, spot.x, 1) : null;
   };
   // Placed afresh, two or three as the page has room for three.
-  const size = previous?.size ?? troupeSize(fillTo(3, kept, place));
+  const size = previous?.size ?? (alone ? 1 : troupeSize(fillTo(3, kept, place)));
   const crows = [...kept, ...fillTo(size, kept, place, (id) => away(id, Infinity))].sort((a, b) => a.id - b.id);
   return { crows, size, alarm: previous?.alarm ?? null, restless: Infinity, landed: -Infinity };
 }

@@ -3,7 +3,7 @@
   // heading rule, a stack of cards (wall climbs between them), cards side by
   // side across a narrow gap (jumps), one sitting higher than its neighbour
   // (a jump up), and one running past the bottom of the window (a way out).
-  import WinterLayer from '../lib/theme/winter/WinterLayer.svelte';
+  import YearLayer from '../lib/theme/year/YearLayer.svelte';
   import ViewerChip from '../lib/ViewerChip.svelte';
   import { NO_SCENE, sceneLoader, type Scene } from '../lib/theme/scenes';
   import { markTheme, resolveSeason, resolveTheme, season, THEMES } from '../lib/theme/theme';
@@ -123,11 +123,11 @@
   <label><input type="checkbox" bind:checked={debug} /> debug</label>
 </div>
 <!-- The spiders and the manual clock are wired to the controls above, so those
-     two layers are mounted here by hand; every other set comes from its scene. -->
+     two layers are mounted here by hand; anything else is the year's scene. -->
 {#if theme === 'halloween'}
 <HalloweenLayer {timeScale} prefer={prefer || undefined} bind:world bind:floors />
 {:else if theme === 'christmas' && manual}
-<WinterLayer clock={() => elapsed} random={() => randomValue} lively={false} />
+<YearLayer clock={() => elapsed} random={() => randomValue} lively={false} />
 {:else}
 <svelte:component this={scene.Layer} />
 {/if}

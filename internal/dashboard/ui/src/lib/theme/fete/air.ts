@@ -2,8 +2,7 @@ import type { Box } from '../floors';
 import type { Sky } from '../sky';
 
 // The wasps' air, in the shelf stage's own coordinates so they ride with
-// it: the rail's air (the rail sky stretched down through the shelf's box,
-// measured in viewport coordinates by the shared rail air) and June's own
+// it: the rail's air (measured in viewport coordinates by sky.ts) and June's own
 // widening, an exit lane from the air's left edge out past the window's
 // left edge, over the air's top half: the rail's empty left padding, which
 // a chased wasp leaves by. design-docs/fete/README.md has the contract.

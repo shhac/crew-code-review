@@ -17,7 +17,8 @@ import drumstickArt from './gull-drumstick.webp';
 import flightBodyArt from './gull-flight-body.webp';
 import handUnderArt from './gull-hand-under.webp';
 import handArt from './gull-hand.webp';
-import headArt from './gull-head-upper.webp';
+import headArt from './gull-head.webp';
+import neckArt from './gull-neck.webp';
 import mandibleArt from './gull-mandible.webp';
 import tailFannedArt from './gull-tail-fanned.webp';
 import tailArt from './gull-tail.webp';
@@ -27,7 +28,7 @@ import curledFurArt from './gull-toes-curled-fur.webp';
 import curledArt from './gull-toes-curled.webp';
 import toesFurArt from './gull-toes-fur.webp';
 import toesArt from './gull-toes.webp';
-import { GULL_ARM, GULL_ARM_UNDER, GULL_BODY, GULL_DRUMSTICK, GULL_FLIGHT_BODY, GULL_HAND, GULL_HAND_UNDER, GULL_HEAD_UPPER, GULL_MANDIBLE, GULL_TAIL, GULL_TAIL_FANNED, GULL_TARSUS, GULL_TOES, GULL_TOES_CURLED } from './outlines';
+import { GULL_ARM, GULL_ARM_UNDER, GULL_BODY, GULL_DRUMSTICK, GULL_FLIGHT_BODY, GULL_HAND, GULL_HAND_UNDER, GULL_HEAD, GULL_MANDIBLE, GULL_NECK, GULL_TAIL, GULL_TAIL_FANNED, GULL_TARSUS, GULL_TOES, GULL_TOES_CURLED } from './outlines';
 
 // The herring gull put together from its parts, on the bird kit
 // (rig/bird.ts's legs and walk, rig/wings.ts's wings and flight poses): a
@@ -177,11 +178,12 @@ const STRETCH = { dx: 0.35, dy: -0.3 };
 // bill wide open and three small pulses of the head, then closed and
 // lowered over 0.25s (All About Birds; Filchagov).
 const CALL = { down: 0.3 / 1.6, up: 0.55 / 1.6, hold: 1.35 / 1.6 };
-const CALL_DOWN = 12;
-const CALL_UP = -10;
+const CALL_DOWN = 24;
+const CALL_UP = -32;
 // The call throws the head back about the top of the neck, where a gull's
 // skull meets it, so the bill rises without the crown rising with it.
 const NAPE = { x: 20.4, y: 4.6 };
+const NECK_SHARE = 0.25;
 const BILL_OPEN = 26;
 
 // Its bill open by `open` (0 to 1): the lower mandible turned down about
@@ -202,7 +204,7 @@ function callPose(t: number): { angle: number; lift: number; open: number } {
   if (t < CALL.hold) {
     // Three pulses, one for each note.
     const pulse = Math.sin((3 * Math.PI * (t - CALL.up)) / (CALL.hold - CALL.up)) ** 2;
-    return { angle: CALL_UP - 2 * pulse, lift: 1, open: 1 - 0.15 * pulse };
+    return { angle: CALL_UP - 5 * pulse, lift: 1, open: 1 - 0.15 * pulse };
   }
   const u = smooth((t - CALL.hold) / (1 - CALL.hold));
   return { angle: mix(CALL_UP, 0, u), lift: 1 - u, open: 1 - smooth(u / 0.6) };
@@ -239,7 +241,7 @@ function onGround(gull: RigGull, look: GullLook): Ground {
     // Brought down about the neck, thrown back about the nape: either way
     // its crown stays down.
     const turn = { angle, shift: { x: STRETCH.dx * lift, y: 0 } };
-    return { body, neck: angle > 0 ? turn : {}, skull: angle > 0 ? {} : turn, open, goals: planted };
+    return { body, neck: angle > 0 ? turn : { ...turn, angle: angle * NECK_SHARE }, skull: angle > 0 ? {} : { angle: angle * (1 - NECK_SHARE) }, open, goals: planted };
   }
   if (gull.pose === 'stand') {
     return { body, neck: {}, skull: { angle: clamp(look.gaze ?? 0, GAZE.up, GAZE.down) / 2 }, open: 0, goals: planted };
@@ -287,7 +289,9 @@ function inAir(gull: RigGull, now: number): FlightPose {
 const TIP = { x: -1.5, y: -18.2 };
 const NEAR_WING = wingOf({ art: WING, side: 'near', parent: 'body', root: NEAR_SHOULDER, tip: TIP, z: 0 });
 const FAR_WING = wingOf({ art: WING, side: 'far', parent: 'body', root: FAR_SHOULDER, tip: TIP, z: 0 });
-const HEAD_PARTS = ['gape', picture('lower mandible', 'jaw', mandibleArt, MANDIBLE, GULL_MANDIBLE), picture('head', 'skull', headArt, HEAD, GULL_HEAD_UPPER), 'eyelid'];
+// The neck and breast on the neck's base, the head over them at the nape,
+// both cut from one picture, so they sit in one box.
+const HEAD_PARTS = [picture('neck', 'neck base', neckArt, HEAD, GULL_NECK), 'gape', picture('lower mandible', 'jaw', mandibleArt, MANDIBLE, GULL_MANDIBLE), picture('head', 'skull', headArt, HEAD, GULL_HEAD), 'eyelid'];
 const gullOf = (air: boolean) => tetrapod(BIRD, {
   frame: FRAME,
   root: 'body',
@@ -335,7 +339,7 @@ function flying(gull: RigGull, look: GullLook): RigPose {
   const pose = inAir(gull, look.now);
   const body = turnAbout(-pose.pitch, HIPS);
   const folded = pose.wings.fold > 120;
-  const [far, near] = [FAR_WING.pose(pose.wings, 0, !folded), NEAR_WING.pose(pose.wings, 0, !folded)];
+  const [far, near] = [FAR_WING.pose(pose.wings, !folded), NEAR_WING.pose(pose.wings, !folded)];
   const joints = { ...far.joints, ...near.joints, 'tail fan': { angle: -10 * pose.tail } };
   const hips = IN_AIR.hips({ root: body, joints });
   // Down until its feet leave; then stretched down and back as they push
@@ -381,7 +385,7 @@ export const FORAGE_SPEED = 13;
 type Footprint = { width: number; height: number; down?: number };
 export const FOOTPRINTS: Record<GullPose, Footprint> = {
   stand: { width: 37, height: 26 }, strut: { width: 37, height: 25.75 }, forage: { width: 40.5, height: 25.5 },
-  eye: { width: 39.5, height: 26.5 }, call: { width: 39, height: 26 },
-  takeoff: { width: 43, height: 44.75, down: 5.75 }, flap: { width: 41, height: 39 }, glide: { width: 41, height: 26.5 },
+  eye: { width: 39.5, height: 26.5 }, call: { width: 39, height: 27 },
+  takeoff: { width: 43, height: 44.75, down: 5.75 }, flap: { width: 41, height: 39, down: 0.5 }, glide: { width: 41, height: 28.25 },
   stoop: { width: 44.5, height: 24.25 }, flare: { width: 44, height: 43.5, down: 3.5 }, settle: { width: 43, height: 43.75 },
 };

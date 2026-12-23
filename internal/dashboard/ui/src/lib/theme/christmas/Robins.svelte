@@ -9,7 +9,7 @@
   import { sceneLoop } from '../lifecycle';
   import { observePointer, pointerTracker, type Cursor, type Point } from '../pointer';
   import { between } from '../seed';
-  import { feet, sameFeet } from '../winter/feet';
+  import { feet, sameFeet } from '../year/feet';
   import { advanceFlock, answerFlock, createFlock, reconcileFlock } from './flock';
   import RobinArt from './RobinArt.svelte';
   import { createRobinPlayback } from './robin-playback';
@@ -27,6 +27,8 @@
   // A cursor still this long is worth coming to see, this often at most.
   const STILL = 1100;
   const VISITS = 6000;
+  // The second is its mate: a little smaller, and paler in the breast.
+  const SIZES = [1, 0.9];
   const players = [createRobinPlayback(), createRobinPlayback(1800)];
 
   let scene: Scene = { floors: new Map(), obstacles: [], width: 0, height: 0 };
@@ -121,8 +123,8 @@
 
 {#each drawings as { bird, drawing, articulation }, index (index)}
   {#if drawing}
-    <div class="robin" data-robin={index} data-floor={bird.perch?.floor} data-action={bird.action?.kind ?? 'idle'} data-pose={drawing.pose} data-facing={drawing.dir} data-rotation={drawing.rotation}
-      style="left: {drawing.x - ROBIN.anchorX}px; top: {drawing.y - ROBIN.anchorY}px; width: {ROBIN.width}px; height: {ROBIN.height}px; transform: rotate({drawing.rotation}deg) scaleX({drawing.dir}); transform-origin: {ROBIN.anchorX}px {ROBIN.anchorY}px">
+    <div class="robin" class:mate={index === 1} data-robin={index} data-floor={bird.perch?.floor} data-action={bird.action?.kind ?? 'idle'} data-pose={drawing.pose} data-facing={drawing.dir} data-rotation={drawing.rotation}
+      style="left: {drawing.x - ROBIN.anchorX}px; top: {drawing.y - ROBIN.anchorY}px; width: {ROBIN.width}px; height: {ROBIN.height}px; transform: rotate({drawing.rotation}deg) scale({drawing.dir * SIZES[index]}, {SIZES[index]}); transform-origin: {ROBIN.anchorX}px {ROBIN.anchorY}px">
       <RobinArt pose={drawing.pose} {articulation} {reduced} />
     </div>
   {/if}
@@ -130,4 +132,5 @@
 
 <style>
   .robin { position: absolute; max-width: none; }
+  .mate { filter: saturate(.78) brightness(1.08) hue-rotate(9deg); }
 </style>

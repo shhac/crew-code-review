@@ -4,8 +4,7 @@
   // the bonfire on the rail. The layer takes no pointer events.
   import { onMount } from 'svelte';
   import { samePage, type Ledge, type PageMap } from '../floors';
-  import Geometry from '../Geometry.svelte';
-  import { ledgeScene, placeTroupe } from '../layout';
+  import { ledgeScene, placeTroupe, restOf, type About } from '../layout';
   import type { Cursor } from '../pointer';
   import { easeGazes } from '../rig/gaze';
   import Rig from '../rig/Rig.svelte';
@@ -13,6 +12,12 @@
   import { createHogs, hogPoint, PILE, reconcileHogs, restingHogs, stepHogs, type Hog, type Hogs } from './hedgehog';
   import { gazeAt, hogRig } from './hedgehog-rig';
   import woodpile from './woodpile.webp';
+
+  // How much of it lies about (0 to 1), which of its animals are here, and
+  // what of the page is theirs.
+  export let amount = 1;
+  export let animals: About = 'troupe';
+  export let view: (page: PageMap) => PageMap = (page) => page;
 
   let floors: ReadonlyMap<number, Ledge> = new Map();
   let scene: PageMap = { floors, obstacles: [], width: 0, height: 0 };
@@ -26,7 +31,7 @@
   const STILL_HEAT = 0.55;
 
   const at = (hog: Hog) => (hog.mode === 'hidden' ? null : hogPoint(hog, group?.home ?? null, scene));
-  $: pile = group?.home ? floors.get(group.home.floor) : undefined;
+  $: pile = group?.home ? scene.floors.get(group.home.floor) : undefined;
   $: shown = (group?.hogs ?? []).flatMap((hog) => {
     const point = at(hog);
     return point ? [{ hog, point, pose: hogRig(hog, { now, gaze: gazes.get(hog.id) ?? 0, still: reduced }) }] : [];
@@ -43,26 +48,30 @@
   // motion then keeps them put.
   const troupe = placeTroupe({ create: createHogs, reconcile: reconcileHogs, resting: restingHogs, freshOnEnter: true });
 
+  // Doing nothing quick.
+  const RESTING: ReadonlySet<string> = new Set(['hidden', 'peek', 'sniff', 'curled']);
+
   onMount(() => ledgeScene({
     motion(still) { reduced = still; group = troupe.motion(group, still); },
-    measured(page, previous, time) {
-      scene = page;
+    measured(page, _previous, time) {
+      const before = scene;
+      scene = view(page);
       floors = page.floors;
-      embers = reconcileEmbers(floors, embers);
-      group = troupe.place(group, page, samePage(page, previous), time, reduced);
+      embers = reconcileEmbers(floors, embers, amount);
+      group = animals && troupe.place(group, scene, samePage(scene, before), time, reduced);
     },
     frame(time, step) {
       now = time;
       if (!step) return;
       group = group && stepHogs(group, scene, time, step.dt, Math.random, step.cursor);
       gazes = gazing(group?.hogs ?? [], step.cursor, step.dt);
+      return restOf(group?.hogs, RESTING);
     },
     stroke(segment) { embers = fanEmbers(embers, floors, segment); },
   }));
 </script>
 
 <div class="seasonal-overlay" aria-hidden="true" data-bonfire>
-  <Geometry {floors} />
   <svg width="100%" height="100%">
     <defs>
       <radialGradient id="ember-glow">

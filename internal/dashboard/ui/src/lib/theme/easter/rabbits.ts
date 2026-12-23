@@ -18,7 +18,9 @@ const WARN_REACH = 260;
 // they were placed), and each one.
 export type Rabbits = { target: number; rabbits: Rabbit[] };
 
-export function createRabbits(scene: PageMap, now: number, rand: Rand): Rabbits {
+// alone: just the one, come as a guest among other animals.
+export function createRabbits(scene: PageMap, now: number, rand: Rand, { alone = false } = {}): Rabbits {
+  if (alone) return { target: 1, rabbits: placeIds<Rabbit>([0], (others, id) => createRabbit(scene, now, rand, others, fresh(id))) };
   const three = placeIds<Rabbit>([0, 1, 2], (others, id) => createRabbit(scene, now, rand, others, fresh(id)));
   const target = troupeSize(three);
   return { target, rabbits: three.slice(0, target) };
@@ -32,8 +34,8 @@ export function reconcileRabbits(group: Rabbits, scene: PageMap, now: number, ra
 }
 
 // Reduced motion: all sitting, each kept where it sat where it still can be.
-export function restingRabbits(scene: PageMap, previous: Rabbits | null): Rabbits {
-  const group = previous ?? { target: createRabbits(scene, 0, () => 0.5).target, rabbits: [] };
+export function restingRabbits(scene: PageMap, previous: Rabbits | null, { alone = false } = {}): Rabbits {
+  const group = previous ?? { target: createRabbits(scene, 0, () => 0.5, { alone }).target, rabbits: [] };
   const rabbits = regroup(group.rabbits, group.target, (r, settled, all) => restingRabbit(scene, r, settled, r, all), (others, id) => restingRabbit(scene, null, others, fresh(id)));
   return { ...group, rabbits };
 }

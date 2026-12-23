@@ -82,6 +82,44 @@ test('a roaming spider does not block a click', async ({ page }) => {
   expect(hits.filter((h) => h.landsOnDecoration)).toEqual([]);
 });
 
+// A label or a placeholder tells a person what to do, so whatever else the
+// spiders cross, they are never in front of a control, and webs hang behind.
+test('no spider or web is ever in front of a button or a box to type in', async ({ browser }) => {
+  test.setTimeout(60_000);
+  const visits = [[1440, '/'], [1024, '/'], [1024, '/config'], [1280, '/prompt'], [390, '/history'], [390, '/metrics']] as const;
+  const results = await Promise.all(visits.map(async ([width, route]) => {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    await page.goto(`${route}?theme=halloween`);
+    await expect(page.locator('.crawler').first()).toBeAttached({ timeout: 25_000 });
+    const found = await page.evaluate(async () => {
+      const covered = new Set<string>();
+      const until = performance.now() + 15_000;
+      // The corners of a spider's box are empty, by more than this.
+      const EMPTY = 6;
+      while (performance.now() < until) {
+        await new Promise(requestAnimationFrame);
+        const controls = [...document.querySelectorAll('main button, main input, main select, main textarea')].map((el) => ({ el, r: el.getBoundingClientRect() }));
+        for (const spider of document.querySelectorAll('.crawler .sprite, .resident .sprite')) {
+          const s = spider.getBoundingClientRect();
+          const hit = controls.find(({ r }) => s.left + EMPTY < r.right && s.right - EMPTY > r.left && s.top + EMPTY < r.bottom && s.bottom - EMPTY > r.top);
+          if (hit) covered.add(`${spider.parentElement?.className} over ${hit.el.outerHTML.slice(0, 80)}`);
+        }
+      }
+      // Holes are cut in the webs wherever a control lies under one.
+      const holes = getComputedStyle(document.querySelector('.webs') ?? document.body).clipPath;
+      const webs = [...document.querySelectorAll('div.web')].map((w) => w.getBoundingClientRect()).filter((w) => w.width);
+      const under = [...document.querySelectorAll('main button, main input, main select, main textarea')].map((el) => el.getBoundingClientRect())
+        .filter((r) => webs.some((w) => r.left < w.right && r.right > w.left && r.top < w.bottom && r.bottom > w.top));
+      return { covered: [...covered], under: under.length, holes: Math.max(0, holes.split('Z').length - 2) };
+    });
+    await page.close();
+    return { visit: `${width} ${route}`, ...found };
+  }));
+  expect(results.flatMap((r) => r.covered.map((c) => `${r.visit}: ${c}`))).toEqual([]);
+  expect(results.some((r) => r.under > 0)).toBe(true);
+  for (const r of results) expect(r.holes, r.visit).toBeGreaterThanOrEqual(r.under);
+});
+
 test('climbing leaves a moving silk tail below the spider, then fades the used thread', async ({ page }, testInfo) => {
   test.setTimeout(60_000);
   // A repeatable stroll: arrive, walk a little, seek the line just left behind.

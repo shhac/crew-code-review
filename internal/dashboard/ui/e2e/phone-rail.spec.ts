@@ -8,7 +8,7 @@ import { coveredContent } from './content';
 // hand here, once the page has settled, so that nothing else moving in main
 // can hide a lag.
 
-const plants = '[data-hares] [data-plant]';
+const plants = '[data-ground] [data-plant]';
 
 const frames = (page: Page, n: number) => page.evaluate((n) => new Promise<void>((done) => {
   const step = (left: number) => (left ? requestAnimationFrame(() => step(left - 1)) : done());
@@ -16,7 +16,7 @@ const frames = (page: Page, n: number) => page.evaluate((n) => new Promise<void>
 }), n);
 
 // Where each ledge's plants are drawn, from their groups' transforms.
-const ledges = (page: Page) => page.locator('[data-hares] svg > g').evaluateAll((gs) => gs.map((g) => g.getAttribute('transform') ?? ''));
+const ledges = (page: Page) => page.locator('[data-ground] > g').evaluateAll((gs) => gs.map((g) => g.getAttribute('transform') ?? ''));
 const ys = (transforms: string[]) => transforms.map((t) => Math.round(Number(/translate\([^ ]+ ([^)]+)\)/.exec(t)?.[1])));
 
 for (const route of ['/metrics', '/history']) {

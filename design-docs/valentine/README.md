@@ -1,8 +1,8 @@
 # Valentine's (2026-10-10)
 
-> Since 2026-12-22 Valentine's is a week of one winter
+> Since 2026-12-22 Valentine's is a week of one scene for the whole year
 > ([the year loop](../decisions/2026-12-the-year-loop.md)): the shelf and layer
-> named below are now `lib/theme/winter/`, and the cupids
+> named below are now `lib/theme/year/`, and the cupids
 > `valentine/Cupids.svelte`.
 
 **Pins**: written against `ea7e9d5` (the hedgehog rebuilt from one drawing).
@@ -416,6 +416,7 @@ an edit of that drawing:
 | `cupid-parts.png` | `cupid-body.webp`, `cupid-head.webp`, `cupid-wing.webp` | 10.33x12.58 at (5.64, 8.9), 11.58x11 at (6.32, 1.03), 8.33x11.17 at (1.3, 5) |
 | `cupid-limbs.png` | `cupid-arm.webp`, `cupid-hand.webp`, `cupid-thigh.webp`, `cupid-shin.webp`, `cupid-foot.webp`, each with a `-fur` version | arm 2 units thick, fist 2.08 tall, thigh 2.83 and shin 2.17 thick, foot 3.17 long |
 | `cupid-hand-open.png` | `cupid-hand-open.webp`, with a `-fur` version | 3.08x3 units, the wrist 0.35 in and 1.72 down |
+| the same sources, recoloured by `export.py`'s `LOOKS` | each piece again as `-chestnut` and `-copper` (2026-12-22) | cut the same, so three cupids are three children on one rig |
 
 The cupid's pictures are in drawing units, all on one scale: each sheet's
 eye is measured (`art.py`'s `feature`, from a seed point set in

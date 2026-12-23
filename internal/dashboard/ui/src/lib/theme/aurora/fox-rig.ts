@@ -1,12 +1,14 @@
+import { clamp01, mix, mixPoint, smooth } from '../math';
 import type { Point } from '../pointer';
-import { gaitPhase, restingFeet, stepping, type Gait, type Step } from '../rig/gait';
-import { blinking, breath } from '../rig/life';
+import { gaitPhase, onSoles, restingFeet, stepping, type Gait, type Step } from '../rig/gait';
+import { gazeFrom } from '../rig/gaze';
+import { blinking, breath, glancing, takenUp } from '../rig/life';
 import { lidLayers, turnAbout, turned, type Frame, type Fur, type LimbArt, type RigPose, type Turn } from '../rig/rig';
 import { compose } from '../rig/skeleton/compose';
 import { wholePicture } from '../rig/skeleton/picture';
 import { head, MAMMAL, picture, spine, tetrapod, type HingedArtLeg } from '../rig/skeleton/tetrapod';
 import type { JointSpec } from '../rig/skeleton/types';
-import { leapt, poseOf, type Fox } from './fox';
+import { leapt, poseOf, SHAKE, SIT_DOWN, type Fox } from './fox';
 import alertArt from './fox-alert.webp';
 import curledArt from './fox-curled.webp';
 import haunchFurArt from './fox-haunch-fur.webp';
@@ -128,9 +130,15 @@ const TROT: Gait = { stride: 6, lift: 3.2, stance: 0.55, beats: [HIND_FIRST, 0.5
 // Where each leg ends: on the toes' back, as high as they stand.
 const FEET = GROUND - (TOES.height - TOES.heel.y);
 
-export type FoxLook = { now: number; still: boolean };
+// How far its head turns toward a cursor while it is sat, and from how far
+// it notices one: its eye there, sat up.
+const LOOK = 18;
+const LOOK_REACH = 220;
+export const gazeAt = gazeFrom({ eye: { x: 24.3, y: 4 }, anchor: ANCHOR, scale: SCALE, look: LOOK, reach: LOOK_REACH });
+
+export type FoxLook = { now: number; gaze: number; still: boolean };
 // What the drawing reads of a fox.
-export type RigFox = Pick<Fox, 'mode' | 'walked' | 'seed' | 'until' | 'ear' | 'look'>;
+export type RigFox = Pick<Fox, 'mode' | 'walked' | 'seed' | 'since' | 'until' | 'ear' | 'look'>;
 
 // Where the feet go, from where the hips and shoulders are and where each
 // leg leaves the body, the body posed so.
@@ -139,16 +147,39 @@ type Feet = (at: { hips: readonly Point[]; outs: readonly Point[] }) => Point[];
 const LEAPING = { fore: { contact: 0, fold: 0, digits: 15 }, hind: { contact: 0, fold: 0.45, digits: 0 } } as const;
 // steps: where each foot is in its step, when stepping (stepsOf); held:
 // how a paw off the ground is held (free, how far folded, its toes).
-type Held = { contact: number; fold: number; digits: number };
+type Held = { contact?: number; fold?: number; digits?: number; walksOn?: HingedArtLeg['walksOn'] };
 type Stance = { body: Turn; head: number; tail: number; feet: Feet; steps?: Step[]; held?: (leg: HingedArtLeg) => Held };
 
 // How far each foot is ahead (1) or behind (-1) through its step, where its
 // shoulder blade swings it and its hip goes with it.
 const along = (step: Step) => (step.down ? 1 - 2 * step.t : 2 * step.t - 1);
 
-// Feet planted on the ledge, fore and hind each set this far from where
-// its leg leaves the body.
-const planted = (foreBy: number, hindBy: number): Feet => ({ outs }) => outs.map((o, i) => ({ x: o.x + (LEGS[i].fore ? foreBy : hindBy), y: FEET }));
+// Where its paws are as it stands; bowed, the forepaws stepped out ahead;
+// gathered to spring, all four drawn in.
+const STAND: Point[] = STANDS.map((x) => ({ x, y: FEET }));
+const setBy = (fore: number, hind: number): Point[] => STAND.map((p, i) => ({ x: p.x + (LEGS[i].fore ? fore : hind), y: p.y }));
+const BOWED = setBy(4.6, 0);
+const GATHERED = setBy(0.6, 1);
+const BOW = 320;
+const GATHER = 240;
+const LANDS = 140;
+// Coming down on whatever is under the snow: nose first, its rump up.
+const DIVE = 21;
+const DIVE_UP = -1.1;
+// How near flat on the snow its hind feet lie, sat.
+const SAT = 0.88;
+// Paws stepping from one place to another as a pose is taken up (\`by\`, 0 to
+// 1), one after the other so it always has some to stand on, each lifted
+// off the snow as it goes.
+const STEP_UP = 1.3;
+function stepped(by: number, from: readonly Point[], to: readonly Point[]): Pick<Stance, 'feet' | 'held'> {
+  const through = LEGS.map((leg, i) => (from[i].x === to[i].x ? 0 : clamp01((by - (leg.far ? 0.4 : 0.05)) / 0.5)));
+  const off = through.map((t) => Math.sin(Math.PI * t));
+  return {
+    feet: () => from.map((p, i) => { const at = mixPoint(p, to[i], through[i]); return { x: at.x, y: at.y - STEP_UP * off[i] }; }),
+    held: (leg) => { const lifted = off[LEGS.indexOf(leg)]; return lifted > 1e-6 ? { contact: 1 - lifted, fold: 0.3 * lifted } : {}; },
+  };
+}
 const standing = (tail: number): Stance => ({ body: turnAbout(0, HIND), head: 0, tail, feet: ({ hips }) => restingFeet(LEGS, hips, FEET) });
 
 // The body's turn and where the feet go, for each way the fox stands.
@@ -170,27 +201,58 @@ function stance(fox: RigFox, look: FoxLook): Stance {
     // Each tuned against its key pose (design-docs/aurora/fox-pose-*.png,
     // laid over the rig in the critters lab). A positive head turns the nose
     // down; a positive tail lifts it.
-    case 'stretch':
-      // A play bow: the front sinks onto forelegs reaching forward.
-      return { body: turnAbout(16, HIND), head: 8, tail: 6, feet: planted(5, -0.3) };
-    case 'crouch':
-      // Stalking: low, head down and forward, tail low, legs gathered.
-      return { body: turnAbout(4, HIND, 0, 2.5), head: 28, tail: -22, feet: planted(1.5, -1.5) };
+    case 'stretch': {
+      // A play bow: the front sinks onto forelegs reaching forward, each
+      // stepping out there, then back as it gets up; at its lowest it leans
+      // back into it, its tail curling over.
+      const by = takenUp(fox.since, fox.until, look.now, BOW);
+      const lean = by * Math.sin((Math.PI * (look.now - fox.since)) / (fox.until - fox.since));
+      return { body: turnAbout(16 * by, HIND, -0.5 * lean), head: 8 * by - 10 * lean, tail: 6 * by + 7 * lean, ...stepped(by, STAND, BOWED) };
+    }
+    case 'crouch': {
+      // Stalking: low, head down and forward, tail low, legs gathered; then
+      // its hindquarters wiggle, winding up to spring.
+      const by = smooth((look.now - fox.since) / GATHER);
+      const wound = smooth((look.now - fox.since - GATHER) / 120);
+      const wiggle = wound * Math.sin(look.now / 38);
+      return { body: turnAbout(4 * by, HIND, 0.32 * wiggle, 2.5 * by), head: 28 * by - 1.5 * wiggle, tail: -22 * by + 7 * wiggle, ...stepped(by, STAND, GATHERED) };
+    }
+    case 'sit': {
+      // Sat on its hocks, its forelegs straight under it and its tail along
+      // the snow, looking about; its paws never move, sitting or getting up.
+      const by = takenUp(fox.since, fox.until, look.now, SIT_DOWN);
+      const about = by * (look.gaze || 7 * -glancing(fox.seed, look.now));
+      const swish = by * 3.4 * Math.sin(look.now / 520) * Math.max(0, Math.sin(look.now / 1900 + fox.seed));
+      return {
+        body: turnAbout(-20 * by, HIND, 0, 3.4 * by), head: 19 * by + about, tail: -4 * by + swish, feet: () => STAND,
+        held: (leg) => ({ walksOn: onSoles([leg], SAT * by)[0].walksOn }),
+      };
+    }
+    case 'shake': {
+      // Shaking the snow off, from its nose back to its tail.
+      const t = clamp01(1 - (fox.until - look.now) / SHAKE);
+      const strong = Math.sin(Math.PI * t);
+      const whip = (lag: number) => strong * Math.sin(look.now / 21 - lag);
+      const rising = 1 - smooth((look.now - fox.since) / LANDS);
+      return { body: turnAbout(16 * rising + 1.6 * whip(1.2), HIND), head: 6 * strong + 11 * whip(0), tail: 14 * whip(2.6), feet: () => STAND };
+    }
     case 'leap': {
       // Nose up as it springs, nose down as it lands: hind legs trail, then
       // the forelegs reach for the snow.
       const t = leapt(fox, look.now);
+      const dive = smooth(t);
       const reach = (o: Point, i: number): Point => (LEGS[i].fore ? { x: o.x + 2 + 1.5 * t, y: o.y + 3.5 + 1.5 * t } : { x: o.x - 3 - 3 * t, y: o.y + 4.5 - 3 * t });
       // Its paws free in the air: the forepaws reaching on from straight
       // wrists, toes tipped down for the snow, the hind paws trailing out
       // behind from opened hocks, toes in line.
-      return { body: turnAbout(-8 + 20 * t, HIND), head: 8 * t, tail: 10 - 15 * t, feet: ({ outs }) => outs.map(reach), held: (leg) => (leg.fore ? LEAPING.fore : LEAPING.hind) };
+      return { body: turnAbout(mix(-12, DIVE, dive), HIND, 0, mix(0.8, DIVE_UP, dive)), head: -4 + 26 * dive, tail: 14 - 34 * dive, feet: ({ outs }) => outs.map(reach), held: (leg) => (leg.fore ? LEAPING.fore : LEAPING.hind) };
     }
     case 'dig': {
       // Nose in the snow, forepaws scrabbling turn about.
       const scrabble = (i: number) => Math.sin(look.now / 55 + (i === 1 ? Math.PI : 0));
       const paw = (o: Point, i: number): Point => (LEGS[i].fore ? { x: o.x + 2.5 + 1.2 * scrabble(i), y: FEET - Math.max(0, 1.4 * scrabble(i)) } : { x: o.x - 0.4, y: FEET });
-      return { body: turnAbout(16, HIND), head: 38, tail: 2 + sway, feet: ({ outs }) => outs.map(paw) };
+      const settled = smooth((look.now - fox.since) / LANDS);
+      return { body: turnAbout(mix(DIVE, 16, settled), HIND), head: mix(22, 38, settled), tail: mix(-20, 2, settled) + sway, feet: ({ outs }) => outs.map(paw) };
     }
     default:
       return standing(sway);

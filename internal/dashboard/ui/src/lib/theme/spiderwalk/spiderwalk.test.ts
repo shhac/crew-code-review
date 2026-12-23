@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { advance, away, pose, weighted, type Choice, type Floor, type Frame, type Line, type Pose, type Spider, type World } from '.';
+import type { Box } from '../box';
+import { clearWay, overControl } from './clear';
 import { floorBelow, jumpTarget, reachesTopWeb, resolve, wallTarget } from './routes';
 import { USED_LINE_FADE } from './model';
 
@@ -28,7 +30,7 @@ function run(
   spider: Spider,
   page: Map<number, Floor> | ((t: number) => Map<number, Floor>),
   seconds: number,
-  opts: { rand?: () => number; prefer?: Choice; lines?: Line[]; within?: Frame; pointer?: (t: number, at: Pose | null) => Point | undefined } = {},
+  opts: { rand?: () => number; prefer?: Choice; lines?: Line[]; within?: Frame; pointer?: (t: number, at: Pose | null) => Point | undefined; controls?: (t: number) => Box[] } = {},
 ): Run[] {
   const within = opts.within ?? frame;
   const rand = opts.rand ?? Math.random;
@@ -38,7 +40,7 @@ function run(
     const floors = floorsAt(t);
     const last = trail[trail.length - 1];
     const pointer = opts.pointer?.(t, last.poses[0]);
-    const world = advance(last.world, { floors, frame: within, dt: 1 / 60, rand, prefer: opts.prefer, pointer });
+    const world = advance(last.world, { floors, frame: within, dt: 1 / 60, rand, prefer: opts.prefer, pointer, controls: opts.controls?.(t) });
     trail.push({ world, poses: world.spiders.map((s) => pose(s, floors, within)) });
   }
   return trail;
@@ -395,5 +397,84 @@ describe('startled mid-way', () => {
   it('a spider lowering itself out of the frame carries on regardless', () => {
     const leaving: Spider = { kind: 'dangle', from: 1, x: 100, dir: 1, drop: 40, to: null, reach: Infinity, out: true, phase: 'down', left: 0 };
     expect(advance({ spiders: [leaving], lines: [], nextLine: 1 }, ctx({ x: 400, y: 365 })).spiders[0]).toMatchObject({ phase: 'down', out: true });
+  });
+});
+
+describe('the page\'s controls', () => {
+  const button = (left: number, top: number, width = 90, height = 32): Box => ({ left, top, right: left + width, bottom: top + height });
+  const column = new Map([[1, card(200)], [2, card(420)], [3, card(640)]]);
+
+  it('a way is clear only with room for a spider on both sides, and for its swing further down', () => {
+    const down = { from: { x: 500, y: 100 }, to: { x: 500, y: 700 } };
+    expect(clearWay([button(480, 300)], down.from, down.to)).toBe(false);
+    expect(clearWay([button(530, 300)], down.from, down.to)).toBe(false);
+    expect(clearWay([button(580, 300)], down.from, down.to)).toBe(true);
+    expect(clearWay([button(580, 300)], down.from, down.to, { tie: down.from })).toBe(true);
+    expect(clearWay([button(580, 640)], down.from, down.to, { tie: down.from })).toBe(false);
+    expect(clearWay([button(480, 800)], down.from, down.to)).toBe(true);
+    expect(clearWay(undefined, down.from, down.to)).toBe(true);
+  });
+
+  it('turns round at a button standing over its floor', () => {
+    const trail = run({ kind: 'walk', floor: 1, x: 100, dir: 1, left: 60, goal: null }, column, 6, { rand: fixed(0.5), controls: () => [button(480, 165)] });
+    const turned = spiders(trail).find((s) => s.kind === 'rest');
+    expect(turned).toMatchObject({ dir: -1 });
+    expect(Math.max(...trail.flatMap((r) => (r.poses[0]?.drawing === 'walk' ? [r.poses[0].x] : [])))).toBeLessThan(480 - 30);
+  });
+
+  it('comes down only where nothing is in the way, or waits', () => {
+    const covered = [{ left: 0, right: 1200, top: 100, bottom: 130 }];
+    expect(spiders(run(away(fixed(0)), column, 30, { rand: mulberry32(3), controls: () => covered })).every((s) => s.kind === 'away')).toBe(true);
+    const gap = [{ left: 0, right: 500, top: 100, bottom: 130 }, { left: 700, right: 1200, top: 100, bottom: 130 }];
+    const first = spiders(run(away(fixed(0)), column, 30, { rand: mulberry32(3), controls: () => gap })).find((s) => s.kind === 'dangle');
+    expect(first?.kind === 'dangle' && first.x > 540 && first.x < 660).toBe(true);
+  });
+
+  it('hops in from the side of a narrow window when a control blocks the whole way down', () => {
+    const phone: Frame = { width: 390, height: 844, bottomWeb: false };
+    const page = new Map([[1, card(500, 14, 376)]]);
+    const bar = [{ left: 14, right: 376, top: 300, bottom: 340 }];
+    const trail = run(away(fixed(0)), page, 4, { rand: mulberry32(2), within: phone, controls: () => bar });
+    const first = trail.find((r) => r.poses[0]);
+    expect(first?.world.spiders[0]).toMatchObject({ kind: 'act', tween: { name: 'leap' } });
+    const x = first?.poses[0]?.x ?? NaN;
+    expect(x < 0 || x > phone.width).toBe(true);
+    expect(spiders(trail).some((s) => walking(s, 1))).toBe(true);
+  });
+
+  // Buttons and boxes strewn over every sort of page: whatever a spider does
+  // there, startled or not, no frame of it is over one.
+  const pages: Record<string, Map<number, Floor>> = {
+    'a stacked column': column,
+    'cards side by side': new Map([[1, card(200, 100, 480)], [2, card(200, 500, 880)], [3, card(410, 100, 480)], [4, card(380, 500, 880)], [5, card(610, 100, 880, 1200)]]),
+    'a taller neighbour': new Map([[1, card(500, 200, 600, 800)], [2, card(300, 620, 1000, 800)]]),
+    'under the top right web': new Map([[1, card(150, 600, 1150)], [2, card(400, 600, 1150, 1000)]]),
+  };
+  for (const [name, floors] of Object.entries(pages)) {
+    it(`${name}: a spider is never in front of a control, and still gets about`, () => {
+      const doing = new Set<string>();
+      const faults = [21, 22, 23, 24, 25, 26].flatMap((seed) => {
+        const rand = mulberry32(seed);
+        const controls = Array.from({ length: 5 }, () => button(100 + rand() * 1000, 20 + rand() * 740, 30 + rand() * 160, 24 + rand() * 20));
+        const pointer = (t: number, at: Pose | null) => (at && t % 15 < 4 ? { x: at.x + 60 * Math.cos(t * 3), y: at.y + 60 * Math.sin(t * 3) } : undefined);
+        return run(away(fixed(0)), floors, 120, { rand, within: { ...frame, bottomWeb: true }, pointer, controls: () => controls }).flatMap((r, i) => {
+          const s = r.world.spiders[0];
+          doing.add(s.kind === 'act' ? s.tween.name : s.kind);
+          return r.poses[0] && overControl(r.poses[0], controls) ? [`seed ${seed} frame ${i} ${s.kind === 'act' ? s.tween.name : s.kind}`] : [];
+        });
+      });
+      expect(faults).toEqual([]);
+      expect([...doing]).toEqual(expect.arrayContaining(['walk', 'dangle', 'settle']));
+      expect(doing).not.toContain('slip-away');
+    });
+  }
+
+  it('is gone in a blink when the page puts a control under it, and comes back clear of it', () => {
+    const spider: Spider = { kind: 'rest', floor: 1, x: 200, dir: 1, left: 60 };
+    const late = button(470, 170);
+    const trail = run(spider, column, 20, { rand: mulberry32(5), controls: (t) => (t > 1 ? [late] : []) });
+    const over = trail.filter((r, i) => i > 62 && r.poses[0] && overControl(r.poses[0], [late]));
+    expect(over.length).toBeLessThanOrEqual(13);
+    expect(spiders(trail).slice(80).some((s) => s.kind === 'walk')).toBe(true);
   });
 });

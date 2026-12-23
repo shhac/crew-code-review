@@ -47,11 +47,14 @@ export function createBird(scene: Scene, now: number, rand: () => number): Bird 
   // Leave enough time for the resting peck to finish before ordinary movement.
   return { perch: safePerch(scene), action: null, restUntil: restFrom(now, rand), flightAt: nextFlightFrom(now, rand), cooldown: -Infinity, nearAt: -Infinity, alert: false, escapeHops: 0 };
 }
+// Of a hop, how far through it leaves the ledge, crouched to spring, and is
+// down again to take up the landing (parts-pose.ts's hop).
+const HOP = { off: .3, down: .74 };
 export function birdPose(b: Bird, scene: Scene, now: number): (Point & { dir: 1 | -1; rotation: number; pose: 'perch' | 'alert' | 'flight' }) | null {
   if (!b.perch || !scene.floors.has(b.perch.floor)) return null;
   const a = b.action;
   const t = a ? clamp01((now - a.start) / a.duration) : 0;
-  const p = a ? a.route ? routePoint(a.route, t) : arcPoint(a, t) : position(b.perch, scene);
+  const p = a ? a.route ? routePoint(a.route, t) : arcPoint(a, clamp01((t - HOP.off) / (HOP.down - HOP.off))) : position(b.perch, scene);
   const dir = a?.route ? routeFacing(a.route, t) : a?.kind === 'flight' ? a.target.dir : b.perch.dir;
   return { ...p, dir, rotation: a?.route ? routeTilt(a.route, t) : 0,
     pose: a?.kind === 'flight' ? 'flight' : b.alert && !a ? 'alert' : 'perch' };
@@ -76,7 +79,7 @@ const spreadOver = <T>(all: readonly T[], most: number): T[] => {
 function hopTo(from: Point, target: Perch, rise: number, s: Scene, now: number, rand: () => number): Action | null {
   const to = position(target, s);
   if (choosePerch(s.floors, s.width, s.height, target) !== target || !safeRoute(from, to, rise, s, 'hop')) return null;
-  return { from, to, target, rise, start: now, duration: between(rand, 220, 320), kind: 'hop' };
+  return { from, to, target, rise, start: now, duration: between(rand, 380, 480), kind: 'hop' };
 }
 // A flight from perch to somewhere else, another ledge if there is one; from
 // a cursor, the way dir points and no nearer to it.

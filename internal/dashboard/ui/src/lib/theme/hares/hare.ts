@@ -16,11 +16,11 @@ import { REACH } from './trail';
 // its motion (its tests check this).
 export const POSES: Record<HarePose, { width: number; height: number }> = {
   stand: { width: 35.5, height: 33.75 },
-  graze: { width: 38, height: 24.75 },
+  graze: { width: 38, height: 26.75 },
   sit: { width: 33.5, height: 34.75 },
   alert: { width: 34.5, height: 25.5 },
   lope: { width: 36, height: 25.25 },
-  bound: { width: 46.5, height: 25.75 },
+  bound: { width: 46.5, height: 27 },
   leap: { width: 52, height: 24.5 },
   box: { width: 32.5, height: 36.5 },
 };

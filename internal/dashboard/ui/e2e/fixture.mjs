@@ -5,7 +5,7 @@
 // directly rather than through the UI, so a spec never depends on another
 // spec's writes and the suite cannot touch a developer's real queue.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -25,7 +25,8 @@ export const XDG_ENV = {
   XDG_STATE_HOME: join(ROOT, 'state'),
   XDG_CACHE_HOME: join(ROOT, 'cache'),
 };
-export const DB = join(DATA_HOME, 'app.paulie.crew-code-review', 'queue.duckdb');
+const APP = 'app.paulie.crew-code-review';
+export const DB = join(DATA_HOME, APP, 'queue.duckdb');
 // The identity the proxy asserts. Matches the roster row seeded below.
 export const VIEWER_LOGIN = 'octo@example.com';
 
@@ -160,6 +161,10 @@ export function seed(bin) {
   rmSync(ROOT, { recursive: true, force: true });
   mkdirSync(CONFIG_HOME, { recursive: true });
   mkdirSync(DATA_HOME, { recursive: true });
+  // Where the seasonal scene puts things is each installation's own, so a
+  // fresh one would be another page every run.
+  mkdirSync(join(XDG_ENV.XDG_STATE_HOME, APP), { recursive: true });
+  writeFileSync(join(XDG_ENV.XDG_STATE_HOME, APP, 'theme-seed'), process.env.E2E_THEME_SEED ?? '2');
   const env = { ...process.env, ...XDG_ENV };
   const run = (args) => execFileSync(bin, args, { env, stdio: 'pipe' });
 

@@ -1,5 +1,9 @@
 # Harvest (2026-10-10)
 
+> Since 2026-12-22 the harvest is part of one scene for the whole year
+> ([the year loop](../decisions/2026-12-the-year-loop.md)): its own shelf file is
+> gone, and what it drew lives on in `harvest/HarvestLayer.svelte` and `ScarecrowStand.svelte`.
+
 **Status**: built (parts, shelf and alarm, straw and grain, the crows'
 behaviour, rig and layer); not yet switched on by the calendar.
 

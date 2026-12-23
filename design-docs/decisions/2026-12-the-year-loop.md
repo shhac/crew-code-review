@@ -1,8 +1,8 @@
 # One year that changes a little every day, instead of twelve monthly sets
 
 **Date**: 2026-12-22
-**Status**: winter (1 December to the end of February) built. March to
-November still show their monthly sets, and move over one season at a time.
+**Status**: built, all of it. Winter came first; March to November moved over
+the same day.
 **Builds on**: [2026-10-seasonal-theme-calendar.md](2026-10-seasonal-theme-calendar.md),
 whose rules for animals, geometry, reduced motion and art still hold except
 where this says otherwise.
@@ -32,8 +32,9 @@ nine seconds, and January's foxes could sleep through a whole visit.
    no theme names a page's class or control, and none styles the page.
    **One thing reads as one thing.** Where two pieces of the same stuff meet,
    the join does not show: snow follows a card's corner round, is banked
-   against the drift and shows through its thinning tail; the drift's picture
-   carries on under the card, which cuts it to its own corner; the sky runs
+   against the drift and shows through its thinning tail; the bank and the
+   drift on it lap a few pixels over the card's corner and end in their own
+   uneven edge, never cut along the card's; the sky runs
    behind the card at its foot; light fades out rather than ending in an edge.
 4. **Each installation is its own place.** A seed made once and kept in the
    state dir decides where the drifts lie, which landmark the page has and
@@ -55,39 +56,44 @@ nine seconds, and January's foxes could sleep through a whole visit.
 1. Look at both ends of it, and where it meets its neighbour, at three times
    size. Nothing that carries on in life may stop at a line.
 2. Try it on square corners and on very round ones, on a list of one row and
-   of many, and on a page it has not seen (`e2e/winter.spec.ts` has one).
+   of many, and on a page it has not seen (`e2e/year.spec.ts` has one).
 3. Look at it brushed, snapped and shaken: what is left must still join up.
 4. Watch the longest frame, not only the average.
 
 ## The year
 
-Dates are when a thing is at its fullest unless a range is given. "Built"
-means the loop draws it today; the rest is the plan each season is built from.
+Dates are when a thing is at its fullest unless a range is given. The calendar
+in `lib/theme/year/calendar.ts` has the exact ones.
 
 | When | Sky (rail) | Ledges | Rail foot | Animals | Accent |
 |---|---|---|---|---|---|
-| **1 to 26 Dec** (built) | dusk, moon, light snowfall | snow, deeper each day; icicles | decorated tree, presents arriving one by one | robins | candle gold |
-| **27 Dec to 1 Jan** (built) | clear night; distant fireworks on the 31st and 1st | deepest snow | tree, opened presents | robins | gold, cooling |
-| **2 to 6 Jan** (built) | first faint aurora | snow thins, frost forms | tree, no presents | robins, and the first fox | gold to teal |
-| **7 to 31 Jan** (built) | full aurora | frost, long icicles, thin snow | bare frosted birch, thermos and cocoa | foxes | aurora teal |
-| **1 to 7 Feb** (built) | pale dawn | thaw: dripping icicles, first snowdrops | birch in bud, pot of snowdrops | robins back, the last fox | teal to rose |
-| **8 to 14 Feb** (built) | rose dusk | snowdrops, rose petals | birch in bud, chocolates and a rose | cupids | rose |
-| **15 to 28 Feb** (built) | longer light | snowdrops, then crocuses, then grass | birch in catkin, daffodils in bud | robins and the first hare, then hares | rose to russet |
+| **1 to 26 Dec** | dusk, moon, light snowfall | snow, deeper each day; icicles | decorated tree, presents arriving one by one | robins | candle gold |
+| **27 Dec to 1 Jan** | clear night; distant fireworks on the 31st and 1st | deepest snow | tree, opened presents | robins | gold, cooling |
+| **2 to 6 Jan** | first faint aurora | snow thins, frost forms | tree, no presents | robins, and the first fox | gold to teal |
+| **7 to 31 Jan** | full aurora | frost, long icicles, thin snow | bare frosted birch, thermos and cocoa | foxes | aurora teal |
+| **1 to 7 Feb** | pale dawn | thaw: dripping icicles, first snowdrops | birch in bud, pot of snowdrops | robins back, the last fox | teal to rose |
+| **8 to 14 Feb** | rose dusk | snowdrops, rose petals | birch in bud, chocolates and a rose | cupids | rose |
+| **15 to 28 Feb** | longer light | snowdrops, then crocuses, then grass | birch in catkin, daffodils in bud | robins and the first hare, then hares | rose to russet |
 | **March** | bright, fast cloud | grass thickens, daffodils open, last crocuses | birch in first leaf, daffodils | hares boxing | russet |
-| **April** | showers, a rainbow after | grass, primroses, eggs over the Easter weekend itself | birch in leaf, basket | hares, then rabbits | lilac |
+| **April** | showers | grass, primroses, eggs over the Easter weekend itself | birch in leaf, basket | hares, then rabbits | lilac |
 | **May** | clear dawn | moss, bluebells | birch in full leaf, bluebells | bees | violet |
-| **June** | long evening | bunting for the fête weekends, daisies | sponge, coconut shy | bees, then wasps | raspberry |
-| **1 to 14 Jul** | high summer | mown stripes, court lines | strawberries, racquet | pigeons and the hawk | optic yellow |
-| **15 Jul to 31 Aug** | heat, then sea haze | grass dries to sand drifts and shells | bucket and spade, a 99 | gulls | sea blue |
+| **June** | long evening | bunting, daisies; fireflies in the rail | sponge, coconut shy | bees, then wasps | raspberry |
+| **1 to 14 Jul** | high summer | court lines, daisies | strawberries, racquet | pigeons and the hawk | optic yellow |
+| **15 Jul to 31 Aug** | shooting stars in mid August | sand drifts and shells | bucket and spade, a 99 | gulls | sea blue |
 | **September** | low harvest moon | straw, grain, blackberries | scarecrow, birch turning yellow | crows | blackberry |
-| **1 to 24 Oct** | mist | fallen birch leaves the cursor kicks about | marrows give way to pumpkins | crows, then the first spiders | amber |
+| **1 to 24 Oct** | mist | fallen birch leaves the cursor kicks about, toadstools | the scarecrow gives way to pumpkins | crows, then the first spiders | amber |
 | **25 to 31 Oct** | bats at dusk | leaves, webs, candle stubs | lit pumpkins | spiders | pumpkin |
 | **1 to 8 Nov** | fireworks | embers cooling to ash | bonfire, toffee apples | hedgehogs | sparkler gold |
 | **9 to 30 Nov** | first frosts, early stars | last leaves, first rime at the ends of the ledges | birch bare, woodpile | hedgehogs turning in, first robin by the 25th | gold to candle gold |
 
 **The birch is the thread.** One tree stands at the rail's foot all year:
-frosted, budding, in catkin, in leaf, yellow, bare. December's decorated tree
-stands in front of it.
+frosted, bare, budding, in catkin, in leaf, yellow, bare. December's decorated tree
+stands where it does.
+
+**So is the landmark.** A mossy bank lies over one card's corner all year, with
+a burrow in it, a pine, or a stick with a scarf that is a snowman every winter.
+Snow drifts over it from December and melts off it in patches in February. A
+fox looks out of the burrow while there is snow, and a mouse when there is not.
 
 **Handovers between animals** always overlap by about a week, as one guest on
 a ledge of its own: the first fox while the robins are still here, the last
@@ -100,19 +106,21 @@ fox when they come back, the first hare. A guest may be alone (the calendar's
 
 - The daemon owns the calendar. `/api/config` carries `theme` (as before),
   `theme_day` (`12-22`, only under `auto`) and `theme_seed`.
-- `christmas`, `aurora` and `valentine` are still names a config may hold.
-  Each now pins the winter to a day: 20 December, 18 January, 12 February.
-- `lib/theme/winter/calendar.ts` turns a day into the scene's numbers, each
+- The twelve sets' names are still ones a config may hold. Each now pins the
+  scene to a day it is at its fullest (`PINS` in `lib/theme/theme.ts`).
+- `lib/theme/year/calendar.ts` turns a day into the scene's numbers, each
   its own track of dates and values. Moving a date is an edit there.
 - Preview any day with `?theme-day=02-03`, any place with `?theme-seed=7`,
-  and scrub or play the whole season with `?theme-tour`.
-
-## Moving the other seasons over
-
-Spring (March to May) next: hares, daffodils and grass already meet the end
-of February, so March only needs its own start. A season is moved by giving
-its tracks dates past February in the same calendar and having its sets drawn
-from them; its monthly set names then become pins in the same way.
+  and scrub or play the whole year with `?theme-tour`.
+- What the monthly sets drew are now parts (`lib/theme/year/parts.ts`), each
+  with how much of it there is and which of its animals are about. A part is
+  fetched only on a day that has it.
+- Easter is worked out for the year it is: the rabbits, the basket and the eggs
+  move with it.
+- Scenery on a ledge (the bank) is in the way of whoever walks there but not of
+  whoever flies over it (`scenery` on an obstacle, in `floors.ts`).
+- Animals only breathing and looking about are drawn every other frame; a
+  moving one, or a cursor near, has every frame (`restOf` in `layout.ts`).
 
 ## Alternatives considered
 

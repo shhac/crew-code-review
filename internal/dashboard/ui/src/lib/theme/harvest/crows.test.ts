@@ -50,6 +50,24 @@ describe('the crows', () => {
     expect(modes(shut)).toEqual(['away', 'away']);
   });
 
+  it('find the one ledge with a way off it, however many spots the others have', () => {
+    // Only from the top card can they get away.
+    const f = field(PAGE, ({ curves }) => curves.every((c) => c.from.y <= 200 && c.to.y <= 200));
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const crows = createCrows(f, 0, seeded(seed)).crows;
+      expect(crows.map((c) => [c.mode, c.floor]), `seed ${seed}`).toEqual([['scan', 1], ['scan', 1], ['scan', 1]]);
+    }
+  });
+
+  it('are all placed on the next page once it has loaded, though it had no ledge for them at first', () => {
+    const before = createCrows(field(), 0, seeded(3));
+    const loading = reconcileCrows(before, field({ ...PAGE, floors: new Map() }), 100, seeded(4));
+    expect(standingOn(loading)).toHaveLength(0);
+    // Other ledges than the last page's.
+    const next = field({ ...PAGE, floors: new Map([...PAGE.floors].map(([id, f]) => [id + 10, f])) });
+    expect(standingOn(reconcileCrows(loading, next, 400, seeded(5)))).toHaveLength(before.size);
+  });
+
   it('feed 60px apart on the page across stacked ledges, so none stands over another', () => {
     // A claim on the heading rule at page (690, 160) keeps the card top 22px
     // under it clear for 56px either way.

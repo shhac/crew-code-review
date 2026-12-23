@@ -1,3 +1,4 @@
+import { mix, smooth } from '../math';
 import { hash } from '../seed';
 
 // The small signs of life an animal shows whatever it is doing, worked out
@@ -33,6 +34,20 @@ export function snuffle(seed: number, now: number): number {
   if (t < 0 || t > 1) return 0;
   return 1.4 * Math.sin(Math.PI * t) * Math.sin(2 * Math.PI * 3 * t);
 }
+
+// Looking about: where the head has turned to, -1 (down) to 1 (up), held for
+// a while at each seeded place and then moved on to the next.
+const GLANCE_EVERY = 2100;
+const GLANCE_TURN = 320;
+export function glancing(seed: number, now: number): number {
+  const n = Math.floor(now / GLANCE_EVERY);
+  const place = (k: number) => (hash(seed * 61 + k) < 0.3 ? 0 : 2 * hash(seed * 193 + k) - 1);
+  return mix(place(n - 1), place(n), smooth((now - n * GLANCE_EVERY) / GLANCE_TURN));
+}
+
+// How far a pose held from \`since\` to \`until\` has been taken up, 0 to 1:
+// eased into and out of again over \`ms\` at either end.
+export const takenUp = (since: number, until: number, now: number, ms: number) => smooth(Math.min(now - since, until - now) / ms);
 
 // Eases a value toward its target over about `ms`, whatever the frame rate.
 export const easeTo = (current: number, target: number, dt: number, ms: number) => target + (current - target) * Math.exp(-dt / ms);

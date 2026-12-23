@@ -8,7 +8,7 @@ import { seedRandom } from './seasonal';
 // each timed behaviour is started on demand (?theme-cue=land) or by the
 // cursor, and every frame of it is checked against the real layout.
 
-const wasps = (page: Page) => page.locator('.fete-shelf [data-wasp]');
+const wasps = (page: Page) => page.locator('.year-shelf [data-wasp]');
 const bunting = (page: Page) => page.locator('[data-fete] [data-bunting]');
 
 type Look = { id: string; mode: string; box: { left: number; right: number; top: number; bottom: number } };
@@ -20,7 +20,7 @@ type Rail = { nav: number; chip: number; right: number; airTop: number; shelfBot
 // past the window's left edge only along the top half of its air.
 function watchWasps(page: Page, frames: number) {
   return page.evaluate(async (frames) => {
-    const shelf = document.querySelector('.fete-shelf')!;
+    const shelf = document.querySelector('.year-shelf')!;
     const s = shelf.getBoundingClientRect();
     const nav = shelf.previousElementSibling!.getBoundingClientRect();
     const chip = shelf.nextElementSibling!.getBoundingClientRect();
@@ -32,7 +32,7 @@ function watchWasps(page: Page, frames: number) {
     const looks: Look[][] = [];
     for (let i = 0; i < frames; i++) {
       await new Promise(requestAnimationFrame);
-      looks.push(Array.from(document.querySelectorAll('.fete-shelf [data-wasp]')).map((el) => {
+      looks.push(Array.from(document.querySelectorAll('.year-shelf [data-wasp]')).map((el) => {
         const boxes = Array.from(el.querySelectorAll('image, [data-stroke]')).map((p) => p.getBoundingClientRect()).filter((r) => r.width > 0 || r.height > 0);
         return {
           id: el.getAttribute('data-id') ?? '', mode: el.getAttribute('data-wasp') ?? '',
@@ -107,7 +107,7 @@ test('a cursor darting at a wasp chases it off past the window\'s edge, keeping 
   await page.goto('/?theme=fete');
   await expect(wasps(page)).toHaveCount(2);
   await page.waitForTimeout(400);
-  const wasp = page.locator('.fete-shelf [data-wasp][data-id="1"]');
+  const wasp = page.locator('.year-shelf [data-wasp][data-id="1"]');
   const box = (await wasp.boundingBox())!;
   const x = box.x + box.width / 2, y = box.y + box.height / 2;
   // Watching starts with the dart and runs through the flight.
@@ -120,18 +120,17 @@ test('a cursor darting at a wasp chases it off past the window\'s edge, keeping 
   expect(modes.has('flee') || modes.has('dodge')).toBe(true);
   if (modes.has('flee')) {
     // Gone out of the window, then back after a while.
-    await expect(page.locator('.fete-shelf [data-wasp][data-id="1"]')).toHaveCount(0, { timeout: 5000 });
+    await expect(page.locator('.year-shelf [data-wasp][data-id="1"]')).toHaveCount(0, { timeout: 5000 });
     await page.mouse.move(700, 600);
-    await expect(page.locator('.fete-shelf [data-wasp][data-id="1"]')).toHaveCount(1, { timeout: 20_000 });
+    await expect(page.locator('.year-shelf [data-wasp][data-id="1"]')).toHaveCount(1, { timeout: 20_000 });
   }
 });
 
-test('in a short window the high orbit has no room, so wasp 1 rests on its jar while wasp 0 circles', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 700 });
+test('in the shortest window with a rail of its own the wasps still keep to the air there is', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 645 });
   await page.goto('/?theme=fete');
   await expect(wasps(page)).toHaveCount(2);
   await page.waitForTimeout(600);
-  expect(await wasps(page).evaluateAll((els) => els.map((el) => el.getAttribute('data-wasp')))).toEqual(['circle', 'rest']);
   expect(strays(await watchWasps(page, 60))).toEqual([]);
 });
 
@@ -139,7 +138,7 @@ test('on a phone there is no shelf and no wasp, but the bunting still hangs wher
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('/?theme=fete');
   await expect(page.locator('[data-fete]')).toBeAttached();
-  await expect(page.locator('.fete-shelf')).toBeHidden();
+  await expect(page.locator('.year-shelf')).toBeHidden();
   await page.waitForTimeout(800);
   await expect(wasps(page)).toHaveCount(0);
   await expect(bunting(page).first()).toBeAttached();

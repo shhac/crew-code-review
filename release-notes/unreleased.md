@@ -164,16 +164,26 @@ error) in discovery.json in the state dir: `doctor` reports a failing or
 stale repo, and the Config page lists every repo under Discovery. A shutdown
 mid-sweep is no longer recorded as a repo failure.
 
-December to February is now one winter that changes every day rather than
-three monthly sets, and each installation has its own, from a random seed kept
-in the state directory (`/api/config` gains `theme_day` and `theme_seed`).
-Snow, icicles, frost, thaw, snowdrops and crocuses, the sidebar's sky and tree,
-and the animals each run on their own dates. A cursor brushes snow away, snaps
-icicles, shakes the tree and makes a burrowed fox duck, a robin comes to see
-one that has stopped, and none of it reacts while someone is typing. The
-names `christmas`, `aurora` and `valentine` still work and hold the winter at
-20 December, 18 January and 12 February. `?theme-day=`, `?theme-seed=` and
-`?theme-tour` preview it.
+The twelve monthly sets above are now one scene that changes a little every day and
+comes round to where it began, and each installation has its own, from a random
+seed kept in the state directory (`/api/config` gains `theme_day` and
+`theme_seed`). Snow, frost, thaw, flowers, moss, straw and fallen leaves, the
+sidebar's sky and tree, and the animals each run on dates of their own, so one
+season grows into the next instead of swapping on the first of the month. A
+bank of moss on the corner of a card, with a burrow, a pine or a snowman's
+stick in it, is there all year on the machine that has it. A cursor brushes
+snow away, snaps icicles, melts frost ferns, opens buds, kicks up leaves and
+petals, shakes the tree and makes whoever is in the burrow duck, and none of it
+reacts while someone is typing. Easter's rabbits, basket and eggs follow the
+real date. The old set names (`christmas`, `aurora`, `bluebells` and the rest)
+still work, each holding the year at a day of its own. `?theme-day=`,
+`?theme-seed=` and `?theme-tour` preview it.
+
+Animal fixes: the bees visit the sidebar's bluebells again, July's hawk comes
+down rows it used to miss, crows on a narrower window no longer feed alone when
+there is a ledge free for another, November's woodpile keeps clear of whatever
+stands at the end of its ledge, and Halloween's spiders and webs never cover a
+button or a box to type in.
 
 Pages now declare the edges themes may use with `data-ledge`, and themes read
 corner radii and the sidebar's layout from the page, so a new page or layout

@@ -20,7 +20,7 @@ test('the gulls stand about the ledges, sand drifted along them with shells', as
   expect(await modes(page)).not.toContain('dive');
   await expect(page.locator('[data-seaside] .sand').first()).toBeAttached();
   await expect(page.locator('[data-seaside] [data-shell]').first()).toBeAttached();
-  await expect(page.locator('.seaside-shelf img')).toBeVisible();
+  await expect(page.locator('[data-picture=seaside]')).toBeVisible();
 });
 
 test('a gull eyes a cursor left still near it', async ({ page }) => {

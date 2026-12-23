@@ -1,28 +1,15 @@
 import { clamp, degrees, mixPoint, rad, smooth } from '../math';
 import type { Point } from '../pointer';
 import { blinking } from '../rig/life';
-import { lidLayers, turnAbout, turned, type ArtLeg, type Fur, type Layer, type LimbArt, type RigPose, type Turn } from '../rig/rig';
+import { lidLayers, turnAbout, turned, type ArtLeg, type Fur, type Layer, type RigPose, type Turn } from '../rig/rig';
 import { compose } from '../rig/skeleton/compose';
 import { rootsOf } from '../rig/skeleton/forward';
 import { standing } from '../rig/skeleton/limbs';
 import { head, limbPieces, picture, spine } from '../rig/skeleton/tetrapod';
 import type { Body, Goal, JointSpec, LimbSpec, PoseSpec, Role, Skeleton } from '../rig/skeleton/types';
 import { wingStroke, type Stroke } from '../rig/wings';
-import armFurArt from './cupid-arm-fur.webp';
-import armArt from './cupid-arm.webp';
-import bodyArt from './cupid-body.webp';
-import footFurArt from './cupid-foot-fur.webp';
-import footArt from './cupid-foot.webp';
-import handFurArt from './cupid-hand-fur.webp';
-import openHandFurArt from './cupid-hand-open-fur.webp';
-import openHandArt from './cupid-hand-open.webp';
-import handArt from './cupid-hand.webp';
-import headArt from './cupid-head.webp';
-import { CUPID_ARM, CUPID_BODY, CUPID_FOOT, CUPID_HAND, CUPID_HAND_OPEN, CUPID_HEAD, CUPID_SHIN, CUPID_THIGH, CUPID_WING } from './outlines';
-import shinFurArt from './cupid-shin-fur.webp';
-import shinArt from './cupid-shin.webp';
-import thighFurArt from './cupid-thigh-fur.webp';
-import thighArt from './cupid-thigh.webp';
+import { dress, FOOT, type Dress, type Look } from './cupid-looks';
+import { CUPID_BODY, CUPID_HEAD, CUPID_WING } from './outlines';
 import wingArt from './cupid-wing.webp';
 
 // A cupid put together from its parts: a body (its tunic and quiver), a
@@ -55,21 +42,10 @@ const FAR_WING = { x: 2, y: -1.8 };
 // edge-on, squashing it across this axis.
 const WING_AXIS = -129;
 
-const SKIN: Fur = { fill: '#f9d3b4', outline: '#1d0f0b' };
 const GOLD = '#f2c14e';
 const INK = '#3a2208';
 const ROSE = '#e8436b';
 
-// The arms and legs: two pieces each along posed bones, a fist or a foot at
-// the end, each piece outlined and then as fur alone.
-const HAND = { src: handArt, fur: handFurArt, width: 2.42, height: 2.08, heel: { x: 0.35, y: 1.04 }, outline: CUPID_HAND };
-// The near hand flung open as it dodges, as the dodge drawing's is: its
-// second picture, which a rig shows in place of the fist (the slot a
-// bird's curled toes take), its wrist as far into it as the fist's.
-const OPEN_HAND = { src: openHandArt, fur: openHandFurArt, width: 3.08, height: 3, heel: { x: 0.35, y: 1.72 }, outline: CUPID_HAND_OPEN };
-const FOOT = { src: footArt, fur: footFurArt, width: 3.17, height: 2.5, heel: { x: 1.2, y: 0.55 }, outline: CUPID_FOOT };
-const ARM_ART: LimbArt = { bone: armArt, boneFur: armFurArt, boneOutline: CUPID_ARM, thigh: { src: armArt, fur: armFurArt, outline: CUPID_ARM }, knee: true, foot: HAND };
-const LEG_ART: LimbArt = { bone: shinArt, boneFur: shinFurArt, boneOutline: CUPID_SHIN, thigh: { src: thighArt, fur: thighFurArt, outline: CUPID_THIGH }, knee: true, foot: FOOT };
 const ARM = { upper: 2.5, fore: 2.4, width: 1.9 };
 const LEG = { thigh: 2.6, shin: 2.6, haunch: 2.7, width: 2.15 };
 // Shoulders and hips, in the body's own frame: the near arm hangs at the
@@ -121,6 +97,8 @@ export type RigCupid = {
   accel: number;
   // The head's turn toward the cursor, degrees, nose down positive.
   gaze: number;
+  // Which child it is (cupid-looks.ts).
+  look?: Look;
 };
 type CupidLook = { now: number; still: boolean };
 
@@ -333,9 +311,9 @@ function limbSpec(l: Member): LimbSpec {
 }
 // Each limb's art as rigs lay it (tetrapod.ts's limbPieces): an arm's or a
 // leg's two pieces and its fist or foot.
-const artLeg = (l: Member): ArtLeg => (l.arm
-  ? { hip: l.root, reach: 0, thigh: ARM.upper, shin: ARM.fore, bend: 1, fore: true, far: l.far, art: l.far ? ARM_ART : { ...ARM_ART, curled: OPEN_HAND }, width: ARM.width, haunch: ARM.width }
-  : { hip: l.root, reach: 0, thigh: LEG.thigh, shin: LEG.shin, bend: 1, fore: true, far: l.far, art: LEG_ART, width: LEG.width, haunch: LEG.haunch });
+const artLeg = (l: Member, { arm, openHand, leg }: Dress): ArtLeg => (l.arm
+  ? { hip: l.root, reach: 0, thigh: ARM.upper, shin: ARM.fore, bend: 1, fore: true, far: l.far, art: l.far ? arm : { ...arm, curled: openHand }, width: ARM.width, haunch: ARM.width }
+  : { hip: l.root, reach: 0, thigh: LEG.thigh, shin: LEG.shin, bend: 1, fore: true, far: l.far, art: leg, width: LEG.width, haunch: LEG.haunch });
 const SKELETON: Skeleton = {
   joints: [
     { id: 'body', parent: null, role: spine(2), at: ANCHOR, name: 'body pivot (where it hovers, or drawing its chest)' },
@@ -363,13 +341,13 @@ const wingPiece = (far: boolean) => ({
   side: far ? 'far' : 'near',
 } as const);
 const withZ = <P extends { draws: readonly { id: string; z: number }[] }>(p: P, z: number): P => ({ ...p, draws: p.draws.map((d) => ({ ...d, z })) });
-const CUPID: Body = {
+const cupidIn = (look: Dress): Body => ({
   frame: FRAME,
   skeleton: SKELETON,
   pieces: [
     withZ(wingPiece(true), Z.wings), withZ(wingPiece(false), Z.wings),
-    ...LIMBS.flatMap((l) => limbPieces(artLeg(l), l.code, limbZ(l), `${l.far ? 'far' : 'near'} ${l.arm ? 'arm' : 'leg'}`)),
-    withZ(picture('body', 'body', bodyArt, BODY, CUPID_BODY), Z.body), withZ(picture('head', 'skull', headArt, HEAD, CUPID_HEAD), Z.head),
+    ...LIMBS.flatMap((l) => limbPieces(artLeg(l, look), l.code, limbZ(l), `${l.far ? 'far' : 'near'} ${l.arm ? 'arm' : 'leg'}`)),
+    withZ(picture('body', 'body', look.body, BODY, CUPID_BODY), Z.body), withZ(picture('head', 'skull', look.head, HEAD, CUPID_HEAD), Z.head),
   ],
   shapes: [{ id: 'stave', on: 'L1J3', z: Z.stave }, { id: 'eyelid', on: 'skull', z: Z.eyelid }, { id: 'string', on: 'L0J3', z: Z.string }, { id: 'arrow', on: 'L0J3', z: Z.arrow }],
   stands: 'hovers here',
@@ -379,7 +357,12 @@ const CUPID: Body = {
     ...['L0', 'L1'].flatMap((c) => [{ name: 'shoulder', at: `${c}J0` }, { name: 'elbow', at: `${c}J1` }, { name: 'wrist', at: `${c}J3` }]),
     ...['L2', 'L3'].flatMap((c) => [{ name: 'hip', at: `${c}J0` }, { name: 'knee', at: `${c}J1` }, { name: 'ankle', at: `${c}J3` }]),
   ],
+});
+const wearing = (name: Look) => {
+  const look = dress(name);
+  return { skin: look.skin, body: cupidIn(look) };
 };
+const DRESSED: Record<Look, { skin: Fur; body: Body }> = { gold: wearing('gold'), chestnut: wearing('chestnut'), copper: wearing('copper') };
 
 // A wing's stroke as its joint's pose: turned about its root, lifted and
 // falling with the stroke, squashed across its long axis.
@@ -393,6 +376,7 @@ export function cupidRig(cupid: RigCupid, look: CupidLook): RigPose {
   const c = look.still ? { ...STILL, seed: cupid.seed } : cupid;
   const now = look.still ? 0 : look.now;
   const h = hold(c, now);
+  const { skin, body: dressed } = DRESSED[cupid.look ?? 'gold'];
   // The slow bob of a hover, and a lift on each downstroke.
   const bob = look.still ? 0 : Math.sin((2 * Math.PI * now) / 1600 + c.seed) + 0.25 * Math.sin(2 * Math.PI * c.beat);
   const body: Turn = { ...h.body, dy: h.body.dy + bob };
@@ -427,10 +411,10 @@ export function cupidRig(cupid: RigCupid, look: CupidLook): RigPose {
   const inFrame = (layers: readonly Layer[], local: (p: Point) => Point): Layer[] => layers.map((l) => (l.kind === 'stroke' ? { ...l, points: l.points.map(local) } : l));
   const shapes: PoseSpec['shapes'] = {
     stave: ({ limb, local }) => inFrame(drawnBow(limb).stave, local),
-    eyelid: lidLayers(!look.still && blinking(c.seed, now), EYE, 0.8, SKIN),
+    eyelid: lidLayers(!look.still && blinking(c.seed, now), EYE, 0.8, skin),
     string: ({ limb, local }) => inFrame([drawnBow(limb).string], local),
     arrow: ({ limb, local }) => (h.arrow ? inFrame(drawnBow(limb).arrow, local) : []),
   };
   const show = h.flung === undefined ? {} : { 'L0 foot': 'curled' };
-  return compose(CUPID, () => ({ root: body, joints, limbs, show, z: {}, shapes }), now);
+  return compose(dressed, () => ({ root: body, joints, limbs, show, z: {}, shapes }), now);
 }

@@ -2,15 +2,16 @@
   // Everything Halloween that floats over the page: corner webs, a spider
   // hanging from one, two more that roam the tops of the cards (and the
   // draglines they leave), and candle stubs left burning on those same
-  // floors. The layer takes no pointer events, so nothing here can stand
-  // between a person and a button.
+  // floors. The layer takes no pointer events, and its silk and spiders keep
+  // off the page's controls, so nothing here can stand between a person and
+  // a button or what it says.
   import { onMount } from 'svelte';
   import { observePointer } from "../pointer";
   import { sceneLoop } from "../lifecycle";
-  import Geometry from '../Geometry.svelte';
-  import { observeLayout } from '../layout';
+  import { observeLayout, type About } from '../layout';
   import { candleSpots, type CandleSpot } from '../candles';
-  import { measurePage, type Ledge } from '../floors';
+  import { meets, type Box } from '../box';
+  import { measureControls, measureFloors, type Ledge } from '../floors';
   import { advance, away, BOTTOM_WEB, pose, WEB, type Choice, type Frame, type Pose, type World } from '../spiderwalk';
   import { movingPointer, pointerMoved, stepped, strandPath, strands, type Strand } from '../strands';
   import squatStub from './candle-stub-0.webp';
@@ -19,6 +20,11 @@
   import Flame from './Flame.svelte';
   import Spider from './Spider.svelte';
   import Web from './Web.svelte';
+
+  // How much of the silk is spun and how many candles are lit (0 to 1), and
+  // whether the spiders are out.
+  export let amount = 1;
+  export let animals: About = 'troupe';
 
   // The lab's dials: slow motion, and a route to make the spiders take. The
   // dashboard leaves both alone.
@@ -37,6 +43,8 @@
     { scale: 0.7, pose: null, walked: 0 },
   ];
 
+  const residentReach = (width: number): Box => ({ left: width - 50, right: width - 2, top: 0, bottom: 118 });
+
   // Each stub's size on the page and its wick tip as a fraction across its
   // art: measured, so new art needs measuring too. The wick is the top edge.
   const STUBS = [
@@ -45,8 +53,14 @@
     { src: meltedStub, width: 19.75, height: 10, wick: 0.456 },
   ];
 
+  let controls: Box[] = [];
   let candles: CandleSpot[] = [];
   let silk: Strand[] = [];
+  // The webs hang behind the page's controls, so no strand crosses a label:
+  // they are drawn everywhere but there. The resident stays in while there is
+  // a control where it hangs.
+  let behind = 'none';
+  let residentOut = true;
   let dirty = true;
   let measuredAt = -Infinity;
 
@@ -60,11 +74,25 @@
   const moved = (e: PointerEvent) => Object.assign(pointer, pointerMoved(e, performance.now()));
 
   function measure() {
-    floors = measurePage({ obstacles: false }).floors;
-    candles = candleSpots(floors, STUBS.length, innerHeight);
+    floors = measureFloors();
+    controls = measureControls();
+    placeCorners();
+    candles = candleSpots(floors, STUBS.length, innerHeight).filter((_, i) => (i + 0.5) / 5 < amount);
     dirty = false;
     measuredAt = performance.now();
     return floors;
+  }
+
+  // The corners' own squares, a little over for the sway, and the furthest the
+  // resident reaches as it bobs and swings.
+  function placeCorners() {
+    const { width, height, bottomWeb } = frameNow();
+    const corner = (size: number, top: number): Box => ({ left: width - size - 8, right: width, top, bottom: top + size + 8 });
+    const webs = [corner(WEB, 0), ...(bottomWeb ? [corner(BOTTOM_WEB, height - BOTTOM_WEB - 8)] : [])];
+    const under = controls.filter((c) => webs.some((w) => meets(w, c)));
+    const holes = under.map((c) => `M${c.left} ${c.top}H${c.right}V${c.bottom}H${c.left}Z`).join('');
+    behind = holes ? `path(evenodd, "M0 0H${width}V${height}H0Z${holes}")` : 'none';
+    residentOut = !controls.some((c) => meets(c, residentReach(width)));
   }
 
   function advanceAll(dt: number) {
@@ -72,7 +100,7 @@
     // changes. The occasional refresh also catches CSS-only layout changes.
     const here = dirty || performance.now() - measuredAt >= 250 ? measure() : floors;
     const frame = frameNow();
-    world = advance(world, { floors: here, frame, dt: dt * timeScale, rand: Math.random, prefer, pointer: movingPointer(pointer, performance.now()) });
+    world = advance(world, { floors: here, frame, dt: dt * timeScale, rand: Math.random, prefer, controls, pointer: movingPointer(pointer, performance.now()) });
     crawlers = crawlers.map((c, i) => {
       const next = pose(world.spiders[i], here, frame);
       return { ...c, pose: next, walked: c.walked + stepped(c.pose, next) / c.scale };
@@ -87,7 +115,8 @@
         crawlers = crawlers.map((c) => ({ ...c, pose: null }));
         silk = [];
         measure();
-      } else advanceAll(Math.min(0.1, (now - last) / 1000));
+      } else if (!animals) { if (dirty) measure(); }
+      else advanceAll(Math.min(0.1, (now - last) / 1000));
       last = now;
     }, () => { dirty = true; pointer.at = -Infinity; last = performance.now(); });
     const changed = () => { dirty = true; pointer.at = -Infinity; loop.invalidate(); };
@@ -98,16 +127,16 @@
   });
 </script>
 
-<div class="theme-layer seasonal-overlay" aria-hidden="true">
-  <div class="web top-right"><div class="sway"><Web size={WEB} /></div></div>
-  <div class="web bottom-right"><div class="sway"><Web size={BOTTOM_WEB} /></div></div>
+<div class="theme-layer seasonal-overlay" aria-hidden="true" data-halloween style="--spun: {0.4 + 0.6 * amount}; --silk: {amount}">
+  <div class="webs" style:clip-path={behind}>
+    <div class="web top-right"><div class="sway"><Web size={WEB} /></div></div>
+    <div class="web bottom-right"><div class="sway"><Web size={BOTTOM_WEB} /></div></div>
+  </div>
 
-  <Geometry {floors} />
-
-  <div class="resident">
+  {#if animals}<div class="resident" class:in={!residentOut}>
     <span class="thread"></span>
     <div class="sprite hanging"><Spider hanging /></div>
-  </div>
+  </div>{/if}
 
   {#each candles as c (c.key)}
     {@const stub = STUBS[c.stub]}
@@ -156,16 +185,13 @@
 </div>
 
 <style>
-  /* Below Modal (50), so a dialog is never decorated over. */
-
-
-
   /* Web.svelte draws a top-left web; mirroring about the box centre moves it
      into the other corners. The sway pivots on the web's own corner. */
-  .web { position: absolute; }
+  .webs { position: absolute; inset: 0; }
+  .web { position: absolute; opacity: var(--silk); }
   .top-right { top: 0; right: 0; transform: scaleX(-1); }
   .bottom-right { bottom: 0; right: 0; transform: scale(-1, -1); }
-  .sway { transform-origin: 0 0; animation: sway 7s ease-in-out infinite alternate; }
+  .sway { transform-origin: 0 0; scale: var(--spun); animation: sway 7s ease-in-out infinite alternate; }
   @keyframes sway {
     from { transform: rotate(0deg); }
     to { transform: rotate(1.4deg); }
@@ -223,6 +249,8 @@
     position: absolute; top: 0; right: 26px; width: 0; height: 64px;
     animation: bounce 5s ease-in-out infinite alternate, swing 4.1s ease-in-out infinite alternate;
   }
+  .resident { transition: opacity .3s; }
+  .resident.in { opacity: 0; }
   .resident .thread { top: 0; height: 100%; }
   .resident .sprite { top: calc(100% - 4px); scale: .6; transform-origin: 31px 4px; }
   @keyframes bounce {
@@ -231,7 +259,7 @@
   }
 
   @media (max-width: 760px) {
-    .top-right .sway { scale: .7; }
+    .top-right .sway { scale: calc(.7 * var(--spun)); }
     .web.bottom-right, .extra { display: none; }
   }
   @media (prefers-reduced-motion: reduce) {

@@ -327,7 +327,7 @@ function flying(pigeon: RigPigeon, look: PigeonLook): RigPose {
   const pose = inAir(pigeon);
   const body = turnAbout(-pose.pitch, HIPS);
   const folded = pose.wings.fold > 120;
-  const [far, near] = [FAR_WING.pose(pose.wings, 0, !folded), NEAR_WING.pose(pose.wings, 0, !folded)];
+  const [far, near] = [FAR_WING.pose(pose.wings, !folded), NEAR_WING.pose(pose.wings, !folded)];
   // The tail is turned back against the body's pitch (a little more than
   // all of it), so a body swung up to brake keeps its tail out over the
   // ledge rather than through it, and fanned as far as the pose has it.
@@ -364,5 +364,5 @@ export const SHY_SPEED = 35;
 export type Footprint = { width: number; height: number; down?: number };
 export const FOOTPRINTS: Record<PigeonPose, Footprint> = {
   stand: { width: 30.5, height: 24.5 }, walk: { width: 30.5, height: 24 }, peck: { width: 40, height: 24 }, alert: { width: 30.5, height: 27 },
-  takeoff: { width: 31.5, height: 39.5, down: 1 }, fly: { width: 30.5, height: 30.75, down: 1 }, land: { width: 43.5, height: 36, down: 1.25 }, settle: { width: 30.5, height: 26.25 },
+  takeoff: { width: 31.5, height: 39.5, down: 1 }, fly: { width: 30.5, height: 30.75, down: 1 }, land: { width: 43.5, height: 36, down: 1.25 }, settle: { width: 30.5, height: 27 },
 };

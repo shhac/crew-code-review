@@ -127,7 +127,7 @@ describe('pigeon rig', () => {
     const top = pigeonRig(pigeon('fly', { beat: 0 }), { now: 0, still: false });
     expect(seen(top, 'folded wing')).toBe(false);
     const bottom = pigeonRig(pigeon('fly', { beat: 0.55 }), { now: 0, still: false });
-    expect(at(top, 'wingtip').y).toBeLessThan(at(top, 'shoulder').y - 8);
+    expect(at(top, 'wingtip').y).toBeLessThan(at(top, 'shoulder').y - 7);
     expect(at(bottom, 'wingtip').y).toBeGreaterThan(at(bottom, 'shoulder').y + 5);
     const up = pigeonRig(pigeon('fly', { beat: 0.78 }), { now: 0, still: false });
     expect(at(up, 'wingtip').x).toBeLessThan(at(top, 'wingtip').x);

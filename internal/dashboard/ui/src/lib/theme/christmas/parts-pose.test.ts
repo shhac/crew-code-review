@@ -46,6 +46,13 @@ describe('layered robin timing', () => {
     expect(tip[1]).toBeGreaterThan(98);
     expect(tip[1]).toBeLessThan(103);
   });
+  it('cocks its head, flicks its wings, bobs and fluffs up between whiles, and is still at each loop\'s ends', () => {
+    const idle = Array.from({ length: 1200 }, (_, i) => partsPose(i * 10, 'alive'));
+    expect(Math.max(...idle.map(p => p.headAngle))).toBeGreaterThan(12);
+    expect(Math.min(...idle.map(p => p.headAngle))).toBeLessThan(-9);
+    for (const sign of ['flutter', 'fluff', 'crouch', 'tailAngle'] as const) expect(Math.max(...idle.map(p => p[sign]))).toBeGreaterThan(.5);
+    for (const sign of ['flutter', 'fluff', 'crouch'] as const) expect(idle[0][sign]).toBe(0);
+  });
   it('crouches before hopping, lifts both feet, then recovers to the starting pose', () => {
     expect(partsPose(940, 'hop').crouch).toBeGreaterThan(4);
     expect(partsPose(940, 'hop').lift).toBe(0);
@@ -77,10 +84,12 @@ describe('layered robin timing', () => {
       return Math.acos(((knee[0] - ankle[0]) * (toes[0] - ankle[0]) + (knee[1] - ankle[1]) * (toes[1] - ankle[1])) / (apart(knee, ankle) * apart(toes, ankle))) * 180 / Math.PI;
     };
     for (const [side] of legs) {
-      // Crouched to hop (940ms) and pecking (1120ms into the peck), the
-      // ankle is more closed than standing.
+      // Crouched to hop (940ms) the ankle is more closed than standing;
+      // pecking (1120ms into the peck), it stands up on its legs, never
+      // opened past straight.
       expect(ankleAngle(940, side)).toBeLessThan(ankleAngle(0, side) - 10);
-      expect(ankleAngle(4000 + 1120, side)).toBeLessThan(ankleAngle(0, side));
+      expect(ankleAngle(4000 + 1120, side)).toBeGreaterThan(45);
+      expect(ankleAngle(4000 + 1120, side)).toBeLessThan(175);
     }
   });
   it('keeps wing roots fixed through both stroke changes and draws the far wing behind the body', () => {

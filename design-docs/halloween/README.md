@@ -1,5 +1,9 @@
 # Halloween decoration art (2026-10-02)
 
+> Since 2026-12-22 Halloween is part of one scene for the whole year
+> ([the year loop](../decisions/2026-12-the-year-loop.md)): its own shelf file is
+> gone, and what it drew lives on in `halloween/HalloweenLayer.svelte` and `Pumpkins.svelte`.
+
 Sources for the dashboard's Halloween theme. They're kept here, outside `internal/dashboard`, so the full-size originals don't get embedded in the binary.
 
 All images were generated on 2026-10-02 by the Codex CLI (`codex-cli 0.159.2`, model `gpt-6.1-sol`, effort high) using the built-in `$imagegen` path. Each was drawn on a solid magenta `#FF00FF` background, and `mascot-original.png` was the style reference.
@@ -21,5 +25,7 @@ Every shipped file was made from its original in three steps:
 3. Exported with `cwebp`.
 
 Some fractions are measured from the shipped art rather than set by hand: the wick tips (in `HalloweenShelf.svelte` and `HalloweenLayer.svelte`) and the silk anchor of the hanging strip. Regenerating the art means measuring them again.
+
+Nothing drawn over the page covers a control. The spiders pass over text and cards, but never in front of a button, a box to type in or a select (`spiderwalk/clear.ts`): they only take ways that are clear of them, and one that a control turns up under slips away. The corner webs hang behind controls. Where a control blocks the whole way down, as on a phone, a spider hops in from the side of the window instead.
 
 The walking legs are code (`spidergait.ts`, drawn by `Limb.svelte`). Each foot plants on the floor and steps in an alternating gait driven by distance walked. Each bone is drawn with the generated leg art, mirrored where needed so its gloss faces the light. That choice is made once from the resting pose, so it can't flicker mid-stride. The webs are hand-written SVG (`Web.svelte`).

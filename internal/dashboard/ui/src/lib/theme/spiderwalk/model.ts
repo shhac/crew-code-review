@@ -14,6 +14,7 @@
 
 // base is where the floor's element ends below it: a card's bottom edge, or
 // for a heading rule the rule itself. Walls are found from it.
+import type { Box } from '../box';
 import type { Floor as Edge } from '../scene';
 // headroom is the clear height above the floor, up to the next floor over it
 // (unmeasured means open sky).
@@ -38,8 +39,9 @@ export type Line = { id: number; top: Tie; bottom: { floor: number; x: number };
 export type Choice = 'drop' | 'jump' | 'wall' | 'web' | 'side' | 'leave' | 'line' | 'turn';
 
 // pointer is where the pointer is while it is moving; a still one is absent,
-// so a cursor resting on the page startles nothing.
-export type Context = { floors: Floors; frame: Frame; dt: number; rand: Rand; prefer?: Choice; pointer?: { x: number; y: number } };
+// so a cursor resting on the page startles nothing. controls are the page's
+// buttons and boxes to type in, wherever they are, which no spider goes over.
+export type Context = { floors: Floors; frame: Frame; dt: number; rand: Rand; prefer?: Choice; pointer?: { x: number; y: number }; controls?: readonly Box[] };
 
 type Away = { kind: 'away'; left: number };
 // hurry is how much longer a startled spider keeps up its dash.
@@ -79,10 +81,11 @@ export type Route =
 export type Climb = { kind: 'climb'; route: Route; along: number; dir: Dir; hurry?: number; sway?: number };
 // A short animated change between two of the states above. It is measured
 // back from wherever `next` is now, so it follows the page if it scrolls
-// mid-way. `web` is a tween into nothing (into a corner web, then away): it
+// mid-way. `web` is a tween into nothing (into a corner web, or fading where
+// it is, then away): it
 // holds an absolute start, as there is no next pose to measure from.
 export type Tween = {
-  name: 'grab' | 'settle' | 'pull-over' | 'turn-up' | 'turn-over' | 'leap' | 'into-web';
+  name: 'grab' | 'settle' | 'pull-over' | 'turn-up' | 'turn-over' | 'leap' | 'into-web' | 'slip-away';
   dur: number;
   ease: 'out' | 'overshoot' | 'linear';
   dx: number;
@@ -158,7 +161,7 @@ export const MAX_HANG = 160;
 // The band a floor must sit in to be worth arriving on or staying on.
 const TOP_MARGIN = 70;
 export const BOTTOM_MARGIN = 24;
-const OFFSCREEN = 40;
+export const OFFSCREEN = 40;
 // Across a gap no wider than this a spider can reach the side of the next card.
 export const WALL_GAP = 26;
 export const JUMP_GAP = { min: 6, max: 70 };

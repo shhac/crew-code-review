@@ -18,13 +18,14 @@ const FAN_REACH = 28;
 const FAN_HALF_LIFE = 1400;
 
 // Headings carry text right on their rule, so only card tops get embers.
-export function emberSpots(id: number, f: Ledge): Ember[] {
+// amount: how many are still burning, 0 none to 1 all.
+export function emberSpots(id: number, f: Ledge, amount = 1): Ember[] {
   if (f.kind === 'heading' || f.room < GLOW + 2 || ![f.left, f.right, f.y].every(Number.isFinite)) return [];
   const width = f.right - f.left - 2 * INSET;
   const slots = Math.floor(width / SPACING);
   return Array.from({ length: Math.max(0, slots) }, (_, i) => i).flatMap((i) => {
     // About half the slots stay empty, in seeded clumps rather than evenly.
-    if (hash(id * 53 + i * 7) < 0.45) return [];
+    if (hash(id * 53 + i * 7) < 1 - 0.55 * amount) return [];
     return [{
       key: `${id}:${i}`,
       x: INSET + SPACING * (i + 0.15 + 0.7 * hash(id * 31 + i)),
@@ -37,8 +38,8 @@ export function emberSpots(id: number, f: Ledge): Ember[] {
   });
 }
 
-export function reconcileEmbers(floors: ReadonlyMap<number, Ledge>, old: ReadonlyMap<number, Ember[]> = new Map()): Map<number, Ember[]> {
-  return new Map([...floors].map(([id, f]) => [id, keepByKey(old.get(id), emberSpots(id, f))]));
+export function reconcileEmbers(floors: ReadonlyMap<number, Ledge>, old: ReadonlyMap<number, Ember[]> = new Map(), amount = 1): Map<number, Ember[]> {
+  return new Map([...floors].map(([id, f]) => [id, keepByKey(old.get(id), emberSpots(id, f, amount))]));
 }
 
 // What is left at now of the last fanning.

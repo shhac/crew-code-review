@@ -14,6 +14,11 @@ export function measureShared(frame: number): PageMap {
 }
 const recentPage = (): PageMap => (shared && performance.now() - shared.at < RECENT ? shared.page : measureShared(NaN));
 
+const watching = new Set<() => void>();
+// Has every scene laid out again with nothing on the page having changed:
+// the day has.
+export const layOutAgain = () => { watching.forEach((changed) => changed()); };
+
 // Both seasonal scenes invalidate layout on the same dashboard changes.
 // Callers decide when to measure; invalidations never read layout themselves.
 // Whatever is beside main can be above it instead on a phone, so that
@@ -22,6 +27,7 @@ const recentPage = (): PageMap => (shared && performance.now() - shared.at < REC
 export function observeLayout(onChange: () => void): () => void {
   shared = null;
   const changed = () => { shared = null; onChange(); };
+  watching.add(changed);
   const observer = new MutationObserver(changed);
   const main = document.querySelector('main');
   if (main) observer.observe(main, { subtree: true, childList: true, attributes: true, characterData: true });
@@ -32,6 +38,7 @@ export function observeLayout(onChange: () => void): () => void {
   addEventListener('scroll', changed, { capture: true, passive: true });
   addEventListener('resize', changed);
   return () => {
+    watching.delete(changed);
     observer.disconnect();
     resized.disconnect();
     removeEventListener('scroll', changed, true);
@@ -60,11 +67,20 @@ export type LedgeScene = {
   // A fresh measurement, the one before it, and the frame's time.
   measured(page: PageMap, previous: PageMap, time: number): void;
   // Every frame. While moving, step carries the time since the last frame
-  // (at most 100ms, so a stalled tab does not leap) and the cursor.
-  frame(time: number, step: { dt: number; cursor: Cursor | null } | null): void;
+  // (at most 100ms, so a stalled tab does not leap) and the cursor. What it
+  // gives back is how long (ms) it can go undrawn: nothing in it is quick.
+  // The page changing, or the cursor moving, always has it drawn at once.
+  frame(time: number, step: { dt: number; cursor: Cursor | null } | null): number | void;
   // A moving mouse or pen passed along this segment.
   stroke(segment: Segment): void;
 };
+
+// For animals only breathing, blinking and looking about: every other frame.
+export const CALM = 32;
+export const restOf = <M>(animals: readonly { mode: M }[] | undefined, calm: ReadonlySet<M>): number => (animals?.some((a) => !calm.has(a.mode)) ? 0 : CALM);
+
+// A frame this little before one is due is that one.
+const EARLY = 4;
 
 // The cycle every ledge scene shares: measure when the page has changed, then
 // step; follow the passive cursor; and forget it when it leaves, the tab is
@@ -73,9 +89,10 @@ export function ledgeScene(scene: LedgeScene): () => void {
   const pointer = pointerTracker();
   let page: PageMap = { floors: new Map(), obstacles: [], width: 0, height: 0 };
   let cursor: Cursor | null = null;
-  let reduced: boolean | null = null, dirty = true, measuredAt = -Infinity, last = performance.now();
+  let reduced: boolean | null = null, dirty = true, measuredAt = -Infinity, last = performance.now(), due = -Infinity;
   const forget = () => { pointer.reset(); cursor = null; };
   const loop = sceneLoop((time, still) => {
+    if (!dirty && still === reduced && time < due - EARLY && !(cursor && cursor.at > last)) return;
     if (still !== reduced) { reduced = still; scene.motion(still); dirty = true; }
     if (dirty) {
       const previous = page;
@@ -86,7 +103,7 @@ export function ledgeScene(scene: LedgeScene): () => void {
     if (still) { scene.frame(time, null); return; }
     const dt = Math.min(100, time - last);
     last = time;
-    scene.frame(time, { dt, cursor });
+    due = time + (scene.frame(time, { dt, cursor }) ?? 0);
   }, () => { forget(); dirty = true; last = performance.now(); });
   const changed = () => { pointer.reset(); dirty = true; loop.invalidate(); };
   const stopWatching = watchPage(changed, () => ({ scene: page, at: measuredAt }));
@@ -99,6 +116,11 @@ export function ledgeScene(scene: LedgeScene): () => void {
   }, forget);
   return () => { loop.stop(); stopPointer(); stopWatching(); };
 }
+
+// Which of a part of the year's animals are on the page: all of them, one
+// come as a guest among others, or none, where only what lies on the ledges
+// is out.
+export type About = 'troupe' | 'alone' | null;
 
 // How a layer's troupe of animals is made, kept and stilled. scene is what
 // they are placed against: the page map, or what a layer makes of it.

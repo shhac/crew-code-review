@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
 
-test('the winter shelf stands on the foot card, its lights twinkle, and clicks go through it', async ({ page }) => {
+test('the decorated tree stands on the foot card, its lights twinkle, and clicks go through it', async ({ page }) => {
   const api: string[] = [];
   await page.route('**/api/**', route => { api.push(route.request().url()); return route.abort(); });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/lab/scene.html?theme=christmas&clock=manual');
-  const shelf = page.locator('.winter-shelf');
+  const shelf = page.locator('.year-shelf');
   await expect(shelf.locator('.tree img')).toBeVisible();
   const card = (await shelf.locator('.card').boundingBox())!;
   const tree = (await shelf.locator('.tree').boundingBox())!;

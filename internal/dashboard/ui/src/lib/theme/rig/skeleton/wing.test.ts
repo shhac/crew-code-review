@@ -5,7 +5,7 @@ import { FOLDED, foreshortening, wingFaces, type WingArt, type WingPose } from '
 import { compose } from './compose';
 import { planDiff, planOf } from './plan';
 import type { Body } from './types';
-import { wingOf } from './wing';
+import { viewed, wingOf } from './wing';
 import { skeletonFromPosed } from '../../../../lab/skeleton';
 
 // A wing as the birds' rigs drew it before their skeletons, kept as what
@@ -65,11 +65,11 @@ const BODY: Body = {
 };
 const ROOT = turnAbout(-12, { x: 13, y: 12 });
 const posed = (wing: WingPose, shown: boolean): RigPose => {
-  const [a, b] = [far.pose(wing, 0, shown), near.pose(wing, 0, shown)];
+  const [a, b] = [far.pose(wing, shown), near.pose(wing, shown)];
   return compose(BODY, () => ({ root: ROOT, joints: { ...a.joints, ...b.joints }, limbs: {}, show: { ...a.show, ...b.show }, z: {} }), 0);
 };
 const drawn = (wing: WingPose, shown: boolean): RigPose =>
-  ({ ...FRAME, layers: [{ kind: 'group', turn: ROOT, layers: [...birdWing(ART, wing, FAR, true, shown), ...birdWing(ART, wing, NEAR, false, shown)] }] });
+  ({ ...FRAME, layers: [{ kind: 'group', turn: ROOT, layers: [...birdWing(ART, viewed(wing, 'far'), FAR, true, shown), ...birdWing(ART, viewed(wing, 'near'), NEAR, false, shown)] }] });
 const POSES: WingPose[] = [
   { lift: 40, sweep: 20, fold: 30 }, { lift: -55, sweep: -10, fold: 120 }, { lift: 3, sweep: 50, fold: 150 }, { lift: -2, sweep: 0, fold: 0 },
   { lift: 60, sweep: 0, fold: 0 }, { lift: -30, sweep: 0, fold: 0 }, { lift: 90, sweep: 0, fold: 90 }, { lift: 90, sweep: 30, fold: 0 }, FOLDED,
@@ -80,6 +80,15 @@ describe('a wing on the skeleton', () => {
     for (const wing of POSES) for (const shown of [true, false]) {
       expect(planDiff({ ...planOf(posed(wing, shown)), guides: [] }, { ...planOf(drawn(wing, shown)), guides: [] }), JSON.stringify(wing)).toEqual([]);
     }
+  });
+
+  it('shows the far wing apart from the near, higher and further forward through the whole beat, and both folded alike', () => {
+    for (const lift of [-60, -20, 0, 20, 60]) {
+      const [a, b] = [viewed({ lift, sweep: 0, fold: 0 }, 'near'), viewed({ lift, sweep: 0, fold: 0 }, 'far')];
+      expect(b.lift).toBeGreaterThan(a.lift + 8);
+      expect(b.sweep).toBeLessThan(a.sweep - 4);
+    }
+    expect(viewed(FOLDED, 'far')).toEqual(viewed(FOLDED, 'near'));
   });
 
   it('passes level with no jump: just above and just below, the same two pictures, each on its own side', () => {
@@ -93,9 +102,9 @@ describe('a wing on the skeleton', () => {
     for (const wing of POSES) {
       const joints = posed(wing, true).skeleton?.joints ?? [];
       const at = (code: string) => joints.find((j) => j.code === code)?.at;
-      const want = turned(ROOT, wingPoint(ART, wing, NEAR, TIP, true));
+      const want = turned(ROOT, wingPoint(ART, viewed(wing, 'near'), NEAR, TIP, true));
       expect([at('L0J2')?.x, at('L0J2')?.y]).toEqual([expect.closeTo(want.x, 9), expect.closeTo(want.y, 9)]);
-      const wrist = turned(ROOT, wingPoint(ART, wing, FAR, ART.wrist, false));
+      const wrist = turned(ROOT, wingPoint(ART, viewed(wing, 'far'), FAR, ART.wrist, false));
       expect([at('L1J1')?.x, at('L1J1')?.y]).toEqual([expect.closeTo(wrist.x, 9), expect.closeTo(wrist.y, 9)]);
     }
     const skeleton = posed(POSES[0], true).skeleton;

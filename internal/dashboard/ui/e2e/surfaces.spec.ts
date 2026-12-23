@@ -17,7 +17,7 @@ const drawn = (page: Page, selector: string) => page.locator(selector).first().e
   bottom: Number(el.getAttribute('y')) + Number(el.getAttribute('height')),
 }));
 
-test('the rail air runs from the sky down through the shelf, and only where the shelf shows', async ({ page }, info) => {
+test('the rail air is the shelf\'s own box, below the nav, and only where the shelf shows', async ({ page }, info) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/?theme=hares&theme-debug=1');
@@ -26,13 +26,11 @@ test('the rail air runs from the sky down through the shelf, and only where the 
   // The shelf's art settles after the first measurement; the overlay follows.
   await expect.poll(async () => {
     const shelf = await rectOf(page, '.theme-shelf');
-    const sky = await drawn(page, '[data-sky] rect');
     const air = await drawn(page, '[data-rail-air] rect');
-    return [air.top - sky.top, air.left - shelf.left, air.bottom - shelf.bottom].map(Math.round);
+    return [air.top - shelf.top, air.left - shelf.left, air.bottom - shelf.bottom].map(Math.round);
   }).toEqual([0, 0, 0]);
-  const sky = await drawn(page, '[data-sky] rect');
-  const air = await drawn(page, '[data-rail-air] rect');
-  expect(air.bottom).toBeGreaterThan(sky.bottom);
+  const [nav, air] = [await rectOf(page, '.rail nav'), await drawn(page, '[data-rail-air] rect')];
+  expect(air.top).toBeGreaterThan(nav.bottom);
   await page.screenshot({ path: info.outputPath('rail-air-1440.png') });
 
   await page.setViewportSize({ width: 390, height: 900 });

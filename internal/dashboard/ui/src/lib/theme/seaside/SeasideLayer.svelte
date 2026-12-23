@@ -4,23 +4,30 @@
   // eyeing the cursor and swooping at one left still. The layer takes no
   // pointer events.
   import { onMount } from 'svelte';
-  import { samePage, type Ledge, type PageMap } from '../floors';
+  import { samePage, type Ledge, type Obstacle, type PageMap } from '../floors';
   import { cueOf, debugOn } from '../cue';
-  import Geometry from '../Geometry.svelte';
-  import { ledgeScene, placeTroupe } from '../layout';
+  import { ledgeScene, placeTroupe, restOf, type About } from '../layout';
   import type { Cursor, Point } from '../pointer';
   import { easeGazes } from '../rig/gaze';
   import Rig from '../rig/Rig.svelte';
-  import { reconcileBeaches, shellPaths, type Beach } from './drifts';
+  import { reconcileBeaches, type Beach } from './drifts';
   import { middleOf, gullView, type Gull, type GullView } from './gull';
   import { gazeAt, gullRig } from './gull-rig';
   import { airspace, createGulls, CUED, PACE, reconcileGulls, restingGulls, stepGulls, type Gulls } from './gulls';
   import { routeOf } from './flight';
+  import SandArt from './SandArt.svelte';
   import { swept } from './swoop';
+
+  // How much of it lies about (0 to 1), which of its animals are here, and
+  // what of the page is theirs.
+  export let amount = 1;
+  export let animals: About = 'troupe';
+  export let view: (page: PageMap) => PageMap = (page) => page;
 
   let floors: ReadonlyMap<number, Ledge> = new Map();
   let scene: PageMap = { floors, obstacles: [], width: 0, height: 0 };
-  let beaches: ReadonlyMap<number, Beach> = new Map();
+  let obstacles: readonly Obstacle[] = [];
+  $: beaches = reconcileBeaches(floors, obstacles, amount);
   let group: Gulls | null = null;
   let now = 0;
   let reduced = false;
@@ -68,45 +75,44 @@
 
   // Leaving reduced motion brings fresh gulls; entering it stands these
   // ones where they are (or where a flier was landing).
-  const troupe = placeTroupe({ create: createGulls, reconcile: reconcileGulls, resting: restingGulls });
+  const alone = animals === 'alone';
+  const troupe = placeTroupe<Gulls, PageMap>({
+    create: (page, time, rand) => createGulls(page, time, rand, { alone }), reconcile: reconcileGulls,
+    resting: (page, previous) => restingGulls(page, previous, { alone }),
+  });
 
   const curve = (c: { from: Point; c1: Point; c2: Point; to: Point }) => `M${c.from.x} ${c.from.y}C${c.c1.x} ${c.c1.y} ${c.c2.x} ${c.c2.y} ${c.to.x} ${c.to.y}`;
 
+  // Doing nothing quick.
+  const RESTING: ReadonlySet<string> = new Set(['away', 'stand', 'eye']);
+
   onMount(() => ledgeScene({
     motion(still) { reduced = still; group = troupe.motion(group, still); },
-    measured(page, previous, time) {
-      scene = page;
+    measured(page, _previous, time) {
+      const before = scene;
+      scene = view(page);
       floors = page.floors;
-      beaches = reconcileBeaches(floors, page.obstacles);
-      group = troupe.place(group, page, samePage(page, previous), time, reduced);
+      obstacles = page.obstacles;
+      group = animals && troupe.place(group, scene, samePage(scene, before), time, reduced);
     },
     frame(time, step) {
       now = time;
       if (!step) return;
       group = group && stepGulls(group, scene, time, step.dt, Math.random, step.cursor, pace);
       gazes = gazing(views, step.cursor, step.dt);
+      return restOf(group?.gulls, RESTING);
     },
     stroke() {},
   }));
 </script>
 
 <div class="seasonal-overlay" aria-hidden="true" data-seaside>
-  <Geometry {floors} />
   <svg width="100%" height="100%">
     {#each [...beaches] as [id, b] (id)}
       {@const f = floors.get(id)}
       {#if f && b.sand}
         <g transform="translate({f.left} {f.y})">
-          <path class="sand" d={b.sand} />
-          <path class="crest" d={b.crest} />
-          <path class="grains" d={b.grains} />
-          {#each b.shells as s (s.key)}
-            {@const shell = shellPaths(s.kind, s.size)}
-            <g data-shell={s.kind} transform="translate({s.x} 0) scale({s.dir} 1)">
-              <path class="shell {s.kind}" d={shell.body} />
-              <path class="ribs {s.kind}" d={shell.lines} />
-            </g>
-          {/each}
+          <SandArt beach={b} />
         </g>
       {/if}
     {/each}
@@ -124,15 +130,6 @@
 
 <style>
   svg { position: absolute; inset: 0; }
-  .sand { fill: #d8bf8a; }
-  .crest { fill: none; stroke: #ecd9a8; stroke-width: .8; stroke-linecap: round; }
-  .grains { fill: #b49a66; }
-  .shell { stroke-width: .6; stroke-linejoin: round; }
-  .ribs { fill: none; stroke-width: .5; stroke-linecap: round; }
-  .shell.cockle { fill: #f2e2cc; stroke: #9a7656; }
-  .ribs.cockle { stroke: #b8936c; }
-  .shell.winkle { fill: #6f5e52; stroke: #3f332b; }
-  .ribs.winkle { stroke: #a8968a; }
   .route rect { fill: rgba(80, 180, 255, .06); stroke: rgba(80, 180, 255, .5); stroke-width: .5; }
   .route path { fill: none; stroke: #ff3d7f; stroke-width: 1.2; }
 </style>

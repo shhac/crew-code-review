@@ -25,13 +25,13 @@ export const WIDTHS: readonly Width[] = [1440, 1024, 390];
 
 export type SeasonalSet = {
   theme: string;
-  // Winter is one scene that changes with the day, so it is held to the
-  // contract on several of them; a set without one is the same all month.
+  // It is all one scene that changes with the day, so it is held to the
+  // contract on several of them; without one, on the day its set stands for.
   day?: string;
   // The overlay's own attribute, as a selector.
   overlay: string;
-  shelf: string;
-  accent: string;
+  // Left out where the day, and so the accent, moves from year to year.
+  accent?: string;
   // Each animal's rig carries `data-<animal>="<mode>"`.
   animal: string;
   // Where the mode is, if not in that (`data-robin` says which robin).
@@ -40,8 +40,9 @@ export type SeasonalSet = {
   drawn: string;
   // Ledge decorations that are always there once the page is placed.
   decoration: string;
-  // Everything else the set draws on the page that must keep off the
-  // content too (plants, petals, eggs, arrows), as [elements, their drawing].
+  // What the set draws besides that, and besides what any day of the year
+  // may (LYING), that must keep off the content too (eggs, arrows), as
+  // [elements, their drawing].
   parts: readonly (readonly [string, string])[];
   // The fewest animals the overview, history and metrics pages get.
   min: Record<Width, number>;
@@ -64,26 +65,28 @@ export type SeasonalSet = {
   cue?: { name: string; flying: string; back?: number };
 };
 
-// What winter draws on the page besides its animals, whichever of it a day
-// has. The drift on a card's corner has a check of its own (winter.spec.ts):
-// it wraps round the corner, so no box describes it.
-const WINTER: Pick<SeasonalSet, 'overlay' | 'shelf' | 'drawn' | 'settle' | 'parts'> = {
-  overlay: '[data-species]', shelf: '.winter-shelf', drawn: 'image:not([visibility="hidden"])', settle: 700,
-  parts: [['[data-snow]', 'path'], ['.rime', 'path'], ['[data-icicle]', 'path'], ['[data-flower]', 'image'], ['[data-plant]', 'path, ellipse'], ['.petal', 'path']],
-};
+// What any day of the year may have on the page's ledges. The bank on a
+// card's corner has a check of its own (year.spec.ts): it wraps round the
+// corner, so no box describes it.
+const LYING: readonly Drawn[] = [
+  ['[data-snow]', 'path'], ['.rime', 'path'], ['[data-icicle]', 'path'], ['[data-plant]', 'path, ellipse'],
+  ...['flower', 'fern', 'litter'].map((name) => [`[data-${name}]`, 'image'] as const),
+];
+const WINTER: Pick<SeasonalSet, 'overlay' | 'drawn' | 'settle' | 'parts'> = { overlay: '[data-species]', drawn: 'image:not([visibility="hidden"])', settle: 700, parts: [] };
 const ROBINS = { animal: 'robin', mode: 'data-action', still: 'idle', min: { 1440: 2, 1024: 2, 390: 0 } } as const;
 const guest = (animal: string) => [`[data-${animal}]`, 'image'] as const;
 
+export const SHELF = '.year-shelf';
 export const SETS: readonly SeasonalSet[] = [
   { ...WINTER, ...ROBINS, theme: 'christmas', accent: 'rgb(212, 197, 161)', decoration: '[data-snow]' },
-  { ...WINTER, ...ROBINS, theme: 'aurora', day: '01-04', accent: 'rgb(159, 212, 186)', decoration: '[data-snow]', parts: [...WINTER.parts, guest('fox')] },
+  { ...WINTER, ...ROBINS, theme: 'aurora', day: '01-04', accent: 'rgb(159, 212, 186)', decoration: '[data-snow]', parts: [guest('fox')] },
   { ...WINTER, theme: 'aurora', accent: 'rgb(114, 224, 207)', animal: 'fox', decoration: '.rime', min: { 1440: 2, 1024: 2, 390: 2 }, still: 'asleep' },
-  { ...WINTER, ...ROBINS, theme: 'valentine', day: '02-03', accent: 'rgb(185, 180, 194)', decoration: '[data-flower]', parts: [...WINTER.parts, guest('fox')] },
+  { ...WINTER, ...ROBINS, theme: 'valentine', day: '02-03', accent: 'rgb(185, 180, 194)', decoration: '[data-flower]', parts: [guest('fox')] },
   {
     // The hedgehogs come out of the woodpile one by one once the page is still.
     // Where the home has no room to walk (metrics at 1024 and narrower) they
     // only peek from the pile, one at a time.
-    theme: 'bonfire', overlay: '[data-bonfire]', shelf: '.bonfire-shelf', accent: 'rgb(244, 194, 91)',
+    theme: 'bonfire', overlay: '[data-bonfire]', accent: 'rgb(244, 194, 91)',
     animal: 'hedgehog', drawn: 'image', decoration: '[data-woodpile]', parts: [], min: { 1440: 2, 1024: 1, 390: 1 }, still: 'sniff', settle: 5000,
   },
   {
@@ -92,19 +95,15 @@ export const SETS: readonly SeasonalSet[] = [
     // to how wide the font sets the title: beside "Review history" Linux's
     // DejaVu Sans leaves room for one, macOS's system font usually for two.
     ...WINTER, theme: 'valentine', accent: 'rgb(244, 143, 184)',
-    animal: 'cupid', drawn: 'image, path', decoration: '.petal',
-    parts: [...WINTER.parts, ['[data-arrow] path', 'path'], ['[data-heart]', 'path']],
+    animal: 'cupid', drawn: 'image, path', decoration: '[data-litter]',
+    parts: [['[data-arrow] path', 'path'], ['[data-heart]', 'path']],
     min: { 1440: 2, 1024: 2, 390: 1 }, still: 'hover',
   },
-  { ...WINTER, ...ROBINS, theme: 'valentine', day: '02-18', accent: 'rgb(239, 147, 166)', decoration: '[data-flower]', parts: [...WINTER.parts, guest('hare')] },
+  { ...WINTER, ...ROBINS, theme: 'valentine', day: '02-18', accent: 'rgb(239, 147, 166)', decoration: '[data-flower]', parts: [guest('hare')] },
   { ...WINTER, theme: 'valentine', day: '02-26', accent: 'rgb(226, 157, 118)', animal: 'hare', decoration: '[data-plant]', min: { 1440: 2, 1024: 2, 390: 2 }, still: 'sit' },
+  { ...WINTER, theme: 'hares', accent: 'rgb(223, 160, 106)', animal: 'hare', decoration: '[data-plant]', min: { 1440: 2, 1024: 2, 390: 2 }, still: 'sit' },
   {
-    theme: 'hares', overlay: '[data-hares]', shelf: '.hares-shelf', accent: 'rgb(223, 160, 106)',
-    animal: 'hare', drawn: 'image', decoration: '[data-plant]', parts: [['[data-plant]', 'path, ellipse']],
-    min: { 1440: 2, 1024: 2, 390: 2 }, still: 'sit', settle: 400,
-  },
-  {
-    theme: 'easter', overlay: '[data-easter]', shelf: '.easter-shelf', accent: 'rgb(196, 168, 242)',
+    theme: 'easter', overlay: '[data-easter]',
     animal: 'rabbit', drawn: 'image', decoration: 'g[data-egg]', parts: [['g[data-egg]', 'image']],
     min: { 1440: 2, 1024: 2, 390: 2 }, still: 'sit', settle: 400,
   },
@@ -112,7 +111,7 @@ export const SETS: readonly SeasonalSet[] = [
     // Each bee is on a bluebell clump or the shelf, never a moss rim. On a
     // phone the shelf is hidden and the stacked cards are too close for
     // clumps, so the metrics page has one flower with room for a bee.
-    theme: 'bluebells', overlay: '[data-bluebells]', shelf: '.bluebells-shelf', accent: 'rgb(155, 156, 244)',
+    theme: 'bluebells', overlay: '[data-bluebells]', accent: 'rgb(155, 156, 244)',
     animal: 'bee', drawn: 'image, [data-stroke]', decoration: '[data-moss]',
     parts: [['[data-moss]', 'path'], ['[data-clump]', 'image'], ['[data-cushion]', 'image']],
     min: { 1440: 2, 1024: 2, 390: 1 }, still: 'perch', settle: 400, cue: { name: 'bonk', flying: '[data-bee="bonk"]' },
@@ -121,7 +120,7 @@ export const SETS: readonly SeasonalSet[] = [
     // The wasps circle the cake in the rail's air, so they are the shelf's,
     // and there are none on a phone, where the shelf is hidden. The bunting
     // is the overlay's, hung in the gaps between ledges.
-    theme: 'fete', overlay: '[data-fete]', shelf: '.fete-shelf', home: '.fete-shelf', accent: 'rgb(232, 112, 159)',
+    theme: 'fete', overlay: '[data-fete]', home: SHELF, accent: 'rgb(232, 112, 159)',
     animal: 'wasp', drawn: 'image, [data-stroke]', decoration: '[data-bunting]', parts: [['[data-bunting] path', 'path']],
     min: { 1440: 2, 1024: 2, 390: 0 }, none: [390], still: 'rest', settle: 400, cue: { name: 'land', flying: '[data-wasp="inspect"]' },
   },
@@ -129,13 +128,13 @@ export const SETS: readonly SeasonalSet[] = [
     // The pigeons stand only where they could fly away from (the first row
     // of cards on these pages); the hawk and the ball come and go, so their
     // drawings are checked as parts whenever they are out.
-    theme: 'wimbledon', overlay: '[data-wimbledon]', shelf: '.wimbledon-shelf', accent: 'rgb(221, 232, 90)',
+    theme: 'wimbledon', overlay: '[data-wimbledon]', accent: 'rgb(221, 232, 90)',
     animal: 'pigeon', drawn: 'image', decoration: '[data-lines]',
     parts: [['[data-hawk]', 'image'], ['[data-ball]', 'circle'], ['[data-chalk]', 'circle']],
     min: { 1440: 2, 1024: 2, 390: 2 }, still: 'stand', settle: 400, cue: { name: 'sweep', flying: '[data-hawk]' },
   },
   {
-    theme: 'seaside', overlay: '[data-seaside]', shelf: '.seaside-shelf', accent: 'rgb(79, 143, 232)',
+    theme: 'seaside', overlay: '[data-seaside]', accent: 'rgb(79, 143, 232)',
     animal: 'gull', drawn: 'image', decoration: '.sand', parts: [['[data-shell]', 'path']],
     min: { 1440: 2, 1024: 2, 390: 2 }, still: 'stand', settle: 400,
   },
@@ -146,10 +145,17 @@ export const SETS: readonly SeasonalSet[] = [
     // the first row's band from the right edge, the scout lands farthest
     // from the scarecrow at its right end, and every other way in passes it
     // standing, until it wanders off or leaves on its own.
-    theme: 'harvest', overlay: '[data-harvest]', shelf: '.harvest-shelf', accent: 'rgb(195, 155, 224)',
+    theme: 'harvest', overlay: '[data-harvest]', accent: 'rgb(195, 155, 224)',
     animal: 'crow', drawn: 'image:not([visibility="hidden"])', decoration: '[data-chaff]', parts: [['[data-chaff]', 'path']],
     min: { 1440: 2, 1024: 2, 390: 1 }, still: 'scan', settle: 400, cue: { name: 'scatter', flying: '[data-crow="depart"]', back: 1 },
   },
+];
+
+const CROWS = SETS[SETS.length - 1];
+// Days between two sets, with something of both.
+export const DAYS: readonly SeasonalSet[] = [
+  { ...CROWS, theme: 'harvest', day: '09-04', accent: undefined, parts: [...CROWS.parts, ['[data-gull]', 'image'], ['[data-shell]', 'path']], cue: undefined },
+  { ...CROWS, theme: 'halloween', day: '10-08', accent: undefined, cue: undefined },
 ];
 
 export const titleOf = (set: SeasonalSet) => [set.theme, set.day].filter(Boolean).join(' ');
@@ -209,11 +215,11 @@ const SLACK = 1;
 // What the set's animals, or its other parts (plants, petals, eggs,
 // arrows), cover right now; both at once in one look at the page.
 export type Covers = 'animals' | 'parts';
-export const coversOf = (set: SeasonalSet): Covers[] => (set.parts.length ? ['animals', 'parts'] : ['animals']);
+export const COVERS: readonly Covers[] = ['animals', 'parts'];
 const drawnBy = (set: SeasonalSet, what: readonly Covers[]): Drawn[] => {
   const drawn: Record<Covers, readonly Drawn[]> = {
     animals: [[`${set.home ?? set.overlay} [data-${set.animal}]`, set.drawn]],
-    parts: set.parts.map(([els, of]) => [`${set.overlay} ${els}`, of] as const),
+    parts: [...LYING, ...set.parts].map(([els, of]) => [`.seasonal-overlay ${els}`, of] as const),
   };
   return what.flatMap((w) => drawn[w]);
 };
@@ -244,7 +250,7 @@ export async function watchCovered(page: Page, look: () => Promise<string[]>, ti
 // (a blink's lid) can be gone by then, and a removed element has no
 // computed style at all; it catches nothing.
 export function catching(page: Page, set: SeasonalSet) {
-  const scope = `${set.overlay}, ${set.overlay} *, ${set.shelf}, ${set.shelf} *`;
+  const scope = `${set.overlay}, ${set.overlay} *, ${SHELF}, ${SHELF} *`;
   return page.locator(scope).evaluateAll((els) =>
     els.filter((el) => el.isConnected && getComputedStyle(el).pointerEvents !== 'none').map((el) => el.tagName + '.' + el.getAttribute('class')),
   );
@@ -256,8 +262,10 @@ export function landsOnDecoration(target: Locator, set: SeasonalSet) {
   return target.evaluate((el, within) => {
     const r = el.getBoundingClientRect();
     return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(within);
-  }, `${set.overlay}, ${set.shelf}`);
+  }, `${set.overlay}, ${SHELF}`);
 }
+
+export const decorations = (page: Page, set: SeasonalSet) => page.locator(`.seasonal-overlay ${set.decoration}`);
 
 // What an unmoving scene looks like: each animal's mode, pose, box and
 // drawing, and the drawing of its always-there decoration.
@@ -265,7 +273,7 @@ export async function sceneOf(page: Page, set: SeasonalSet) {
   return {
     animals: await animals(page, set).evaluateAll((els, mode) =>
       els.map((el) => [el.getAttribute(mode), el.getAttribute('data-pose'), el.getBoundingClientRect().toJSON(), el.innerHTML]), modeAttribute(set)),
-    decoration: await page.locator(`${set.overlay} ${set.decoration}`).evaluateAll((els) => els.slice(0, 20).map((el) => el.outerHTML)),
+    decoration: await decorations(page, set).evaluateAll((els) => els.slice(0, 20).map((el) => el.outerHTML)),
   };
 }
 

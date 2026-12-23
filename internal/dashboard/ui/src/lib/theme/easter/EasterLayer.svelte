@@ -2,11 +2,11 @@
   // The Easter egg hunt over the page: painted eggs tucked into the ledges'
   // ends, found by passing the cursor close, a found/total counter by the
   // brand, and rabbits hopping on the ledges. The layer takes no pointer
-  // events, and the hunt is never stored: a reload starts a new one.
+  // events, and the hunt is never stored: a reload starts a new one. The
+  // rabbits are about for longer than there are eggs to find.
   import { onMount } from 'svelte';
   import { samePage, type Ledge, type PageMap } from '../floors';
-  import Geometry from '../Geometry.svelte';
-  import { ledgeScene, placeTroupe } from '../layout';
+  import { ledgeScene, placeTroupe, restOf, type About } from '../layout';
   import type { Cursor } from '../pointer';
   import { easeGazes } from '../rig/gaze';
   import Rig from '../rig/Rig.svelte';
@@ -22,6 +22,12 @@
   import egg5 from './egg-5.webp';
   import { eggView } from './eggs';
   import { canLeave, EGG, findEggs, hideEggs, leaveEgg, NO_HUNT, tally, tallySpot, TALLY_HEIGHT, type Hunt } from './hunt';
+
+  // Whether the hunt is on, which of the rabbits are here, and what of the
+  // page is theirs.
+  export let amount = 1;
+  export let animals: About = 'troupe';
+  export let view: (page: PageMap) => PageMap = (page) => page;
 
   const DESIGNS = [egg0, egg1, egg2, egg3, egg4, egg5];
 
@@ -51,7 +57,11 @@
 
   // Leaving reduced motion lets fresh rabbits loose; entering it sits these
   // ones where they are.
-  const troupe = placeTroupe({ create: createRabbits, reconcile: reconcileRabbits, resting: restingRabbits });
+  const alone = animals === 'alone';
+  const troupe = placeTroupe<Rabbits, PageMap>({
+    create: (page, time, rand) => createRabbits(page, time, rand, { alone }), reconcile: reconcileRabbits,
+    resting: (page, previous) => restingRabbits(page, previous, { alone }),
+  });
 
   // Each head turns toward a cursor close by, eased so it never snaps.
   function look(rabbits: readonly Rabbit[], cursor: Cursor | null, dt: number): ReadonlyMap<number, number> {
@@ -63,7 +73,7 @@
 
   function step(time: number, dt: number, cursor: Cursor | null) {
     if (!group) return;
-    const moved = stepRabbits(group, scene, time, dt, Math.random, cursor, (floor, end) => canLeave(hunt, scene, floor, end));
+    const moved = stepRabbits(group, scene, time, dt, Math.random, cursor, (floor, end) => amount > 0 && canLeave(hunt, scene, floor, end));
     const { group: next, eggs: left } = takeEggs(moved);
     group = next;
     hunt = left.reduce((h, e) => leaveEgg(h, scene, e.floor, e.end, time, e.seed), hunt);
@@ -82,25 +92,29 @@
     return box.width > 0 ? { box, lines: Array.from(words.children, set) } : null;
   }
 
+  // Doing nothing quick.
+  const RESTING: ReadonlySet<string> = new Set(['sit', 'alert', 'away']);
+
   onMount(() => ledgeScene({
     motion(still) { reduced = still; group = troupe.motion(group, still); },
-    measured(page, previous, time) {
-      scene = page;
+    measured(page, _previous, time) {
+      const before = scene;
+      scene = view(page);
       floors = page.floors;
-      hunt = hideEggs(hunt, page);
-      group = troupe.place(group, page, samePage(page, previous), time, reduced);
+      hunt = amount > 0 ? hideEggs(hunt, scene) : NO_HUNT;
+      group = animals && troupe.place(group, scene, samePage(scene, before), time, reduced);
       brand = measureBrand();
     },
     frame(time, moving) {
       now = time;
       if (moving) step(time, moving.dt, moving.cursor);
+      return restOf(group?.rabbits, RESTING);
     },
-    stroke(segment) { hunt = findEggs(hunt, scene, segment); },
+    stroke(segment) { if (amount > 0) hunt = findEggs(hunt, scene, segment); },
   }));
 </script>
 
 <div class="seasonal-overlay" aria-hidden="true" data-easter>
-  <Geometry {floors} />
   <svg class="eggs" width="100%" height="100%">
     <defs>
       {#each eggs as { egg, view } (egg.key)}

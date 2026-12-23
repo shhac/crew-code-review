@@ -27,6 +27,14 @@ describe("July's air at its edges", () => {
     expect(fits(SKY, box(board.right + 4, side.left - 3, 300, 320))).toBe(false);
   });
 
+  it('has a bird fly on past what stands on the ledge, a bank or a burrow', () => {
+    const bank = { ...box(board.left - 30, board.left + 80, board.y - 30, board.y - 1), scenery: true };
+    const page = overview();
+    const flown = box(board.left + 10, board.left + 50, board.y - 24, board.y - 4);
+    expect(fits(skyOf({ ...page, obstacles: [...page.obstacles, bank] }), flown)).toBe(fits(SKY, flown));
+    expect(fits(SKY, flown)).toBe(true);
+  });
+
   it('keeps a bird 4px from text', () => {
     expect(fits(SKY, box(300, 320, SUBTITLE.bottom + 4, SUBTITLE.bottom + 20))).toBe(true);
     expect(fits(SKY, box(300, 320, SUBTITLE.bottom + 3, SUBTITLE.bottom + 19))).toBe(false);

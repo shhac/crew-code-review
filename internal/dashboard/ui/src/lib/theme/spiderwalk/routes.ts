@@ -1,3 +1,4 @@
+import { clearWay } from './clear';
 import { BELOW, BOTTOM_MARGIN, BOTTOM_WEB, type Context, type Dangle, type Dir, type Floor, type Floors, type Frame, INSET, JUMP_FALL, JUMP_GAP, JUMP_RISE, MIN_DROP, type Point, type Route, swayAngle, swing, type Tie, UPRIGHT, WALL_GAP, fits, inView, topWebSize } from './model';
 
 // ---------------------------------------------------------------- finding the ways
@@ -74,6 +75,18 @@ const toward = (from: Point, to: Point, by: number): Point => {
   const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
   return { x: from.x + ((to.x - from.x) / length) * by, y: from.y + ((to.y - from.y) / length) * by };
 };
+
+// The corner a web hangs from, which a spider going home fades into.
+export const webCorner = (frame: Frame, corner: 'top' | 'bottom'): Point => ({ x: frame.width - 14, y: corner === 'top' ? 14 : frame.height - 14 });
+
+// Whether a climb keeps off the page's controls the whole way, from the floor
+// it starts on (UPRIGHT lifts it off that) to wherever it ends.
+export function clearRoute(ctx: Context, route: Route): boolean {
+  const path = resolve(route, ctx.floors, ctx.frame);
+  if (!path) return false;
+  if (!clearWay(ctx.controls, path.from, path.to, path.silk ? { tie: path.silk } : undefined)) return false;
+  return typeof path.end !== 'object' || !('web' in path.end) || clearWay(ctx.controls, path.to, webCorner(ctx.frame, path.end.web));
+}
 
 // A route made concrete against where its floors are this frame. Null when a
 // floor it depends on has gone.

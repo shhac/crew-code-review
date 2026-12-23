@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PageMap } from './floors';
-import { ledgeScene, observeLayout, placeTroupe, type LedgeScene } from './layout';
+import { CALM, ledgeScene, observeLayout, placeTroupe, restOf, type LedgeScene } from './layout';
 
 afterEach(() => vi.unstubAllGlobals());
 it('observes dashboard changes passively and removes every subscription', () => {
@@ -81,7 +81,7 @@ describe('placeTroupe', () => {
 describe('ledgeScene', () => {
   // A page with nothing on it, a frame clock to run by hand, and the
   // window's listeners to fire.
-  function stage() {
+  function stage(rest = 0) {
     const frames = new Map<number, FrameRequestCallback>();
     let id = 0;
     const listeners = new Map<string, (e: unknown) => void>();
@@ -102,7 +102,7 @@ describe('ledgeScene', () => {
     const scene: LedgeScene = {
       motion: (still) => seen.push(`motion ${still}`),
       measured: (page: PageMap) => seen.push(`measured ${page.width}`),
-      frame: (_, step) => { seen.push('frame'); steps.push(step && { cursor: step.cursor }); },
+      frame: (_, step) => { seen.push('frame'); steps.push(step && { cursor: step.cursor }); return rest; },
       stroke: () => seen.push('stroke'),
     };
     const stop = ledgeScene(scene);
@@ -174,4 +174,29 @@ describe('ledgeScene', () => {
     expect(s.steps.at(-1)?.cursor).toBeNull();
     s.stop();
   });
+
+  it('leaves a scene at rest undrawn a while, until the page or the cursor moves', () => {
+    const s = stage(100);
+    const drawn = () => s.seen.filter((e) => e === 'frame').length;
+    for (const time of [1000, 1017, 1033, 1050]) s.run(time);
+    expect(drawn()).toBe(1);
+    s.run(1100);
+    expect(drawn()).toBe(2);
+    s.fire('scroll');
+    s.run(1117);
+    expect(drawn()).toBe(3);
+    vi.spyOn(performance, 'now').mockReturnValue(1120);
+    s.move(10);
+    s.run(1133);
+    expect(drawn()).toBe(4);
+    vi.restoreAllMocks();
+    s.stop();
+  });
+});
+
+it('has animals at rest only while every one of them is', () => {
+  const calm = new Set(['sit']);
+  expect(restOf([{ mode: 'sit' }, { mode: 'sit' }], calm)).toBe(CALM);
+  expect(restOf([{ mode: 'sit' }, { mode: 'run' }], calm)).toBe(0);
+  expect(restOf(undefined, calm)).toBe(CALM);
 });

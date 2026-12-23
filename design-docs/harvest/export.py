@@ -8,7 +8,7 @@ life and the scarecrow are written at twice their display size. The
 scarecrow is cut into its body, hat and two sleeves (scarecrow-parts.png, an
 edit of scarecrow.png), each placed where it sat in the reference, so the
 shelf can lay them out and swing the sleeves about their shoulders; the
-layout printed is what HarvestShelf.svelte uses.
+layout printed is what ScarecrowStand.svelte uses.
 
 The crow's pictures are all on one scale, the eye's, as every animal's are.
 A crow is black all over, so its eye is not the dark blob art.py's feature

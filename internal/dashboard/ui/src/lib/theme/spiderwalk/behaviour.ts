@@ -1,7 +1,8 @@
 import { clamp } from '../spidergait';
-import { type Act, BELOW, BODY, BOTTOM_MARGIN, CLIMB_SPEED, type Choice, type Climb, type Context, DROP_SPEED, type Dangle, type Dir, type Floor, HURRY, INSET, type Line, MAX_HANG, MIN_DROP, type Outcome, type Pose, REEL_SPEED, type Rand, type Rest, type Route, STARTLE, type Spider, type Tween, UPRIGHT, WALK_SPEED, WEIGHTS, type Walk, away, between, coin, fits, flip, inView, pace, still, welcoming } from './model';
+import { clearWay, overControl } from './clear';
+import { type Act, BELOW, BODY, BOTTOM_MARGIN, CLIMB_SPEED, type Choice, type Climb, type Context, DROP_SPEED, type Dangle, type Dir, type Floor, HURRY, INSET, JUMP_ARC, JUMP_GAP, type Line, MAX_HANG, MIN_DROP, OFFSCREEN, type Outcome, type Point, type Pose, REEL_SPEED, type Rand, type Rest, type Route, STARTLE, type Spider, type Tween, UPRIGHT, WALK_SPEED, WEIGHTS, type Walk, away, between, coin, fits, flip, inView, pace, still, welcoming } from './model';
 import { pose } from './pose';
-import { anchor, floorBelow, hanging, jumpTarget, reachesTopWeb, resolve, sideRunsOut, wallTarget } from './routes';
+import { anchor, clearRoute, floorBelow, hanging, jumpTarget, reachesTopWeb, resolve, sideRunsOut, wallTarget, webCorner } from './routes';
 
 // ---------------------------------------------------------------- arriving
 
@@ -9,19 +10,59 @@ function hangFrom(from: number | null, x: number, dir: Dir, rest: Pick<Dangle, '
   return { kind: 'dangle', from, x, dir, drop: 0, phase: 'down', left: 0, ...rest };
 }
 
+// Whether a thread let down at (x, y) to a depth of `to` keeps off the
+// page's controls, swinging as it goes.
+const clearDrop = (ctx: Context, x: number, y: number, to: number) => clearWay(ctx.controls, { x, y }, { x, y: to }, { tie: { x, y } });
+
+// Where along a floor a spider could be let down to from the top of the
+// frame, sampled this often.
+const TRY_EVERY = 16;
+
+function landings(ctx: Context, f: Floor): number[] {
+  const [lo, hi] = [f.left + INSET * 2, f.right - INSET * 2];
+  return Array.from({ length: Math.floor((hi - lo) / TRY_EVERY) + 1 }, (_, i) => lo + i * TRY_EVERY).filter((x) => clearDrop(ctx, x, 0, f.y));
+}
+
+// With a control across the whole way down, it hops in from beyond the side of
+// the window instead, onto a floor whose end is near enough to it.
+function hopsIn(ctx: Context, id: number, f: Floor): (() => Spider)[] {
+  return DIRS.flatMap((dir) => {
+    const x = leapTo(f, dir);
+    const to = { x: f.left + x, y: f.y };
+    const from = { x: dir === 1 ? -OFFSCREEN : ctx.frame.width + OFFSCREEN, y: f.y };
+    const gap = dir === 1 ? f.left : ctx.frame.width - f.right;
+    if (gap < 0 || gap > JUMP_GAP.max || !clearHop(ctx, from, to)) return [];
+    const walk: Walk = { kind: 'walk', floor: id, x, dir, left: between(ctx.rand, 1.5, 4), goal: null };
+    return [() => tweenTo(walk, { name: 'leap', dur: 0.72, ease: 'linear', ...shift(from, to), rotate: 0, drawing: 'walk', jump: true })];
+  });
+}
+
 function arrive(ctx: Context): Spider {
-  const candidates = [...ctx.floors].filter(([, f]) => welcoming(f, ctx.frame) && f.right - f.left >= INSET * 6);
-  if (candidates.length === 0) return away(ctx.rand, 2, 4);
-  const [id, f] = candidates[Math.floor(ctx.rand() * candidates.length)];
-  const x = between(ctx.rand, f.left + INSET * 2, f.right - INSET * 2);
+  const floors = [...ctx.floors].filter(([, f]) => welcoming(f, ctx.frame) && f.right - f.left >= INSET * 6);
+  const candidates = floors.map(([id, f]) => ({ id, xs: landings(ctx, f) })).filter((c) => c.xs.length > 0);
+  if (candidates.length === 0) {
+    const hops = floors.flatMap(([id, f]) => hopsIn(ctx, id, f));
+    return hops[Math.floor(ctx.rand() * hops.length)]?.() ?? away(ctx.rand, 2, 4);
+  }
+  const { id, xs } = candidates[Math.floor(ctx.rand() * candidates.length)];
+  const x = xs[Math.floor(ctx.rand() * xs.length)];
   return hangFrom(null, x, coin(ctx.rand), { to: id, reach: Infinity, out: false });
 }
 
 // ---------------------------------------------------------------- the ways off a floor
 
-// Let down a thread from where the spider stands: to the floor below, or with
-// none a way down and back up again; or, leaving, right out of the frame.
+// Let down a thread from where the spider stands, if the way is clear.
 function letDown(ctx: Context, s: Walk, f: Floor, leaving: boolean): Dangle | null {
+  const dangle = lowered(ctx, s, f, leaving);
+  if (!dangle) return null;
+  const to = dangle.to === null ? undefined : ctx.floors.get(dangle.to)?.y;
+  const depth = leaving ? ctx.frame.height + BELOW : (to ?? f.y + dangle.reach);
+  return clearDrop(ctx, f.left + s.x, f.y, depth) ? dangle : null;
+}
+
+// To the floor below, or with none a way down and back up again; or, leaving,
+// right out of the frame.
+function lowered(ctx: Context, s: Walk, f: Floor, leaving: boolean): Dangle | null {
   if (leaving) return hangFrom(s.floor, s.x, s.dir, { to: null, reach: Infinity, out: true });
   const to = floorBelow(ctx, f.left + s.x, f.y);
   const reach = to === null ? Math.min(MAX_HANG, ctx.frame.height - BOTTOM_MARGIN - f.y) : Infinity;
@@ -37,11 +78,12 @@ function endChoices(ctx: Context, s: Walk, f: Floor): Map<Choice, () => Outcome 
   const choices = new Map<Choice, () => Outcome | null>();
   choices.set('drop', () => grab(s, letDown(ctx, s, f, false)));
   const jumpTo = jumpTarget(ctx, f, s.dir);
-  if (jumpTo !== null) choices.set('jump', () => leap(ctx, s, jumpTo));
+  if (jumpTo !== null && clearLeap(ctx, s, f, jumpTo)) choices.set('jump', () => leap(ctx, s, jumpTo));
   const wallTo = wallTarget(ctx, f, s.dir);
-  if (wallTo !== null) choices.set('wall', () => turnUp(ctx, s, { via: 'wall', from: s.floor, to: wallTo, toward: s.dir }));
-  if (reachesTopWeb(ctx, f, s.dir)) choices.set('web', () => turnUp(ctx, s, { via: 'web', from: s.floor }));
-  if (sideRunsOut(ctx, f)) choices.set('side', () => turnUp(ctx, s, { via: 'side', from: s.floor, toward: s.dir }));
+  const climbBy = (choice: Choice, route: Route) => { if (clearRoute(ctx, route)) choices.set(choice, () => turnUp(ctx, s, route)); };
+  if (wallTo !== null) climbBy('wall', { via: 'wall', from: s.floor, to: wallTo, toward: s.dir });
+  if (reachesTopWeb(ctx, f, s.dir)) climbBy('web', { via: 'web', from: s.floor });
+  if (sideRunsOut(ctx, f)) climbBy('side', { via: 'side', from: s.floor, toward: s.dir });
   if (f.y < ctx.frame.height - BOTTOM_MARGIN) choices.set('leave', () => grab(s, letDown(ctx, s, f, true)));
   choices.set('turn', () => turnBack(ctx, s));
   return choices;
@@ -82,7 +124,7 @@ export function weighted<T>(options: readonly { item: T; weight: number }[], rol
 
 const tweenTo = (next: Spider, tween: Tween): Act => ({ kind: 'act', t: 0, next, tween });
 // How far the start of a tween sits from its end.
-const shift = (from: Pose, to: Pose) => ({ dx: from.x - to.x, dy: from.y - to.y });
+const shift = (from: Point, to: Point) => ({ dx: from.x - to.x, dy: from.y - to.y });
 
 // Letting go of a floor to hang from it: from upright to head-down about the
 // tie.
@@ -120,12 +162,26 @@ function turnOver(ctx: Context, c: Climb, walk: Walk): Spider {
   return tweenTo(walk, { name: 'turn-over', dur: 0.32, ease: 'out', ...shift(from, to), rotate: from.rotate, drawing: 'walk' });
 }
 
+// Where a hop from the end of one floor comes down on the next.
+const leapTo = (g: Floor, dir: Dir) => (dir === 1 ? INSET : g.right - g.left - INSET);
+
+// Whether both the ground and the top of the arc between them are clear.
+function clearHop(ctx: Context, from: Point, to: Point): boolean {
+  const up = (p: Point) => ({ x: p.x, y: p.y - JUMP_ARC });
+  return clearWay(ctx.controls, from, to) && clearWay(ctx.controls, up(from), up(to));
+}
+
+function clearLeap(ctx: Context, s: Walk, f: Floor, target: number): boolean {
+  const g = ctx.floors.get(target);
+  return !!g && clearHop(ctx, { x: f.left + s.x, y: f.y }, { x: g.left + leapTo(g, s.dir), y: g.y });
+}
+
 // A crouch, a hop across the gap, and a landing.
 function leap(ctx: Context, s: Walk, target: number): Outcome | null {
   const g = ctx.floors.get(target);
   const from = pose(s, ctx.floors, ctx.frame);
   if (!g || !from) return null;
-  const x = s.dir === 1 ? INSET : g.right - g.left - INSET;
+  const x = leapTo(g, s.dir);
   const walk: Walk = { kind: 'walk', floor: target, x, dir: s.dir, left: between(ctx.rand, 1.5, 4), goal: null };
   const to = pose(walk, ctx.floors, ctx.frame);
   if (!to) return null;
@@ -134,9 +190,8 @@ function leap(ctx: Context, s: Walk, target: number): Outcome | null {
 
 // Into a corner web: shrinking and fading toward its corner, then away.
 function intoWeb(ctx: Context, hold: Pose, corner: 'top' | 'bottom'): Act {
-  const cx = ctx.frame.width - 14;
-  const cy = corner === 'top' ? 14 : ctx.frame.height - 14;
-  return tweenTo(away(ctx.rand, 6, 14), { name: 'into-web', dur: 0.6, ease: 'out', dx: cx - hold.x, dy: cy - hold.y, rotate: 0, drawing: 'walk', web: { hold } });
+  const home = webCorner(ctx.frame, corner);
+  return tweenTo(away(ctx.rand, 6, 14), { name: 'into-web', dur: 0.6, ease: 'out', dx: home.x - hold.x, dy: home.y - hold.y, rotate: 0, drawing: 'walk', web: { hold } });
 }
 
 // ---------------------------------------------------------------- walking and resting
@@ -144,7 +199,7 @@ function intoWeb(ctx: Context, hold: Pose, corner: 'top' | 'bottom'): Act {
 function startLineClimb(ctx: Context, s: Walk, line: Line): Outcome | null {
   const route: Route = { via: 'line', top: line.top, floor: s.floor, x: line.bottom.x, lineId: line.id };
   const path = resolve(route, ctx.floors, ctx.frame);
-  if (!path || path.from.y - path.to.y < MIN_DROP - UPRIGHT) return null;
+  if (!path || path.from.y - path.to.y < MIN_DROP - UPRIGHT || !clearRoute(ctx, route)) return null;
   const turned = turnUp(ctx, { ...s, x: line.bottom.x }, route);
   return turned ? { ...turned, take: line.id } : null;
 }
@@ -156,7 +211,8 @@ function seek(s: Walk, ctx: Context, line: Line): Outcome {
   const stepBy = WALK_SPEED * ctx.dt;
   if (Math.abs(gap) <= stepBy) return startLineClimb(ctx, s, line) ?? still({ ...s, goal: null });
   const dir: Dir = gap > 0 ? 1 : -1;
-  return still({ ...s, dir, x: s.x + dir * stepBy });
+  const next: Walk = { ...s, dir, x: s.x + dir * stepBy };
+  return still(blocked(ctx, next) ? { ...s, goal: null } : next);
 }
 
 const DIRS: readonly Dir[] = [1, -1];
@@ -184,6 +240,15 @@ function seekLine(ctx: Context, s: Walk, lines: readonly Line[]): Walk | null {
   return { ...s, goal: waiting[Math.floor(ctx.rand() * waiting.length)].id };
 }
 
+// A control on or just over the floor is as good as its end: the spider turns
+// round there, or with something behind it lets itself down.
+const blocked = (ctx: Context, s: Walk) => { const p = pose(s, ctx.floors, ctx.frame); return !!p && overControl(p, ctx.controls); };
+
+function stopShort(ctx: Context, s: Walk, f: Floor): Outcome {
+  const dropped = (s.hurry ?? 0) > 0 ? grab(s, letDown(ctx, s, f, false)) : null;
+  return dropped ?? turnBack(ctx, s);
+}
+
 function walk(s: Walk, ctx: Context, lines: readonly Line[]): Outcome {
   const f = ctx.floors.get(s.floor);
   if (!f || !fits(f) || !inView(f, ctx.frame)) return still(away(ctx.rand));
@@ -196,6 +261,7 @@ function walk(s: Walk, ctx: Context, lines: readonly Line[]): Outcome {
   const width = f.right - f.left;
   const x = s.x + s.dir * WALK_SPEED * pace(s) * ctx.dt;
   const here: Walk = { ...s, x: clamp(x, INSET, width - INSET), left: s.left - ctx.dt };
+  if (blocked(ctx, here)) return stopShort(ctx, s, f);
   if (x <= INSET || x >= width - INSET) return pick(ctx, here, endChoices(ctx, here, f), lines);
   const toLine = seekLine(ctx, here, lines);
   if (toLine) return still(toLine);
@@ -337,6 +403,19 @@ function startle(s: Spider, ctx: Context): Spider {
   }
 }
 
+// ---------------------------------------------------------------- caught out
+
+// The page can move a control under a spider wherever it is (a button
+// appears, or the page scrolls beneath a bar that stays put). It is not one it
+// could have kept off, so it is gone from there in a blink, to come back
+// somewhere clear.
+function slipAway(s: Spider, ctx: Context): Act | null {
+  if (!ctx.controls?.length || (s.kind === 'act' && s.tween.web)) return null;
+  const hold = pose(s, ctx.floors, ctx.frame);
+  if (!hold || !overControl(hold, ctx.controls)) return null;
+  return tweenTo(away(ctx.rand, 2, 5), { name: 'slip-away', dur: 0.2, ease: 'out', dx: 0, dy: 0, rotate: 0, drawing: hold.drawing, web: { hold } });
+}
+
 // Time passing on a spider: a dash runs down, and one hanging swings on.
 function elapse(s: Spider, dt: number): Spider {
   const swings = s.kind === 'dangle' || (s.kind === 'climb' && s.route.via === 'line');
@@ -346,6 +425,8 @@ function elapse(s: Spider, dt: number): Spider {
 }
 
 export function step(raw: Spider, ctx: Context, lines: readonly Line[]): Outcome {
+  const caught = slipAway(raw, ctx);
+  if (caught) return still(caught);
   const s = elapse(startle(raw, ctx), ctx.dt);
   switch (s.kind) {
     case 'away':

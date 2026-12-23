@@ -124,11 +124,14 @@ export function mossOn(id: number, f: Ledge, obstacles: readonly Obstacle[]): Mo
 
 // The wood on every ledge, its clumps and cushions shared out a ledge at a
 // time up to the page's caps, so a long page keeps some on every ledge.
-export function growMoss(floors: ReadonlyMap<number, Ledge>, obstacles: readonly Obstacle[]): Map<number, Moss> {
+// amount: how much of it is up yet, 0 none to 1 all.
+export function growMoss(floors: ReadonlyMap<number, Ledge>, obstacles: readonly Obstacle[], amount = 1): Map<number, Moss> {
+  if (amount <= 0) return new Map();
+  const isUp = (c: { x: number }) => amount >= 1 || hash(c.x * 3.1) < amount;
   const all = [...floors].map(([id, f]) => [id, mossOn(id, f, obstacles)] as const);
   const clumps = shareOut(all.map(([, m]) => m.clumps), MAX_CLUMPS);
   const cushions = shareOut(all.map(([, m]) => m.cushions), MAX_CUSHIONS);
-  return new Map(all.map(([id, m]) => [id, { ...m, clumps: m.clumps.filter((c) => clumps.has(c)), cushions: m.cushions.filter((c) => cushions.has(c)) }]));
+  return new Map(all.map(([id, m]) => [id, { ...m, clumps: m.clumps.filter((c) => clumps.has(c) && isUp(c)), cushions: m.cushions.filter((c) => cushions.has(c) && isUp(c)) }]));
 }
 
 // The bells of a clump, lowest first, ledge-local: x along the ledge and y

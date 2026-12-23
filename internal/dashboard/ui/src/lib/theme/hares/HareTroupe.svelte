@@ -3,7 +3,7 @@
   // alone among other animals.
   import { onMount } from 'svelte';
   import { samePage, type PageMap } from '../floors';
-  import { ledgeScene, placeTroupe } from '../layout';
+  import { ledgeScene, placeTroupe, restOf } from '../layout';
   import type { Cursor } from '../pointer';
   import { easeGazes } from '../rig/gaze';
   import Rig from '../rig/Rig.svelte';
@@ -39,6 +39,9 @@
     resting: (page, previous) => restingHares(page, previous, { alone }),
   });
 
+  // Doing nothing quick.
+  const RESTING: ReadonlySet<string> = new Set(['graze', 'sit', 'standoff']);
+
   onMount(() => ledgeScene({
     motion(still) { reduced = still; group = troupe.motion(group, still); },
     measured(page, _previous, time) {
@@ -51,6 +54,7 @@
       if (!step) return;
       group = group && stepHares(group, scene, time, step.dt, Math.random, step.cursor);
       gazes = gazing(group ? hareViews(group, scene) : [], step.cursor, step.dt);
+      return restOf(group?.hares, RESTING);
     },
     stroke() {},
   }));

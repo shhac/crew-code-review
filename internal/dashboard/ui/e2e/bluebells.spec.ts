@@ -78,7 +78,7 @@ test('a bee visits the shelf through the rail\'s air, never over the nav or the 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?theme=bluebells&theme-cue=shelf');
   await expect(bees(page).first()).toBeVisible({ timeout: 20_000 });
-  const shelf = (await page.locator('[data-bluebell-shelf]').boundingBox())!;
+  const shelf = (await page.locator('[data-picture=bluebells]').boundingBox())!;
   const rail = (await page.locator('.rail').boundingBox())!;
   // The bees, by id, in a mode whose centre is within [left, right].
   const within = (mode: string, left: number, right: number) => page.locator(`[data-bluebells] [data-bee="${mode}"]`).evaluateAll((els, [l, r]) => els.flatMap((el) => {

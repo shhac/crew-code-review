@@ -263,19 +263,30 @@ function stance(rabbit: RigRabbit, look: RabbitLook): Stance {
       return { ...still(turnAbout(20, HIND, 0.5 * push, -1.2), 0, 2, -4), nod: NOD };
     }
     case 'thump': {
-      // Crouched and tense, ears up, the hind feet stamping.
-      return still(turnAbout(4, HIND, 0, 0.6), 4, -6, 18);
+      // Crouched and tense, ears up, the hind feet stamping: the rump comes
+      // up with the heels and drops as they slam, the jolt running on up
+      // through the head, the ears and the scut.
+      const { raised, jolt } = stampOf(rabbit.since);
+      return still(turnAbout(3 + 7 * raised - 2 * jolt, HIND, 0, 0.6 - 0.9 * raised + 0.5 * jolt), 4 - 5 * raised + 5 * jolt, -6 + 14 * jolt, 18 + 10 * raised);
     }
     default:
       return { ...SIT, head: SIT.head + nose * 0.8 + look.gaze, ears: SIT.ears + 3 * Math.sin(look.now / 900 + rabbit.seed) };
   }
 }
 
-// The thump lifts both hind heels and slams them down, twice.
+// The thump lifts both hind heels and slams them down, twice: how far up
+// they are, and how hard the last slam still jolts it.
+const STAMP = 250;
+const SLAM = 0.6;
+function stampOf(since: number): { raised: number; jolt: number } {
+  const t = (since % STAMP) / STAMP;
+  if (t < SLAM) return { raised: Math.sin((Math.PI / 2) * (t / SLAM)), jolt: 0 };
+  return { raised: 0, jolt: 1 - (t - SLAM) / (1 - SLAM) };
+}
 function stamping(rabbit: RigRabbit): Step[] {
   if (rabbit.pose !== 'thump') return [];
-  const t = (rabbit.since % 250) / 250;
-  const up = t < 0.6 ? { down: true, t: 0.6 + 0.4 * (t / 0.6) } : { down: true, t: 0 };
+  const { raised } = stampOf(rabbit.since);
+  const up = { down: true, t: raised && SLAM + (1 - SLAM) * raised };
   return LEGS.map((l) => (l.fore ? { down: true, t: 0 } : up));
 }
 

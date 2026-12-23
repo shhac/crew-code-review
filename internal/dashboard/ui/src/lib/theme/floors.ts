@@ -16,8 +16,10 @@ const HEADING_RULES = 'main [data-ledge="rule"]';
 // that have not moved to it yet.
 export type { Box };
 // A block is a card's own box, empty at its edges; everything else (text,
-// controls, charts) is content, never to be covered.
-export type Obstacle = Box & { block?: boolean };
+// controls, charts) is content, never to be covered, but for scenery: what a
+// theme has standing on a ledge itself, which nobody walks through and
+// anything may fly in front of.
+export type Obstacle = Box & { block?: boolean; scenery?: boolean };
 // How far a drawing reaches from its anchor: either way across (it is
 // mirrored to face both ways), up and down.
 export type Reach = { half: number; up: number; down: number };
@@ -52,6 +54,31 @@ export function measureRenderedText(doc: Document = document): Obstacle[] {
   }
   return boxes;
 }
+// The controls a person reads before using them, by their own tags so that no
+// theme knows any page's: a button's label, a box's placeholder, a choice.
+const CONTROLS = ['button', 'input', 'textarea', 'select'];
+
+// A button that draws no box of its own, neither border nor background, is
+// only as big as what is in it, however far it stretches.
+function controlBox(el: Element): Bounds {
+  const { borderTopWidth, backgroundColor, backgroundImage } = getComputedStyle(el);
+  const boxed = !el.matches('button') || parseFloat(borderTopWidth) > 0 || backgroundImage !== 'none' || !/^(transparent|rgba\(.*, 0\))$/.test(backgroundColor);
+  if (boxed) return el.getBoundingClientRect();
+  const inside = document.createRange();
+  inside.selectNodeContents(el);
+  return inside.getBoundingClientRect();
+}
+
+// Every control on the page behind any dialog, which opens in front of the
+// theme with controls of its own.
+export function measureControls(root: ParentNode = document): Box[] {
+  return Array.from(root.querySelectorAll(CONTROLS.join(', ')))
+    .filter((el) => !el.closest('dialog, [role="dialog"]'))
+    .map(controlBox)
+    .filter(visibleBox)
+    .map(({ left, right, top, bottom }) => ({ left, right, top, bottom }));
+}
+
 // Text and charts block birds even when they do not provide a ledge.
 export function measureObstacles(root: Page = document, text: () => readonly Obstacle[] = measureRenderedText): Obstacle[] {
   const boxes = [...text()];
@@ -61,7 +88,7 @@ export function measureObstacles(root: Page = document, text: () => readonly Obs
     if (visibleBox(r)) boxes.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom, block: true });
   });
   // Controls can paint values without DOM text nodes; retain their full bounds.
-  root.querySelectorAll('main svg, main canvas, main button, main input, main textarea, main select').forEach((el) => {
+  root.querySelectorAll(['svg', 'canvas', ...CONTROLS].map((tag) => `main ${tag}`).join(', ')).forEach((el) => {
     const r = el.getBoundingClientRect();
     if (visibleBox(r)) boxes.push(r);
   });
@@ -196,10 +223,8 @@ const boxOf = (el: Element | null): Box | undefined => {
   return r && { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
 };
 
-// Walking every text node is the costly part, so a scene that never steers
-// around text can leave the obstacles out.
-export function measurePage({ obstacles = true } = {}): PageMap {
-  return { floors: measureFloors(), obstacles: obstacles ? measureObstacles() : [], width: innerWidth, height: innerHeight, main: boxOf(document.querySelector('main')) };
+export function measurePage(): PageMap {
+  return { floors: measureFloors(), obstacles: measureObstacles(), width: innerWidth, height: innerHeight, main: boxOf(document.querySelector('main')) };
 }
 
 // Where a creature may newly settle or head for: clear of the top bar and the

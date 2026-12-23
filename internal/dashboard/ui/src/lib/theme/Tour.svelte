@@ -1,17 +1,17 @@
 <script lang="ts">
-  // A slider through winter, day by day, for a look at how it changes. Only
+  // A slider through the year, day by day, for a look at how it changes. Only
   // ever here for someone who asked for it (tour.ts).
   import { onDestroy } from 'svelte';
   import { season, setOf } from './theme';
-  import { dateOf, dayIndex, LAST_DAY } from './winter/calendar';
+  import { dateOf, dayIndex, LAST_DAY } from './year/calendar';
 
-  const PACE = 350;
-  const MONTHS: Record<string, string> = { '12': 'December', '01': 'January', '02': 'February' };
+  const PACE = 200;
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   let day = dayIndex($season.day) ?? 0;
   let timer = 0;
 
   $: date = dateOf(day);
-  $: label = `${Number(date.slice(3))} ${MONTHS[date.slice(0, 2)]}`;
+  $: label = `${Number(date.slice(3))} ${MONTHS[Number(date.slice(0, 2)) - 1]}`;
   $: show(date);
 
   function show(to: string) {
@@ -23,16 +23,15 @@
   }
   function play() {
     if (timer) { stop(); return; }
-    if (day >= LAST_DAY) day = 0;
-    timer = window.setInterval(() => { if (day >= LAST_DAY) stop(); else day += 1; }, PACE);
+    timer = window.setInterval(() => { day = day >= LAST_DAY ? 0 : day + 1; }, PACE);
   }
   const elsewhere = () => season.update((now) => ({ ...now, seed: Math.floor(Math.random() * 1e6) }));
   onDestroy(stop);
 </script>
 
-<div class="tour" role="group" aria-label="Winter, day by day">
+<div class="tour" role="group" aria-label="The year, day by day">
   <button type="button" on:click={play}>{timer ? 'Pause' : 'Play'}</button>
-  <input type="range" min="0" max={LAST_DAY} bind:value={day} aria-label="Day of winter" aria-valuetext={label} />
+  <input type="range" min="0" max={LAST_DAY} bind:value={day} aria-label="Day of the year" aria-valuetext={label} />
   <output>{label}</output>
   <button type="button" on:click={elsewhere}>Another machine</button>
 </div>
@@ -43,5 +42,5 @@
     padding: 10px 16px; border-radius: 12px; background: rgba(12, 16, 15, .92); border: 1px solid var(--accent-edge); font-size: 13px;
   }
   input { width: min(360px, 40vw); accent-color: var(--accent); }
-  output { min-width: 92px; }
+  output { min-width: 104px; }
 </style>

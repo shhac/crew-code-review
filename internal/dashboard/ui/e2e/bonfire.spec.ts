@@ -31,32 +31,31 @@ test('the hedgehogs come out one by one once the page is still, and one curls up
   await expect(hog).toHaveAttribute('data-hedgehog', 'curled');
 });
 
-test('fireworks burst inside the rail, between the nav and the shelf', async ({ page }) => {
+test('fireworks burst inside the rail, between the nav and the fire', async ({ page }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?theme=bonfire');
-  const sky = page.locator('.bonfire-shelf .sky');
-  await expect(sky).toBeAttached();
-  await expect(sky.locator('line').first()).toBeAttached({ timeout: 20_000 });
-  const bounds = await sky.evaluate((el) => {
-    const r = el.getBoundingClientRect();
+  await page.waitForFunction(() => document.querySelectorAll('[data-spark]').length > 10, null, { polling: 'raf', timeout: 20_000 });
+  const bounds = await page.locator('.year-shelf').evaluate((el) => {
+    const boxes = [...el.querySelectorAll('[data-spark]')].map((s) => s.getBoundingClientRect());
+    const r = { left: Math.min(...boxes.map((b) => b.left)), right: Math.max(...boxes.map((b) => b.right)), top: Math.min(...boxes.map((b) => b.top)), bottom: Math.max(...boxes.map((b) => b.bottom)) };
     const rail = document.querySelector('.rail')!.getBoundingClientRect();
     const nav = document.querySelector('.rail nav')!.getBoundingClientRect();
-    const stage = el.parentElement!.querySelector('.stage')!.getBoundingClientRect();
-    return { left: r.left - rail.left, right: rail.right - r.right, belowNav: r.top - nav.bottom, aboveStage: stage.top - r.bottom };
+    const fire = el.querySelector('[data-live=bonfire]')!.getBoundingClientRect();
+    return { left: r.left - rail.left, right: rail.right - r.right, belowNav: r.top - nav.bottom, aboveFire: fire.top - r.bottom };
   });
   expect(bounds.left).toBeGreaterThanOrEqual(0);
   expect(bounds.right).toBeGreaterThanOrEqual(0);
   expect(bounds.belowNav).toBeGreaterThan(0);
-  expect(bounds.aboveStage).toBeGreaterThanOrEqual(0);
+  expect(bounds.aboveFire).toBeGreaterThanOrEqual(0);
 });
 
 test('reduced motion stills the fire and the fireworks', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?theme=bonfire');
-  await expect(page.locator('.bonfire-shelf .sky line')).toHaveCount(20);
-  expect(await page.locator('.bonfire-shelf .tongue').first().evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
+  await expect(page.locator('.year-shelf [data-spark]')).toHaveCount(20);
+  expect(await page.locator('.year-shelf .tongue').first().evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
   await expect.poll(() => page.locator('[data-hedgehog]').count()).toBeGreaterThanOrEqual(2);
   await expect(page.locator('[data-bonfire] [data-lid]')).toHaveCount(0);
 });
@@ -65,5 +64,5 @@ test('a phone draws no fireworks at all', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('/metrics?theme=bonfire');
   await expect(page.locator('[data-bonfire]')).toBeAttached();
-  await expect(page.locator('.bonfire-shelf .sky')).toHaveCount(0);
+  await expect(page.locator('.year-shelf .sky')).toHaveCount(0);
 });

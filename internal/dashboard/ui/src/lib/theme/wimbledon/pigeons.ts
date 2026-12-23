@@ -113,9 +113,9 @@ function wayOut(p: Pigeon, from: number, others: readonly Pigeon[], scene: PageM
 const airborne = (others: readonly Pigeon[]) => others.some((o) => o.flight !== null);
 
 // Placed fresh, keeping off any stretches given (a court cued for a rally).
-export function createFlock(scene: PageMap, sky: Airspace, now: number, rand: Rand, avoid: readonly Claim[] = []): Flock {
-  const three = placeIds<Pigeon>([0, 1, 2], (others, id) => placePigeon(scene, sky, others, fresh(id), now, rand, avoid));
-  const target = troupeSize(three);
+export function createFlock(scene: PageMap, sky: Airspace, now: number, rand: Rand, avoid: readonly Claim[] = [], alone = false): Flock {
+  const three = placeIds<Pigeon>(alone ? [0] : [0, 1, 2], (others, id) => placePigeon(scene, sky, others, fresh(id), now, rand, avoid));
+  const target = alone ? 1 : troupeSize(three);
   return { target, pigeons: three.slice(0, target), lastFlush: -Infinity, hawk: createHawk(now, rand) };
 }
 
@@ -224,9 +224,9 @@ export function reconcileFlock(flock: Flock, scene: PageMap, sky: Airspace, now:
 
 // Reduced motion: every pigeon standing still on its spot, kept there while
 // it stays clear; no hawk.
-export function restingFlock(scene: PageMap, sky: Airspace, previous: Flock | null, now: number): Flock {
+export function restingFlock(scene: PageMap, sky: Airspace, previous: Flock | null, now: number, alone = false): Flock {
   const still = () => 0.5;
-  const target = previous?.target ?? createFlock(scene, sky, now, still).target;
+  const target = previous?.target ?? createFlock(scene, sky, now, still, [], alone).target;
   const rest = (p: Pigeon): Pigeon => ({ ...p, mode: 'stand', until: Infinity, target: p.x, flight: null });
   const keep = (p: Pigeon, settled: Pigeon[], all: Pigeon[]): Pigeon | null => {
     const held = grounded(p) ? kept(rest(p), scene, landingClaims(settled)) : null;

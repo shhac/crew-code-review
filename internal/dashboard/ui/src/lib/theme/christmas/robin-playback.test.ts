@@ -57,7 +57,7 @@ it('looks up during approach, holds that pose at touchdown, then relaxes smoothl
   expect(player.pose(bird(), 2200).headAngle).toBe(-12);
   const relaxing = player.pose(bird(), 2260).headAngle;
   expect(relaxing).toBeGreaterThan(-12);
-  expect(relaxing).toBeLessThan(0);
+  expect(relaxing).toBeLessThan(partsPose(2260, 'alive').headAngle);
   expect(player.pose(bird(), 2320).headAngle).toBeCloseTo(partsPose(2320, 'alive').headAngle, 8);
 });
 
@@ -75,9 +75,9 @@ it('pecks while resting and smoothly interrupts a peck for an alert or flight', 
   const player = createRobinPlayback(), b = bird();
   player.pose(b, 0); player.pose(b, 6000);
   const peck = player.pose(b, 6420);
-  expect(peck.peckMix).toBe(1); expect(peck.headAngle).toBe(82);
+  expect(peck.peckMix).toBe(1); expect(peck.headAngle).toBe(partsPose(1120, 'peck').headAngle);
   const alert = { ...b, alert: true };
-  expect(player.pose(alert, 6420).headAngle).toBe(82);
+  expect(player.pose(alert, 6420).headAngle).toBe(peck.headAngle);
   expect(player.pose(alert, 6480).headAngle).toBeGreaterThan(-7);
   expect(player.pose(alert, 6540).headAngle).toBe(-7);
   const flying = { ...moving('flight', 600), action: { ...moving('flight', 600).action!, start: 6540 } };

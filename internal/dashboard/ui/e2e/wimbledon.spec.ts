@@ -24,7 +24,7 @@ test.describe('summer tennis', () => {
   test('chalks court lines along the ledges and puts pigeons on the first row', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/?theme=wimbledon');
-    await expect(page.locator('.wimbledon-shelf')).toBeVisible();
+    await expect(page.locator('.year-shelf')).toBeVisible();
     await expect.poll(() => page.locator('[data-wimbledon] [data-lines]').count()).toBeGreaterThan(1);
     await expect.poll(() => pigeons(page).count(), { timeout: 20_000 }).toBeGreaterThanOrEqual(2);
     // The court lines are thin chalk on the ledges, never over a heading's text.

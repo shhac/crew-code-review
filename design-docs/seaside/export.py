@@ -25,7 +25,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from art import EyeScale, crop, cut, export, keyed, knobbed, opaque, wristed, write_outlines  # noqa: E402
+from art import OUTLINES, EyeScale, crop, cut, export, keyed, knobbed, opaque, wristed, write_outlines  # noqa: E402
 import numpy as np  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -77,6 +77,30 @@ KNOB_LINE = 0.06
 KIT_HEIGHT = 64
 
 
+# The head's joint on the neck (gull-rig.ts's NAPE) as fractions of
+# gull-head-upper's box, where the two are cut apart, and how far round the
+# joint the head's rounded end reaches: thrown back for the call the head
+# turns there, its end sliding under nothing, while the breast stays put.
+NAPE = (0.43, 0.347)
+NAPE_CUT = 0.3
+NAPE_ROUND = 0.2
+
+
+def head_and_neck(art: np.ndarray) -> dict[str, np.ndarray]:
+    """The head kept to its rounded end at the nape, and the neck and
+    breast below it running on up behind it, both in the whole's own box."""
+    h, w = art.shape[:2]
+    ys, xs = np.mgrid[0:h, 0:w]
+    round_end = np.hypot(xs - NAPE[0] * w, ys - NAPE[1] * h) < NAPE_ROUND * w
+    above = ys < NAPE_CUT * h
+    head, neck = art.copy(), art.copy()
+    head[~(above | round_end), 3] = 0
+    neck[ys < (NAPE_CUT - 0.03) * h, 3] = 0
+    # The bill's hooked tip hangs below the cut; it is the head's.
+    neck[(ys < 0.36 * h) & (xs > 0.68 * w), 3] = 0
+    return {'gull-head': head, 'gull-neck': neck}
+
+
 def yellow(rgba: np.ndarray) -> np.ndarray:
     """The bill: what to place the lower mandible by, which by its shape
     alone fits anywhere along the reference's outline."""
@@ -107,6 +131,11 @@ def main() -> None:
     gull.parts({'gull-body': body}, 'gull-body-2.png', OUT)
     bill = cut(keyed(HERE / 'gull-bill.png'), ['gull-head-upper', 'gull-mandible'])
     gull.parts(bill, 'gull-bill.png', OUT, masks={'gull-mandible': yellow})
+    # Placed whole, drawn as two.
+    for name, art in head_and_neck(bill['gull-head-upper']).items():
+        export(art, OUT, name, gull.on_eye('gull-bill.png'))
+    OUTLINES[OUT].pop('gull-head-upper')
+    (OUT / 'gull-head-upper.webp').unlink()
     # Edited in place from gull-parts.png, so on its scale. Matched to the
     # standing body by shape: it lost the tail and folded wingtips behind.
     flight = crop(keyed(HERE / 'gull-flight-body.png'))

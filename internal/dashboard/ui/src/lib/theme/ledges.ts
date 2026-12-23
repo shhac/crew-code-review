@@ -19,14 +19,28 @@ export type Walker = { clear: number; reach: number; half: number; spacing: numb
 // last sample reaches its ledge's end.
 export const RUNS = { inset: 8, step: 4 };
 
-export const runsOf = (f: Ledge, scene: PageMap, w: Pick<Walker, 'clear' | 'reach'>) => clearRuns(f, scene.obstacles, w.clear, { ...RUNS, reach: w.reach });
+type Fits = Pick<Walker, 'clear' | 'reach'>;
+// Worked out once a measurement: walkers ask for them every frame.
+const known = new WeakMap<Ledge, WeakMap<PageMap['obstacles'], Map<string, readonly Run[]>>>();
+export function runsOf(f: Ledge, scene: PageMap, w: Fits): readonly Run[] {
+  const here = known.get(f) ?? new WeakMap<PageMap['obstacles'], Map<string, readonly Run[]>>();
+  const runs = here.get(scene.obstacles) ?? new Map<string, readonly Run[]>();
+  known.set(f, here);
+  here.set(scene.obstacles, runs);
+  const key = `${w.clear} ${w.reach}`;
+  const had = runs.get(key);
+  if (had) return had;
+  const found = clearRuns(f, scene.obstacles, w.clear, { ...RUNS, reach: w.reach });
+  runs.set(key, found);
+  return found;
+}
 export const within = (r: Run, x: number, slack = 0) => r.lo - slack <= x && x <= r.hi + slack;
-export const runAt = (f: Ledge, scene: PageMap, w: Pick<Walker, 'clear' | 'reach'>, x: number): Run | null => runsOf(f, scene, w).find((r) => within(r, x)) ?? null;
+export const runAt = (f: Ledge, scene: PageMap, w: Fits, x: number): Run | null => runsOf(f, scene, w).find((r) => within(r, x)) ?? null;
 export const lengthOf = (r: Run) => r.hi - r.lo;
 export const widthOf = (f: Ledge) => f.right - f.left;
 export const clampTo = (r: Run, x: number) => Math.max(r.lo, Math.min(r.hi, x));
 // The run under x, or under the nearest sample to it off either end.
-export const runUnder = (f: Ledge, scene: PageMap, w: Pick<Walker, 'clear' | 'reach'>, x: number) => runAt(f, scene, w, clampTo({ lo: RUNS.inset, hi: widthOf(f) - RUNS.inset }, x));
+export const runUnder = (f: Ledge, scene: PageMap, w: Fits, x: number) => runAt(f, scene, w, clampTo({ lo: RUNS.inset, hi: widthOf(f) - RUNS.inset }, x));
 // The part of a run a walker's middle may use, so all of it is on the run.
 export const bodyOf = (r: Run, half: number): Run => ({ lo: r.lo + half, hi: r.hi - half });
 // The ends of a run that are also ends of its ledge, where a walker can come

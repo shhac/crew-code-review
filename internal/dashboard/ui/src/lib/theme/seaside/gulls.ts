@@ -51,7 +51,9 @@ export type Gulls = {
 
 const group = (target: number, gulls: Gull[]): Gulls => ({ target, gulls, swooped: -Infinity, spent: null, answer: null, answering: null });
 
-export function createGulls(scene: PageMap, now: number, rand: Rand): Gulls {
+// alone: just the one, come as a guest among other animals.
+export function createGulls(scene: PageMap, now: number, rand: Rand, { alone = false } = {}): Gulls {
+  if (alone) return group(1, placeIds<Gull>([0], (others, id) => createGull(scene, now, rand, others, fresh(id))));
   const three = placeIds<Gull>([0, 1, 2], (others, id) => createGull(scene, now, rand, others, fresh(id)));
   const target = troupeSize(three);
   return group(target, three.slice(0, target));
@@ -92,8 +94,8 @@ export function reconcileGulls(g: Gulls, scene: PageMap, now: number, rand: Rand
 
 // Reduced motion: all standing still, each kept where it stood (or would
 // land) where it still can be.
-export function restingGulls(scene: PageMap, previous: Gulls | null): Gulls {
-  const g = previous ?? group(createGulls(scene, 0, () => 0.5).target, []);
+export function restingGulls(scene: PageMap, previous: Gulls | null, { alone = false } = {}): Gulls {
+  const g = previous ?? group(createGulls(scene, 0, () => 0.5, { alone }).target, []);
   const gulls = regroup(g.gulls, g.target, (gull, settled, all) => restingGull(scene, gull, settled, gull, all), (others, id) => restingGull(scene, null, others, fresh(id)));
   return { ...g, gulls, answer: null, answering: null };
 }
