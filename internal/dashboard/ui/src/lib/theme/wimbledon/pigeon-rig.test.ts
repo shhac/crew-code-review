@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { apart } from '../math';
-import { firstShut, flatLayers, guideAt, legsOf, lidsOf, pageReach, rigBounds, solesOf } from '../rig/test-rig';
-import type { Layer, RigPose } from '../rig/rig';
+import { below, expectInsideFootprint, firstShut, flatLayers, legsOf, lidsOf, most, pageReach, pointAt, seen, solesOf } from '../rig/test-rig';
+import type { RigPose } from '../rig/rig';
 import { escape, flying, lengthOfTrack, reachAt, routeIn, trackOf } from './flight';
 import { board, overview, side } from './fixtures';
 import { skyOf } from './airspace';
@@ -17,10 +17,6 @@ const OPEN = 3900;
 function moments(pose: PigeonPose): RigPose[] {
   return Array.from({ length: 240 }, (_, i) => pigeonRig(pigeon(pose, { walked: i * 0.6, beat: pose === 'takeoff' ? -0.5 + i / 50 : i / 60, t: i / 239 }), { now: i * 37, still: false }));
 }
-const most = (rigs: readonly RigPose[], of: (r: RigPose) => number) => Math.max(...rigs.map(of));
-const below = (r: RigPose) => (rigBounds(r).bottom - r.anchor.y) * r.scale;
-const seen = (pose: RigPose, name: string) => flatLayers(pose.layers).some((l: Layer) => (l.kind === 'image' || l.kind === 'piece') && l.name === name && !l.hidden);
-const at = (pose: RigPose, name: string) => guideAt(pose, name) ?? { x: NaN, y: NaN };
 
 describe('pigeon rig', () => {
   // Placement, clearance and the airspace work from FOOTPRINTS (and the
@@ -28,12 +24,7 @@ describe('pigeon rig', () => {
   // them, whatever the moment.
   for (const pose of POSES) {
     it(`stays inside its footprint while it does ${pose}`, () => {
-      const rigs = moments(pose);
-      const { width, height, down = 0 } = FOOTPRINTS[pose];
-      expect(most(rigs, (r) => pageReach(r).left)).toBeLessThanOrEqual(width / 2);
-      expect(most(rigs, (r) => pageReach(r).right)).toBeLessThanOrEqual(width / 2);
-      expect(most(rigs, (r) => pageReach(r).top)).toBeLessThanOrEqual(height);
-      expect(most(rigs, below)).toBeLessThanOrEqual(down + 1e-9);
+      expectInsideFootprint(moments(pose), FOOTPRINTS[pose]);
     });
   }
 
@@ -41,10 +32,7 @@ describe('pigeon rig', () => {
     for (const pose of ['stand', 'alert'] as const) {
       for (const gaze of [-LOOK, LOOK]) {
         const rigs = Array.from({ length: 60 }, (_, i) => pigeonRig(pigeon(pose, { gaze }), { now: i * 61, still: false }));
-        const { width, height } = FOOTPRINTS[pose];
-        expect(most(rigs, (r) => Math.max(pageReach(r).left, pageReach(r).right)), `${pose} ${gaze}`).toBeLessThanOrEqual(width / 2);
-        expect(most(rigs, (r) => pageReach(r).top), `${pose} ${gaze}`).toBeLessThanOrEqual(height);
-        expect(most(rigs, below), `${pose} ${gaze}`).toBeLessThanOrEqual(1e-9);
+        expectInsideFootprint(rigs, FOOTPRINTS[pose], `${pose} ${gaze}`);
       }
     }
   });
@@ -90,7 +78,7 @@ describe('pigeon rig', () => {
   it('bobs its head as it walks: a quick thrust each step, then held still over the ground', () => {
     const steps = Array.from({ length: 200 }, (_, i) => {
       const walked = i * 0.25;
-      const eye = at(pigeonRig(pigeon('walk', { walked }), { now: 0, still: false }), 'eye');
+      const eye = pointAt(pigeonRig(pigeon('walk', { walked }), { now: 0, still: false }), 'eye');
       // Against the ground: the body walks on, so add how far it has gone.
       return eye.x + walked / SCALE;
     });
@@ -108,7 +96,7 @@ describe('pigeon rig', () => {
   it('pecks with its bill down to the ledge and back', () => {
     const down = pigeonRig(pigeon('peck', { t: 0.55 }), { now: 0, still: false });
     const up = pigeonRig(pigeon('peck', { t: 0 }), { now: 0, still: false });
-    expect(at(down, 'eye').y - at(up, 'eye').y).toBeGreaterThan(6);
+    expect(pointAt(down, 'eye').y - pointAt(up, 'eye').y).toBeGreaterThan(6);
     expect(below(down)).toBeLessThanOrEqual(0);
     expect(below(down)).toBeGreaterThan(-3);
   });
@@ -127,17 +115,17 @@ describe('pigeon rig', () => {
     const top = pigeonRig(pigeon('fly', { beat: 0 }), { now: 0, still: false });
     expect(seen(top, 'folded wing')).toBe(false);
     const bottom = pigeonRig(pigeon('fly', { beat: 0.55 }), { now: 0, still: false });
-    expect(at(top, 'wingtip').y).toBeLessThan(at(top, 'shoulder').y - 7);
-    expect(at(bottom, 'wingtip').y).toBeGreaterThan(at(bottom, 'shoulder').y + 5);
+    expect(pointAt(top, 'wingtip').y).toBeLessThan(pointAt(top, 'shoulder').y - 7);
+    expect(pointAt(bottom, 'wingtip').y).toBeGreaterThan(pointAt(bottom, 'shoulder').y + 5);
     const up = pigeonRig(pigeon('fly', { beat: 0.78 }), { now: 0, still: false });
-    expect(at(up, 'wingtip').x).toBeLessThan(at(top, 'wingtip').x);
+    expect(pointAt(up, 'wingtip').x).toBeLessThan(pointAt(top, 'wingtip').x);
   });
 
   it('claps its wings overhead as its feet leave, and lands reaching for the ledge, tail fanned', () => {
     const ground = moments('stand')[0].anchor.y;
     const clap = pigeonRig(pigeon('takeoff', { beat: 0 }), { now: 0, still: false });
     for (const sole of solesOf(clap)) expect(sole).toBeCloseTo(ground, 1);
-    expect(at(clap, 'wingtip').y).toBeLessThan(at(clap, 'shoulder').y - 12);
+    expect(pointAt(clap, 'wingtip').y).toBeLessThan(pointAt(clap, 'shoulder').y - 12);
     const reaching = pigeonRig(pigeon('land', { t: 0.9 }), { now: 0, still: false });
     for (const leg of legsOf(reaching)) expect(leg.foot.x).toBeGreaterThan(leg.hip.x);
     expect(seen(reaching, 'tail, fanned')).toBe(true);

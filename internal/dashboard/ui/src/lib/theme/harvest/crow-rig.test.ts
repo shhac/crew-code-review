@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { apart } from '../math';
-import { flatLayers, firstShut, guideAt, legsOf, lidsOf, pageReach, rigBounds, solesOf } from '../rig/test-rig';
-import type { Layer, RigPose } from '../rig/rig';
+import { below, expectInsideFootprint, firstShut, legsOf, lidsOf, most, pointAt, seen, solesOf } from '../rig/test-rig';
+import type { RigPose } from '../rig/rig';
 import { BILL } from './crow';
 import { PITCH } from './flight';
 import { crowRig, FOOTPRINTS, LOW_FOOTPRINTS, SCALE, type CrowPose, type RigCrow } from './crow-rig';
@@ -21,33 +21,18 @@ function moments(pose: CrowPose, depth = 1): RigPose[] {
   const climb = (i: number) => (pitched ? [-PITCH, 0, PITCH][Math.floor(i / 3) % 3] : 0);
   return Array.from({ length: 240 }, (_, i) => crowRig(crow(pose, { walked: i * 0.6, beat: pose === 'takeoff' ? -0.5 + i / 50 : i / 60, t: (i % 120) / 119, climb: climb(i), depth }), look(i * 37, gaze(i))));
 }
-const most = (rigs: readonly RigPose[], of: (r: RigPose) => number) => Math.max(...rigs.map(of));
-const below = (r: RigPose) => (rigBounds(r).bottom - r.anchor.y) * r.scale;
-// A wing piece's underside is its variant 'under' on a skeleton.
-const nameOf = (l: Layer) => (l.kind === 'image' ? l.name : l.kind === 'piece' ? `${l.name}${l.id.endsWith('(under)') ? ', underside' : ''}` : '');
-const seen = (pose: RigPose, name: string) => flatLayers(pose.layers).some((l: Layer) => (l.kind === 'image' || l.kind === 'piece') && nameOf(l) === name && !l.hidden);
-const at = (pose: RigPose, name: string) => guideAt(pose, name) ?? { x: NaN, y: NaN };
 
 describe('crow rig', () => {
   // Placement, clearance and the airspace work from FOOTPRINTS, so the
   // drawing must never reach past them, whatever the moment.
   for (const pose of POSES) {
     it(`stays inside its footprint while it does ${pose}`, () => {
-      const rigs = moments(pose);
-      const { width, height, down = 0 } = FOOTPRINTS[pose];
-      expect(most(rigs, (r) => pageReach(r).left)).toBeLessThanOrEqual(width / 2);
-      expect(most(rigs, (r) => pageReach(r).right)).toBeLessThanOrEqual(width / 2);
-      expect(most(rigs, (r) => pageReach(r).top)).toBeLessThanOrEqual(height);
-      expect(most(rigs, below)).toBeLessThanOrEqual(down + 1e-9);
+      expectInsideFootprint(moments(pose), FOOTPRINTS[pose]);
     });
   }
   for (const pose of ['takeoff', 'flare', 'settle'] as const) {
     it(`stays inside its low footprint while it does ${pose} with a skim's strokes`, () => {
-      const rigs = moments(pose, 0);
-      const { width, height, down = 0 } = LOW_FOOTPRINTS[pose];
-      expect(most(rigs, (r) => Math.max(pageReach(r).left, pageReach(r).right))).toBeLessThanOrEqual(width / 2);
-      expect(most(rigs, (r) => pageReach(r).top)).toBeLessThanOrEqual(height);
-      expect(most(rigs, below)).toBeLessThanOrEqual(down + 1e-9);
+      expectInsideFootprint(moments(pose, 0), LOW_FOOTPRINTS[pose]);
     });
   }
 
@@ -112,7 +97,7 @@ describe('crow rig', () => {
   });
 
   it('bobs its head as it walks: thrust forward, then held still over the ground', () => {
-    const eyes = moments('walk').slice(0, 120).map((r, i) => ({ ...at(r, 'eye'), walked: (i * 0.6) / SCALE }));
+    const eyes = moments('walk').slice(0, 120).map((r, i) => ({ ...pointAt(r, 'eye'), walked: (i * 0.6) / SCALE }));
     // Against the ground the eye holds, then jumps ahead: some frames it
     // barely moves, others it moves more than the body does.
     const moves = eyes.slice(1).map((e, i) => e.x + e.walked - (eyes[i].x + eyes[i].walked));
@@ -122,17 +107,17 @@ describe('crow rig', () => {
 
   it('strikes the ledge with its bill at the peck’s lowest, BILL ahead of its feet', () => {
     const strike = crowRig(crow('peck', { t: 0.6 }), look());
-    const bill = at(strike, 'bill');
+    const bill = pointAt(strike, 'bill');
     expect(strike.anchor.y - bill.y).toBeLessThan(1);
     expect(bill.x - strike.anchor.x).toBeCloseTo(BILL, 0);
     // Between pecks the head is up again.
-    expect(at(crowRig(crow('peck', { t: 0.95 }), look()), 'bill').y).toBeLessThan(bill.y - 2);
+    expect(pointAt(crowRig(crow('peck', { t: 0.95 }), look()), 'bill').y).toBeLessThan(bill.y - 2);
   });
 
   it('turns its head toward a cursor, down further than up', () => {
-    const level = at(crowRig(crow('stand'), look(0, 0)), 'bill');
-    expect(at(crowRig(crow('stand'), look(0, 14)), 'bill').y).toBeGreaterThan(level.y + 1);
-    expect(at(crowRig(crow('stand'), look(0, -14)), 'bill').y).toBeGreaterThan(level.y - 1);
+    const level = pointAt(crowRig(crow('stand'), look(0, 0)), 'bill');
+    expect(pointAt(crowRig(crow('stand'), look(0, 14)), 'bill').y).toBeGreaterThan(level.y + 1);
+    expect(pointAt(crowRig(crow('stand'), look(0, -14)), 'bill').y).toBeGreaterThan(level.y - 1);
   });
 
   it('blinks its third eyelid, but not under reduced motion, where it stands as drawn', () => {
@@ -151,14 +136,14 @@ describe('crow rig', () => {
     expect(seen(top, 'wing arm, underside')).toBe(true);
     const bottom = crowRig(crow('flap', { beat: 0.55 }), look());
     expect(seen(bottom, 'wing arm')).toBe(true);
-    expect(at(top, 'wingtip').y).toBeLessThan(at(top, 'shoulder').y - 15);
-    expect(at(bottom, 'wingtip').y).toBeGreaterThan(at(bottom, 'shoulder').y + 10);
+    expect(pointAt(top, 'wingtip').y).toBeLessThan(pointAt(top, 'shoulder').y - 15);
+    expect(pointAt(bottom, 'wingtip').y).toBeGreaterThan(pointAt(bottom, 'shoulder').y + 10);
     // The hand folds back on the upstroke.
     const up = crowRig(crow('flap', { beat: 0.78 }), look());
-    expect(at(up, 'wingtip').x).toBeLessThan(at(top, 'wingtip').x);
+    expect(pointAt(up, 'wingtip').x).toBeLessThan(pointAt(top, 'wingtip').x);
     // Skimming, the strokes stay shallow.
     const skims = Array.from({ length: 20 }, (_, i) => crowRig(crow('skim', { beat: i / 20 }), look()));
-    for (const s of skims) expect(Math.abs(at(s, 'wingtip').y - at(s, 'shoulder').y)).toBeLessThan(11);
+    for (const s of skims) expect(Math.abs(pointAt(s, 'wingtip').y - pointAt(s, 'shoulder').y)).toBeLessThan(11);
   });
 
   it('takes off with its feet down until halfway through the first downstroke, and lands reaching for the ledge', () => {
@@ -172,7 +157,7 @@ describe('crow rig', () => {
   });
 
   it('runs from the ground into the air and back without a jump', () => {
-    const eye = (r: RigPose) => at(r, 'eye');
+    const eye = (r: RigPose) => pointAt(r, 'eye');
     const pairs: [RigPose, RigPose][] = [
       [crowRig(crow('stand'), look()), crowRig(crow('takeoff', { beat: -0.5 }), look())],
       [crowRig(crow('takeoff', { beat: 3.5 }), look()), crowRig(crow('flap', { beat: 3.5 }), look())],

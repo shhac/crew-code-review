@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { apart } from '../math';
-import { flatLayers, firstShut, guideAt, legsOf, lidsOf, pageReach, rigBounds, solesOf } from '../rig/test-rig';
-import type { Layer, RigPose } from '../rig/rig';
+import { below, expectInsideFootprint, firstShut, legsOf, lidsOf, most, pointAt, seen, solesOf } from '../rig/test-rig';
+import type { RigPose } from '../rig/rig';
 import { FOOTPRINTS, gullRig, SCALE, type GullPose, type RigGull } from './gull-rig';
 
 const gull = (pose: GullPose, over: Partial<RigGull> = {}): RigGull => ({ pose, walked: 0, seed: 1, beat: 0, t: 0, ...over });
@@ -16,25 +16,13 @@ function moments(pose: GullPose): RigPose[] {
     now: i * 37, still: false, gaze: -30 + (60 * (i % 40)) / 39,
   }));
 }
-const most = (rigs: readonly RigPose[], of: (r: RigPose) => number) => Math.max(...rigs.map(of));
-const below = (r: RigPose) => (rigBounds(r).bottom - r.anchor.y) * r.scale;
-// A wing piece's underside is its variant 'under' on a skeleton.
-const nameOf = (l: Layer) => (l.kind === 'image' ? l.name : l.kind === 'piece' ? `${l.name}${l.id.endsWith('(under)') ? ', underside' : ''}` : '');
-const seen = (pose: RigPose, name: string) =>
-  flatLayers(pose.layers).some((l: Layer) => (l.kind === 'image' || l.kind === 'piece') && nameOf(l) === name && !l.hidden);
-const at = (pose: RigPose, name: string) => guideAt(pose, name) ?? { x: NaN, y: NaN };
 
 describe('gull rig', () => {
   // Placement, clearance and the airspace work from FOOTPRINTS, so the
   // drawing must never reach past them, whatever the moment.
   for (const pose of POSES) {
     it(`stays inside its footprint while it does ${pose}`, () => {
-      const rigs = moments(pose);
-      const { width, height, down = 0 } = FOOTPRINTS[pose];
-      expect(most(rigs, (r) => pageReach(r).left)).toBeLessThanOrEqual(width / 2);
-      expect(most(rigs, (r) => pageReach(r).right)).toBeLessThanOrEqual(width / 2);
-      expect(most(rigs, (r) => pageReach(r).top)).toBeLessThanOrEqual(height);
-      expect(most(rigs, below)).toBeLessThanOrEqual(down + 1e-9);
+      expectInsideFootprint(moments(pose), FOOTPRINTS[pose]);
     });
   }
 
@@ -77,7 +65,7 @@ describe('gull rig', () => {
   });
 
   it('keeps its head steady over the ground as it struts, and bobs it as it forages', () => {
-    const eyes = (pose: GullPose) => moments(pose).slice(0, 120).map((r, i) => ({ ...at(r, 'eye'), walked: (i * 0.6) / SCALE }));
+    const eyes = (pose: GullPose) => moments(pose).slice(0, 120).map((r, i) => ({ ...pointAt(r, 'eye'), walked: (i * 0.6) / SCALE }));
     const strut = eyes('strut');
     expect(Math.max(...strut.map((e) => e.y)) - Math.min(...strut.map((e) => e.y))).toBeLessThan(0.01);
     const forage = eyes('forage');
@@ -103,11 +91,11 @@ describe('gull rig', () => {
     expect(seen(top, 'wing arm, underside')).toBe(true);
     const bottom = gullRig(gull('flap', { beat: 0.55 }), { now: 0, still: false });
     expect(seen(bottom, 'wing arm')).toBe(true);
-    expect(at(top, 'wingtip').y).toBeLessThan(at(top, 'shoulder').y - 10);
-    expect(at(bottom, 'wingtip').y).toBeGreaterThan(at(bottom, 'shoulder').y + 5);
+    expect(pointAt(top, 'wingtip').y).toBeLessThan(pointAt(top, 'shoulder').y - 10);
+    expect(pointAt(bottom, 'wingtip').y).toBeGreaterThan(pointAt(bottom, 'shoulder').y + 5);
     // The hand folds back on the upstroke.
     const up = gullRig(gull('flap', { beat: 0.78 }), { now: 0, still: false });
-    expect(at(up, 'wingtip').x).toBeLessThan(at(top, 'wingtip').x);
+    expect(pointAt(up, 'wingtip').x).toBeLessThan(pointAt(top, 'wingtip').x);
   });
 
   it('takes off with its feet down until halfway through the first downstroke, and lands reaching for the ledge', () => {

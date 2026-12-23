@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RigPose } from '../rig/rig';
-import { firstShut, guideAt, imagesOf, legsOf, lidsOf, pageReach, solesOf } from '../rig/test-rig';
+import { firstShut, guideAt, imagesOf, legsOf, lidsOf, most, pageReach, solesOf } from '../rig/test-rig';
 import { HOG, type Hog, type Mode } from './hedgehog';
 import { gazeAt, hogRig, type HogLook } from './hedgehog-rig';
 
@@ -29,14 +29,13 @@ describe('hedgehog rig', () => {
     const modes: Mode[] = ['walk', 'flee', 'home', 'sniff', 'peek', 'curled'];
     const moments = Array.from({ length: 240 }, (_, i) => i * 15);
     const rigs = modes.flatMap((mode) => [-14, -7, 0, 7, 14].flatMap((gaze) => moments.map((now) => hogRig(hog(mode, now / 30), look({ now, gaze })))));
-    const most = (of: (rig: RigPose) => number) => Math.max(...rigs.map(of));
-    expect(most((r) => pageReach(r).left)).toBeLessThanOrEqual(HOG.width / 2);
-    expect(most((r) => pageReach(r).right)).toBeLessThanOrEqual(HOG.width / 2);
-    expect(most((r) => pageReach(r).top)).toBeLessThanOrEqual(HOG.height);
+    expect(most(rigs, (r) => pageReach(r).left)).toBeLessThanOrEqual(HOG.width / 2);
+    expect(most(rigs, (r) => pageReach(r).right)).toBeLessThanOrEqual(HOG.width / 2);
+    expect(most(rigs, (r) => pageReach(r).top)).toBeLessThanOrEqual(HOG.height);
     // Its feet stand on the ledge and its nose stays above it; neither
     // ever sinks into it.
-    expect(most((r) => Math.max(...solesOf(r)) - r.anchor.y)).toBeLessThanOrEqual(1e-6);
-    expect(most((r) => (guideAt(r, 'nose')?.y ?? -Infinity) - r.anchor.y)).toBeLessThan(0);
+    expect(most(rigs, (r) => Math.max(...solesOf(r)) - r.anchor.y)).toBeLessThanOrEqual(1e-6);
+    expect(most(rigs, (r) => (guideAt(r, 'nose')?.y ?? -Infinity) - r.anchor.y)).toBeLessThan(0);
   });
 
   it('stands on four legs with every foot on the ledge', () => {

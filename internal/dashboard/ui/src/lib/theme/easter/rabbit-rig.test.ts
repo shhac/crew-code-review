@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RigPose } from '../rig/rig';
-import { firstShut, guideAt, imagesOf, legsOf, lidsOf, pageReach, rigBounds, solesOf } from '../rig/test-rig';
+import { below, firstShut, guideAt, imagesOf, legsOf, lidsOf, most, pageReach, solesOf } from '../rig/test-rig';
 import { POSES } from './rabbit-basics';
 import { HOP_LENGTH, rabbitRig, REST, SCALE, type Pose, type RabbitLook, type RigRabbit } from './rabbit-rig';
 
@@ -13,7 +13,6 @@ const POSE_NAMES: Pose[] = ['sit', 'alert', 'groom', 'hop', 'nudge', 'thump'];
 // as it turns toward a cursor (rabbit-rig.ts's LOOK).
 const momentsOf = (pose: Pose) => Array.from({ length: 300 }, (_, i) => i * 13).flatMap((now) =>
   [false, true].flatMap((bolting) => [-10, 0, 10].map((gaze) => rabbitRig(rabbit(pose, now / 9, now, bolting), look({ now, gaze })))));
-const most = (rigs: readonly RigPose[], of: (rig: RigPose) => number) => Math.max(...rigs.map(of));
 
 // Legs are listed (legsOf, solesOf) far hind, far fore, near hind, near fore.
 const down = (pose: RigPose) => solesOf(pose).map((y) => y >= pose.anchor.y - 1e-6);
@@ -29,7 +28,7 @@ describe('rabbit rig', () => {
       expect(most(rigs, (r) => pageReach(r).top)).toBeLessThanOrEqual(POSES[name].height);
       expect(most(rigs, (r) => Math.max(...solesOf(r)) - r.anchor.y)).toBeLessThanOrEqual(1e-6);
       // Nor any picture's art, which the page's content check measures.
-      expect(most(rigs, (r) => (rigBounds(r).bottom - r.anchor.y) * r.scale)).toBeLessThanOrEqual(0);
+      expect(most(rigs, below)).toBeLessThanOrEqual(0);
       expect(most(rigs, (r) => (guideAt(r, 'nose')?.y ?? -Infinity) - r.anchor.y)).toBeLessThan(0);
     });
   }
@@ -41,7 +40,7 @@ describe('rabbit rig', () => {
       expect(most(rigs, (r) => Math.max(pageReach(r).left, pageReach(r).right)), `${was} to ${pose}`).toBeLessThanOrEqual(box.width / 2);
       expect(most(rigs, (r) => pageReach(r).top), `${was} to ${pose}`).toBeLessThanOrEqual(box.height);
       expect(most(rigs, (r) => Math.max(...solesOf(r)) - r.anchor.y), `${was} to ${pose}`).toBeLessThanOrEqual(1e-6);
-      expect(most(rigs, (r) => (rigBounds(r).bottom - r.anchor.y) * r.scale), `${was} to ${pose}`).toBeLessThanOrEqual(0);
+      expect(most(rigs, below), `${was} to ${pose}`).toBeLessThanOrEqual(0);
     }
   });
 

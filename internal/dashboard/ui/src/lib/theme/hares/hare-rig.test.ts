@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cycleLength } from '../rig/stepping';
 import type { RigPose } from '../rig/rig';
-import { firstShut, guideAt, legsOf, lidsOf, pageReach, rigBounds, solesOf } from '../rig/test-rig';
+import { below, firstShut, guideAt, legsOf, lidsOf, most, pageReach, solesOf } from '../rig/test-rig';
 import { BOX_GAP, CLEAR, POSES, REACHES, TALL } from './hare';
 import { BOUND, gazeAt, hareRig, LOPE, SCALE, type HareLook, type HarePose, type RigHare } from './hare-rig';
 
@@ -17,7 +17,6 @@ const OPEN = 3900;
 function moments(pose: HarePose): RigPose[] {
   return Array.from({ length: 240 }, (_, i) => hareRig(hare(pose, { walked: i * 0.9, leapt: (i % 60) / 59 }), look({ now: i * 37, gaze: ((i % 5) - 2) * 7 })));
 }
-const most = (rigs: readonly RigPose[], of: (r: RigPose) => number) => Math.max(...rigs.map(of));
 
 describe('hare rig', () => {
   // Placement, clearance and the leap's airspace work from POSES, so the
@@ -34,7 +33,7 @@ describe('hare rig', () => {
       // the arc): what sits just under a ledge (a tab, a button) is never
       // touched.
       expect(most(rigs, (r) => Math.max(...solesOf(r)) - r.anchor.y)).toBeLessThanOrEqual(0);
-      expect(most(rigs, (r) => (rigBounds(r).bottom - r.anchor.y) * r.scale)).toBeLessThanOrEqual(0);
+      expect(most(rigs, below)).toBeLessThanOrEqual(0);
     });
   }
 

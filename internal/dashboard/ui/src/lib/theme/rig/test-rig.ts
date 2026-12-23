@@ -1,4 +1,6 @@
 // Queries over a rig's drawing, shared by the animals' rig tests.
+import { expect } from 'vitest';
+import type { Footprint } from '../floors';
 import type { Point } from '../pointer';
 import { artCorners, turned, type Layer, type RigPose } from './rig';
 import { applied } from './skeleton/affine';
@@ -24,6 +26,16 @@ const corners = (x0: number, y0: number, x1: number, y1: number): Point[] => [{ 
 export const solesOf = (pose: RigPose) => pose.skeleton.limbs.map((l) => l.sole);
 
 export const guideAt = (pose: RigPose, name: string) => pose.guides?.find((g) => g.name === name)?.at;
+// The same for a guide the test takes to be there: nowhere if it is not, so
+// every comparison with it fails.
+export const pointAt = (pose: RigPose, name: string): Point => guideAt(pose, name) ?? { x: NaN, y: NaN };
+
+// Whether a picture of that name is drawn and shown; a wing piece's
+// underside, which is its variant 'under' on a skeleton, is "<name>, underside".
+export const seen = (pose: RigPose, name: string) => flatLayers(pose.layers).some((l) => {
+  if ((l.kind !== 'image' && l.kind !== 'piece') || l.hidden) return false;
+  return name === (l.kind === 'piece' && l.id.endsWith('(under)') ? `${l.name}, underside` : l.name);
+});
 
 // The points a layer's drawing reaches, in its own group's coordinates: a
 // picture's art, by its outline where it has one.
@@ -66,4 +78,18 @@ export function rigBounds(pose: RigPose): { left: number; right: number; top: nu
 export function pageReach(pose: RigPose): { left: number; right: number; top: number } {
   const b = rigBounds(pose);
   return { left: (pose.anchor.x - b.left) * pose.scale, right: (b.right - pose.anchor.x) * pose.scale, top: (pose.anchor.y - b.top) * pose.scale };
+}
+
+// The furthest any of the poses goes, by `of`.
+export const most = (rigs: readonly RigPose[], of: (rig: RigPose) => number) => Math.max(...rigs.map(of));
+// How far a pose's drawing reaches below where it stands, in page pixels.
+export const below = (pose: RigPose) => (rigBounds(pose).bottom - pose.anchor.y) * pose.scale;
+
+// Placement, clearance and the airspace work from footprints, so a drawing
+// must never reach past its own, whatever the moment.
+export function expectInsideFootprint(rigs: readonly RigPose[], { width, height, down = 0 }: Footprint, what?: string) {
+  expect(most(rigs, (r) => pageReach(r).left), what).toBeLessThanOrEqual(width / 2);
+  expect(most(rigs, (r) => pageReach(r).right), what).toBeLessThanOrEqual(width / 2);
+  expect(most(rigs, (r) => pageReach(r).top), what).toBeLessThanOrEqual(height);
+  expect(most(rigs, below), what).toBeLessThanOrEqual(down + 1e-9);
 }
