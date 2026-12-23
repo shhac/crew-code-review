@@ -1,17 +1,19 @@
 <script lang="ts">
-  // The sidebar's own corner of the year: a night sky down the column, and a
+  // The sidebar's own corner of the year: a sky down the column, and a
   // card behind whatever is under the shelf, whose top edge is one more
   // ledge, with a tree standing on it and whatever the days have brought.
   // Flick at the tree and it shakes. Where all that goes is in plot.ts.
   import { onMount } from 'svelte';
   import type { Ledge } from '../floors';
   import { sceneLoop } from '../lifecycle';
-  import { apart } from '../math';
+  import { apart, mix } from '../math';
   import { distance, observePointer, pointerTracker, type Point, type Segment } from '../pointer';
   import { between } from '../seed';
   import { season } from '../theme';
   import { BULBS, TREES } from './art';
   import { yearOn, type Tree } from './calendar';
+  import { hour } from './clock';
+  import { daylightAt } from './daylight';
   import Flecks from './Flecks.svelte';
   import { BARE, brushGround, cleared, kicked, layGround, stirring, type Ground } from './ground';
   import { liveOf, picturesOf } from './kits';
@@ -55,6 +57,7 @@
   $: height = plot?.ground ?? 0;
   $: card = plot?.card ?? null;
   $: year = yearOn($season.day, $season.easter || undefined);
+  $: daylight = daylightAt(year.day, $hour);
   $: home = homeOf($season.seed);
   // Its own ledge, by an id no ledge of the page has.
   $: id = home + 7;
@@ -154,11 +157,11 @@
 <div class="theme-shelf year-shelf" aria-hidden="true" data-tree={year.tree} data-kit={year.kit} bind:this={root}>
   {#if plot && width && height > 20}
     <div class="scene" bind:this={scene} style="left: {plot.left}px; top: {plot.top}px; width: {width}px; height: {plot.bottom - plot.top}px">
-      <div class="sky"><RailSky {year} {home} sky={{ width, height }} treetop={tree ? height - tall : height} {cursor} /></div>
+      <div class="sky"><RailSky {year} {daylight} {home} sky={{ width, height }} treetop={tree ? height - tall : height} {cursor} /></div>
       {#if card}<div class="card" style="left: {card.left}px; top: {card.top}px; width: {card.right - card.left}px; height: {card.bottom - card.top}px; border-radius: {ROUND}px"></div>{/if}
       <div class="standing" style="height: {height}px">
         <!-- Cut off at the ground they stand in. -->
-        <div class="rooted">
+        <div class="rooted" style="filter: brightness({mix(0.9, 1.08, daylight.light).toFixed(2)})">
           {#if tree}
             <div class="tree" bind:this={treeArt} style="left: {trunk - tree.trunk * tree.width * scale}px; width: {tree.width * scale}px; height: {tree.height * scale}px; transform-origin: {tree.trunk * 100}% 100%">
               <img src={tree.src} alt="" />
@@ -176,7 +179,7 @@
           {/key}
         {/if}
         {#each bulbs as b}
-          <span class="fairy-light" class:bright={near(b, cursor)} style="left: {b.x}px; top: {b.y}px; --beat: {b.beat}s; --delay: {b.delay}s"></span>
+          <span class="fairy-light" class:bright={near(b, cursor)} style="left: {b.x}px; top: {b.y}px; --beat: {b.beat}s; --delay: {b.delay}s; --glow: {mix(1, 0.7, daylight.light)}"></span>
         {/each}
         <svg {width} {height}>
           <g transform="translate({edge.left} {height})">
@@ -210,7 +213,7 @@
     animation: twinkle var(--beat) ease-in-out var(--delay) infinite alternate;
   }
   .fairy-light.bright { width: 17px; height: 17px; animation: none; opacity: 1; }
-  @keyframes twinkle { from { opacity: .35; } to { opacity: .8; } }
+  @keyframes twinkle { from { opacity: calc(.35 * var(--glow)); } to { opacity: calc(.8 * var(--glow)); } }
   @media (prefers-reduced-motion: reduce) {
     .fairy-light { animation: none; opacity: .6; }
   }

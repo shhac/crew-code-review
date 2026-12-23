@@ -179,6 +179,11 @@ real date. The old set names (`christmas`, `aurora`, `bluebells` and the rest)
 still work, each holding the year at a day of its own. `?theme-day=`,
 `?theme-seed=` and `?theme-tour` preview it.
 
+The sidebar's sky goes from day to night and back every 43 minutes, with long
+days in June and short ones in December: a sun, birds and lit clouds, then
+stars, the moon, the northern lights, fireworks and fireflies. The page stays
+dark throughout. `?theme-time=18:30` holds an hour.
+
 Animal fixes: the bees visit the sidebar's bluebells again, July's hawk comes
 down rows it used to miss, crows on a narrower window no longer feed alone when
 there is a ledge free for another, November's woodpile keeps clear of whatever

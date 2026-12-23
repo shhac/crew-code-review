@@ -34,7 +34,7 @@ test('the hedgehogs come out one by one once the page is still, and one curls up
 test('fireworks burst inside the rail, between the nav and the fire', async ({ page }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/?theme=bonfire');
+  await page.goto('/?theme=bonfire&theme-time=00:00');
   await page.waitForFunction(() => document.querySelectorAll('[data-spark]').length > 10, null, { polling: 'raf', timeout: 20_000 });
   const bounds = await page.locator('.year-shelf').evaluate((el) => {
     const boxes = [...el.querySelectorAll('[data-spark]')].map((s) => s.getBoundingClientRect());
@@ -53,7 +53,7 @@ test('fireworks burst inside the rail, between the nav and the fire', async ({ p
 test('reduced motion stills the fire and the fireworks', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/?theme=bonfire');
+  await page.goto('/?theme=bonfire&theme-time=00:00');
   await expect(page.locator('.year-shelf [data-spark]')).toHaveCount(20);
   expect(await page.locator('.year-shelf .tongue').first().evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
   await expect.poll(() => page.locator('[data-hedgehog]').count()).toBeGreaterThanOrEqual(2);

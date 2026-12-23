@@ -8,6 +8,8 @@
   import { layOutAgain } from '../layout';
   import { season } from '../theme';
   import { yearOn } from './calendar';
+  import { hour } from './clock';
+  import { daylightAt } from './daylight';
   import Ground from './Ground.svelte';
   import Landmark from './Landmark.svelte';
   import { paint } from './paint';
@@ -30,7 +32,7 @@
   // With no ledge to spare for it, the guest has nowhere to be.
   $: guest = (p: PageMap): PageMap => setting(p).guest ?? { ...p, floors: new Map() };
 
-  $: unpaint = paint(year, $season.day);
+  $: unpaint = paint(year, daylightAt(year.day, $hour), $season.day);
   $: if (year && home >= 0) layOutAgain();
   onDestroy(() => unpaint());
 </script>

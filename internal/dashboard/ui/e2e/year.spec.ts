@@ -73,6 +73,41 @@ test('the daemon says what day it is', async ({ page }) => {
   await expect(shelf(page)).toHaveAttribute('data-kit', 'opened');
 });
 
+test('day and night go round in the rail, whatever the season', async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  const sky = { sun: shelf(page).locator('[data-sun]'), moon: shelf(page).locator('[data-moon]'), stars: shelf(page).locator('.stars'), lights: shelf(page).locator('[data-aurora]') };
+  await open(page, 'theme-day=01-18&theme-time=12:00&theme-seed=2');
+  await expect(sky.sun).toHaveCount(1);
+  for (const night of [sky.moon, sky.stars, sky.lights]) await expect(night).toHaveCount(0);
+  const species = await layer(page).getAttribute('data-species');
+
+  await page.goto('/?theme-tour&theme-day=01-18&theme-seed=2');
+  await page.getByRole('slider', { name: 'Hour of the day' }).fill('0');
+  await expect(sky.sun).toHaveCount(0);
+  for (const night of [sky.moon, sky.stars, sky.lights]) await expect(night).toHaveCount(1);
+  await expect(layer(page)).toHaveAttribute('data-species', species ?? '');
+});
+
+test('the sun moves on while the page is open, and nothing on the page is laid out again for it', async ({ page }) => {
+  // Mid-morning by the scene's own clock, which goes round every 43 minutes,
+  // and twenty times as fast as that here.
+  await page.addInitScript(() => {
+    const now = Date.now, opened = now();
+    Date.now = () => 43 * 60_000 * 1000.4 + (now() - opened) * 20;
+  });
+  await page.setViewportSize(DESKTOP);
+  await open(page, 'theme-day=06-15&theme-seed=2');
+  const sun = shelf(page).locator('[data-sun]');
+  await expect(sun).toHaveCount(1);
+  const at = () => sun.getAttribute('transform');
+  const before = await at();
+  // Where they stand: they sway about it all the while.
+  const flowers = () => page.locator('.seasonal-overlay[data-species] [data-plant]').evaluateAll((els) => els.map((el) => el.getAttribute('transform')?.split(' rotate')[0]).join('|'));
+  const planted = await flowers();
+  await expect.poll(at, { timeout: 10_000 }).not.toBe(before);
+  expect(await flowers()).toBe(planted);
+});
+
 test('having no theme takes its colours with it', async ({ page }) => {
   await page.goto('/?theme=none');
   await expect(page.locator('h1')).toBeVisible();
@@ -85,7 +120,7 @@ test('each installation has a landscape of its own, the same every visit', async
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize(DESKTOP);
   const look = async (seed: number) => {
-    await open(page, `theme-day=12-22&theme-seed=${seed}`, '/config');
+    await open(page, `theme-day=12-22&theme-time=00:00&theme-seed=${seed}`, '/config');
     await expect(page.locator('[data-snow]').first()).toBeAttached();
     await page.waitForTimeout(300);
     return page.evaluate(() => ({
@@ -335,7 +370,7 @@ test('a robin comes to see a cursor that has stopped, but not one of someone typ
 
 test('flicking the tree shakes it, and the stars join up near a cursor', async ({ page }) => {
   await page.setViewportSize(DESKTOP);
-  await open(page, 'theme-day=12-22&theme-seed=7');
+  await open(page, 'theme-day=12-22&theme-time=00:00&theme-seed=7');
   const tree = shelf(page).locator('.tree');
   const box = (await tree.boundingBox())!;
   await stroke(page, [box.x + 5, box.y + box.height * 0.55], [box.x + box.width - 5, box.y + box.height * 0.55], 6);

@@ -51,6 +51,10 @@ nine seconds, and January's foxes could sleep through a whole visit.
    draws at most 60 times a second, and never covers text, a control or a
    chart.
 
+8. **It has days and nights of its own.** Forty-three minutes to one, so
+   people who look in for a minute at a time meet mornings, evenings and
+   nights by turns. See [Day and night](#day-and-night).
+
 ## Checking a new piece
 
 1. Look at both ends of it, and where it meets its neighbour, at three times
@@ -59,6 +63,7 @@ nine seconds, and January's foxes could sleep through a whole visit.
    of many, and on a page it has not seen (`e2e/year.spec.ts` has one).
 3. Look at it brushed, snapped and shaken: what is left must still join up.
 4. Watch the longest frame, not only the average.
+5. Look at it at noon, at dusk and at midnight (`?theme-time=`).
 
 ## The year
 
@@ -67,22 +72,22 @@ in `lib/theme/year/calendar.ts` has the exact ones.
 
 | When | Sky (rail) | Ledges | Rail foot | Animals | Accent |
 |---|---|---|---|---|---|
-| **1 to 26 Dec** | dusk, moon, light snowfall | snow, deeper each day; icicles | decorated tree, presents arriving one by one | robins | candle gold |
+| **1 to 26 Dec** | the shortest days, moon, light snowfall | snow, deeper each day; icicles | decorated tree, presents arriving one by one | robins | candle gold |
 | **27 Dec to 1 Jan** | clear night; distant fireworks on the 31st and 1st | deepest snow | tree, opened presents | robins | gold, cooling |
 | **2 to 6 Jan** | first faint aurora | snow thins, frost forms | tree, no presents | robins, and the first fox | gold to teal |
 | **7 to 31 Jan** | full aurora | frost, long icicles, thin snow | bare frosted birch, thermos and cocoa | foxes | aurora teal |
-| **1 to 7 Feb** | pale dawn | thaw: dripping icicles, first snowdrops | birch in bud, pot of snowdrops | robins back, the last fox | teal to rose |
-| **8 to 14 Feb** | rose dusk | snowdrops, rose petals | birch in bud, chocolates and a rose | cupids | rose |
-| **15 to 28 Feb** | longer light | snowdrops, then crocuses, then grass | birch in catkin, daffodils in bud | robins and the first hare, then hares | rose to russet |
+| **1 to 7 Feb** | stars thinning | thaw: dripping icicles, first snowdrops | birch in bud, pot of snowdrops | robins back, the last fox | teal to rose |
+| **8 to 14 Feb** | rose at the horizon | snowdrops, rose petals | birch in bud, chocolates and a rose | cupids | rose |
+| **15 to 28 Feb** | first cloud, days drawing out | snowdrops, then crocuses, then grass | birch in catkin, daffodils in bud | robins and the first hare, then hares | rose to russet |
 | **March** | bright, fast cloud | grass thickens, daffodils open, last crocuses | birch in first leaf, daffodils | hares boxing | russet |
 | **April** | showers | grass, primroses, eggs over the Easter weekend itself | birch in leaf, basket | hares, then rabbits | lilac |
-| **May** | clear dawn | moss, bluebells | birch in full leaf, bluebells | bees | violet |
-| **June** | long evening | bunting, daisies; fireflies in the rail | sponge, coconut shy | bees, then wasps | raspberry |
+| **May** | clearing, little cloud | moss, bluebells | birch in full leaf, bluebells | bees | violet |
+| **June** | the longest days | bunting, daisies; fireflies in the rail | sponge, coconut shy | bees, then wasps | raspberry |
 | **1 to 14 Jul** | high summer | court lines, daisies | strawberries, racquet | pigeons and the hawk | optic yellow |
 | **15 Jul to 31 Aug** | shooting stars in mid August | sand drifts and shells | bucket and spade, a 99 | gulls | sea blue |
 | **September** | low harvest moon | straw, grain, blackberries | scarecrow, birch turning yellow | crows | blackberry |
 | **1 to 24 Oct** | mist | fallen birch leaves the cursor kicks about, toadstools | the scarecrow gives way to pumpkins | crows, then the first spiders | amber |
-| **25 to 31 Oct** | bats at dusk | leaves, webs, candle stubs | lit pumpkins | spiders | pumpkin |
+| **25 to 31 Oct** | bats by night | leaves, webs, candle stubs | lit pumpkins | spiders | pumpkin |
 | **1 to 8 Nov** | fireworks | embers cooling to ash | bonfire, toffee apples | hedgehogs | sparkler gold |
 | **9 to 30 Nov** | first frosts, early stars | last leaves, first rime at the ends of the ledges | birch bare, woodpile | hedgehogs turning in, first robin by the 25th | gold to candle gold |
 
@@ -102,6 +107,32 @@ fox when they come back, the first hare. A guest may be alone (the calendar's
 
 **Not in the year**: poppies, which are not decoration.
 
+## Day and night
+
+The rail's sky goes from day to night and back on a clock of its own
+(`lib/theme/year/daylight.ts`, pure; `clock.ts` is what ticks).
+
+- **43 minutes, not 40.** The time is taken from the clock, so everyone looking
+  at one moment sees the same hour. A round 40 would show whoever always looks
+  in on the hour only three moments of the day, over and over; 43 shares
+  nothing with 60, so they get all of it.
+- **The day of the year sets how long the light lasts**: 8 of the 24 hours in
+  late December, 16 and a half in June. Winter's best things are the night's
+  (the northern lights, the New Year's fireworks), and it has most of them.
+- **By day** there is a sun, far-off birds and lit clouds. **By night** the
+  stars and constellation, the moon, the northern lights, fireworks,
+  fireflies, meteors and bats. Weather keeps no hours. Whatever is not out is
+  not drawn at all.
+- **It stays a dark page.** The day sky is a dim blue with some of the season
+  in it, and nothing outside the rail changes but a faint warm glow beside it
+  as the sun goes up or down.
+- **Nothing is laid out again for it.** The hour moves on every four seconds,
+  about a pixel of the sun's way, and only the sky, the light on the tree and
+  that glow are drawn from it. A still scene (reduced motion) keeps the hour it
+  was opened at.
+- The animals do not know what time it is. A visit lasts a minute or two, and
+  finding them all asleep would be a poor one.
+
 ## How the loop is built
 
 - The daemon owns the calendar. `/api/config` carries `theme` (as before),
@@ -110,8 +141,8 @@ fox when they come back, the first hare. A guest may be alone (the calendar's
   scene to a day it is at its fullest (`PINS` in `lib/theme/theme.ts`).
 - `lib/theme/year/calendar.ts` turns a day into the scene's numbers, each
   its own track of dates and values. Moving a date is an edit there.
-- Preview any day with `?theme-day=02-03`, any place with `?theme-seed=7`,
-  and scrub or play the whole year with `?theme-tour`.
+- Preview any day with `?theme-day=02-03`, any hour with `?theme-time=18:30`,
+  any place with `?theme-seed=7`, and scrub or play the whole year with `?theme-tour`.
 - What the monthly sets drew are now parts (`lib/theme/year/parts.ts`), each
   with how much of it there is and which of its animals are about. A part is
   fetched only on a day that has it.

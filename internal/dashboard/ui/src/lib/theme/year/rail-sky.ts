@@ -1,5 +1,5 @@
 import { mixRgb, rgb, type Rgb } from '../aurora/aurora';
-import { apart, mix, smooth } from '../math';
+import { apart, clamp01, mix, smooth } from '../math';
 import type { Point } from '../pointer';
 import { hash } from '../seed';
 import type { SkySize } from '../sky';
@@ -43,18 +43,46 @@ export function constellationOf(home: number, sky: SkySize, treetop: number): { 
   return { stars, lines: [...chain, [stars[spur], stars[spur + 2]]] };
 }
 
+// The sun and the moon each cross the sky on an arc, up out of the ground
+// at one side and down into it at the other, coming and going as they do.
+type Orb = Point & { r: number; colour: string; opacity: number };
+const LOWEST = 14;
+const HIGHEST = 34;
+const BESIDE = 22;
+function arc(sky: SkySize, across: number, peak: number): Point & { up: number } {
+  const up = Math.sin(Math.PI * clamp01(across));
+  return { x: mix(BESIDE, sky.width - BESIDE, across), y: mix(sky.height - LOWEST, HIGHEST, up * peak), up };
+}
+const RISEN = 0.16;
+// A sky this shallow holds neither.
+const SHALLOW = 110;
+
+// The sun is ruddy near the ground and never bright: the page is a dark one.
+const HIGH_SUN: Rgb = [252, 226, 156];
+const LOW_SUN: Rgb = [246, 158, 96];
+export function sunOf(sky: SkySize, across: number | null): Orb | null {
+  if (across === null || sky.height < SHALLOW) return null;
+  const { x, y, up } = arc(sky, across, 1);
+  return { x, y, r: mix(14, 11, up), colour: rgb(mixRgb(LOW_SUN, HIGH_SUN, smooth(up))), opacity: 0.95 * smooth(up / RISEN) };
+}
+
 // The harvest moon is low, large and ruddy; harvest is how far it is to that,
 // 0 for a moon of any other month.
-export type Moon = Point & { r: number; colour: string };
 const PALE: Rgb = [243, 234, 208];
 const RUDDY: Rgb = [250, 186, 104];
-export function moonOf(home: number, sky: SkySize, harvest: number): Moon | null {
-  if (sky.height < 110) return null;
-  return {
-    x: sky.width * (0.68 + 0.16 * hash(home + 41)), y: mix(40 + 12 * hash(home + 42), sky.height - 104, smooth(harvest)),
-    r: mix(12, 25, smooth(harvest)), colour: rgb(mixRgb(PALE, RUDDY, harvest)),
-  };
+export function moonOf(sky: SkySize, harvest: number, across: number | null): Orb | null {
+  if (across === null || sky.height < SHALLOW) return null;
+  const { x, y, up } = arc(sky, across, mix(1, 0.55, smooth(harvest)));
+  return { x, y, r: mix(12, 25, smooth(harvest)), colour: rgb(mixRgb(PALE, RUDDY, harvest)), opacity: smooth(up / RISEN) };
 }
+
+// The sky's colours: the season's own by night, and by day a blue with some
+// of the season still in it, dim enough for the page around it.
+const HIGH_NIGHT: Rgb = [21, 42, 58];
+const HIGH_DAY: Rgb = [44, 84, 110];
+const LOW_DAY: Rgb = [96, 138, 154];
+export const highOf = (light: number): Rgb => mixRgb(HIGH_NIGHT, HIGH_DAY, light);
+export const lowOf = (horizon: Rgb, light: number): Rgb => mixRgb(horizon, LOW_DAY, 0.7 * light);
 
 // The lit part of the moon about its own middle: round one side, and back
 // along the edge of the dark.

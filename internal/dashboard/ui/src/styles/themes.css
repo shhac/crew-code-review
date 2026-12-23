@@ -1,12 +1,13 @@
 /* The season behind the page. Its accent moves a little every day, so
    lib/theme/year/paint.ts sets that, and the strength of these glows: the
    northern lights high behind the rail, rose in the far corner, and the
-   season's own colour low in the corner by whatever stands on the rail. Only
+   sun going up or down beside it, the season's own colour low in the corner by whatever stands on the rail. Only
    the accents move: the chart and status hues are validated against these
    surfaces (tokens.css) and stay exactly as they are. */
 :root[data-day] body {
   background-image:
     radial-gradient(ellipse 50% 40% at 0% 0%, var(--year-lights), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 0% 60%, var(--year-sun), transparent 70%),
     radial-gradient(ellipse 50% 40% at 100% 0%, var(--year-rose), transparent 70%),
     radial-gradient(ellipse 45% 40% at 0% 100%, var(--year-glow), transparent 70%);
   background-attachment: fixed;

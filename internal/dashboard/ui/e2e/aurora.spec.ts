@@ -38,7 +38,7 @@ test('the fox twitches an ear at a passing cursor, and wakes when it lingers', a
 
 test('the aurora stays inside the rail, between the nav and the card at its foot', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/?theme=aurora');
+  await page.goto('/?theme=aurora&theme-time=00:00');
   const lights = page.locator('.year-shelf [data-aurora]');
   // Polled: the viewer chip fills in after the page loads and lifts the
   // shelf, and the sky is remeasured on the next frame.
@@ -54,7 +54,7 @@ test('the aurora stays inside the rail, between the nav and the card at its foot
 test('reduced motion stills the sky and the frost', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/?theme=aurora');
+  await page.goto('/?theme=aurora&theme-time=00:00');
   const lights = page.locator('.year-shelf [data-aurora]');
   // The nav gains a link once the config arrives, which moves the sky, and
   // the page's data lays it out again; a still scene is redrawn for each,

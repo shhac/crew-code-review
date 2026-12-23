@@ -537,6 +537,11 @@ all of it, snowy, bare, in bud, in catkin, in leaf and yellow. Each
 installation's page is laid out differently, from a random seed kept in its
 state directory.
 
+Day and night go round in the sidebar every 43 minutes, so a few looks in a
+day catch different parts of it: a sun, birds and lit clouds by day; stars, the
+moon, the northern lights, fireworks, bats and fireflies by night. June's days
+are long and December's short. The page itself stays dark throughout.
+
 It plays with the cursor. Brush the snow off, snap an icicle, kick the leaves,
 hurry a bud open, shake the tree, join up the stars, startle an animal, or sit
 still and see who comes to look.
@@ -545,7 +550,8 @@ To see another day, add to the URL:
 
 - `?theme-day=02-03` for a day, or `?theme=seaside` for a set's own
 - `?theme-seed=7` for another machine's page
-- `?theme-tour` for a slider through the whole year
+- `?theme-time=18:30` for an hour of the scene's own day, held there
+- `?theme-tour` for sliders through the whole year and the hours of a day
 - `?theme=halloween&theme-debug=1` for the geometry: floors in blue (labelled
   with their headroom), walls in purple, the sidebar's air in green
 

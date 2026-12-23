@@ -9,7 +9,8 @@ import { picturesOf, liveOf } from './kits';
 import { inPicture, placeLandmark } from './landmark';
 import { aloft, breathe, brushLitter, reconcileLitter, scrapAt } from './litter';
 import { partsOf } from './parts';
-import { bitsOf, lured, moonOf } from './rail-sky';
+import type { Rgb } from '../aurora/aurora';
+import { bitsOf, highOf, lowOf, lured, moonOf, sunOf } from './rail-sky';
 import { spotsOn } from './spots';
 
 const page = dashboardPage([], undefined, { main: MAIN });
@@ -147,11 +148,28 @@ describe('what a day loads', () => {
 describe("the rail's sky", () => {
   const sky = { width: 235, height: 300 };
   it('hangs the moon low and large for the harvest', () => {
-    const [usual, harvest] = [moonOf(7, sky, 0)!, moonOf(7, sky, 1)!];
+    const [usual, harvest] = [moonOf(sky, 0, 0.5)!, moonOf(sky, 1, 0.5)!];
     expect(harvest.r).toBeGreaterThan(1.8 * usual.r);
     expect(harvest.y).toBeGreaterThan(usual.y + 60);
     expect(harvest.y + harvest.r).toBeLessThan(sky.height);
-    expect(moonOf(7, { width: 235, height: 80 }, 0)).toBeNull();
+    expect(moonOf({ width: 235, height: 80 }, 0, 0.5)).toBeNull();
+  });
+  it('takes the sun and the moon up from one side and down the other, fading at the ground', () => {
+    for (const orb of [(at: number | null) => sunOf(sky, at), (at: number | null) => moonOf(sky, 0, at)]) {
+      const [rising, high, setting] = [orb(0)!, orb(0.5)!, orb(1)!];
+      expect(rising.x).toBeLessThan(high.x);
+      expect(high.x).toBeLessThan(setting.x);
+      expect(high.y).toBeLessThan(rising.y - 150);
+      expect([rising.opacity, setting.opacity]).toEqual([expect.closeTo(0), expect.closeTo(0)]);
+      expect(high.opacity).toBeGreaterThan(0.8);
+      expect(orb(null)).toBeNull();
+    }
+  });
+  it('stays dark enough by day for the page around it', () => {
+    const brightest = ([r, g, b]: Rgb) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+    for (const year of every) expect(brightest(lowOf(year.horizon, 1))).toBeLessThan(0.52);
+    expect(brightest(highOf(1))).toBeLessThan(0.32);
+    expect(lowOf([27, 58, 76], 0)).toEqual([27, 58, 76]);
   });
   it('brings fireflies some of the way to a cursor, and leaves the rest', () => {
     expect(lured({ x: 100, y: 100 }, { x: 140, y: 100 }).x).toBeGreaterThan(105);
