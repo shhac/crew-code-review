@@ -1,4 +1,4 @@
-import { type Rgb } from '../aurora/aurora';
+import type { Rgb } from '../colour';
 import type { Year } from './calendar';
 import type { Daylight } from './daylight';
 

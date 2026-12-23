@@ -10,7 +10,7 @@
   import { yearOn } from './calendar';
   import { hour } from './clock';
   import { daylightAt } from './daylight';
-  import Ground from './Ground.svelte';
+  import Ground from './ledge/Ground.svelte';
   import Landmark from './Landmark.svelte';
   import { paint } from './paint';
   import { partsOf } from './parts';

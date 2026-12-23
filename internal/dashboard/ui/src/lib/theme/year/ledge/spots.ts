@@ -1,5 +1,5 @@
-import { clearance, clearRuns, type Ledge, type Obstacle, type Run } from '../floors';
-import { hash } from '../seed';
+import { clearance, clearRuns, type Ledge, type Obstacle, type Run } from '../../floors';
+import { hash } from '../../seed';
 
 // Places along a ledge for whatever grows or lies on it, seeded per ledge
 // and in ledge-local x, each with the room there is over it: things are

@@ -1,4 +1,4 @@
-import { mixRgb, type Rgb } from '../aurora/aurora';
+import { mixRgb, type Rgb } from '../colour';
 import { clamp01 } from '../math';
 
 // The year by the day: a loop from 1 December round to 30 November, each part

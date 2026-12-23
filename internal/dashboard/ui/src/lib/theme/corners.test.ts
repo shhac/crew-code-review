@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { rimeOn } from './aurora/frost';
-import { snowPath, snowProfile } from './christmas/snow';
+import { rimeOn } from './year/ledge/frost';
+import { snowPath, snowProfile } from './year/ledge/snow';
 import { dropAt, steepTo } from './corners';
 import type { Ledge } from './floors';
 

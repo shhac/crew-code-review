@@ -1,5 +1,5 @@
-import type { Ledge } from './floors';
-import { hash } from './seed';
+import type { Ledge } from '../floors';
+import { hash } from '../seed';
 
 // Stubby candles left burning on the page's floors. Where they stand comes
 // from the floor's id rather than from chance each frame, so a candle stays

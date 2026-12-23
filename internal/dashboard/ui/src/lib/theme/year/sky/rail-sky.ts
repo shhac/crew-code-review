@@ -1,8 +1,8 @@
-import { mixRgb, rgb, type Rgb } from '../aurora/aurora';
-import { apart, clamp01, mix, smooth } from '../math';
-import type { Point } from '../pointer';
-import { hash } from '../seed';
-import type { SkySize } from '../sky';
+import { mixRgb, rgb, type Rgb } from '../../colour';
+import { apart, clamp01, mix, smooth } from '../../math';
+import type { Point } from '../../pointer';
+import { hash } from '../../seed';
+import type { SkySize } from '../../sky';
 
 // The night over the rail: stars, a constellation, a moon and the weather,
 // all placed by the installation's seed, so no two machines have quite the

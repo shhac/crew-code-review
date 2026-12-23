@@ -4,7 +4,7 @@ import { advanceBird, birdPose, createBird, position, safeRoute, type Bird, type
 import { clearFlight, flightRoute, routePoint } from './flight-route';
 import { createRobinPlayback } from './robin-playback';
 import { partsLayers } from './parts-pose';
-import { footClearance } from './snow';
+import { footClearance } from '../year/ledge/snow';
 
 const scene: Scene = {
   floors: new Map([

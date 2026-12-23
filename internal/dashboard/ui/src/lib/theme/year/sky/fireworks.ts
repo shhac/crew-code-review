@@ -1,5 +1,5 @@
-import { between, pick, type Rand } from '../seed';
-import type { SkySize } from '../sky';
+import { between, pick, type Rand } from '../../seed';
+import type { SkySize } from '../../sky';
 
 // Fireworks in the rail's empty sky above the bonfire, never over the page.
 // They are kept deliberately quiet: one burst at a time, many seconds apart,

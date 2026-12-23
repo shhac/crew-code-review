@@ -1,7 +1,7 @@
-import type { Ledge, PageMap } from '../floors';
-import { clamp01 } from '../math';
-import { distance, type Segment } from '../pointer';
-import { hash } from '../seed';
+import type { Ledge, PageMap } from '../../floors';
+import { clamp01 } from '../../math';
+import { distance, type Segment } from '../../pointer';
+import { hash } from '../../seed';
 
 // Icicles under the cards, only where there is clear page beneath: never in
 // the gap between two cards, never over anything. A cursor flicked through

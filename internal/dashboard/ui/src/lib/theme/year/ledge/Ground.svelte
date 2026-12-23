@@ -4,24 +4,24 @@
   // cursor brushes the snow off, snaps the icicles, sets the flowers nodding
   // and the leaves flying.
   import { onMount } from 'svelte';
-  import { catchLight } from '../aurora/frost';
-  import { wipeSnow } from '../christmas/wipe';
-  import { inView, type Ledge, type PageMap } from '../floors';
-  import { ledgeScene } from '../layout';
-  import { clamp } from '../math';
-  import type { Point, Segment } from '../pointer';
-  import { between } from '../seed';
-  import type { Year } from './calendar';
-  import { feet } from './feet';
-  import Flecks from './Flecks.svelte';
+  import { catchLight } from './frost';
+  import { wipeSnow } from './wipe';
+  import { inView, type Ledge, type PageMap } from '../../floors';
+  import { ledgeScene } from '../../layout';
+  import { clamp } from '../../math';
+  import type { Point, Segment } from '../../pointer';
+  import { between } from '../../seed';
+  import type { Year } from '../calendar';
+  import { feet } from '../feet';
+  import Flecks from '../Flecks.svelte';
   import { BARE, brushGround, hangIcicles, kicked, layGround, roomAt, signatureOf, slumpAt, stirring, type Banked, type Ground } from './ground';
   import { dripping, dropAt, falling, regrown, shatters, snap, spike, type Icicle, type Snapped } from './icicles';
-  import { bankedBy } from './landmark';
+  import { bankedBy } from '../landmark';
   import LedgeArt from './LedgeArt.svelte';
   import { breathe } from './litter';
-  import { sceneryOf, seedOf } from './place';
-  import { addFlecks, allSpent, burst, ICE, type Fleck } from './puffs';
-  import type { SettingOf } from './setting';
+  import { sceneryOf, seedOf } from '../place';
+  import { addFlecks, allSpent, burst, ICE, type Fleck } from '../puffs';
+  import type { SettingOf } from '../setting';
 
   export let year: Year;
   // The installation's seed. Which of its pages this is comes from the

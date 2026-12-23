@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { choosePerch, ROBIN } from './perch';
+import { choosePerch, ROBIN } from '../../christmas/perch';
 import { snowProfile } from './snow';
 import { reconcileSnow, renderSnow } from './wipe';
-import type { Ledge } from '../floors';
+import type { Ledge } from '../../floors';
 
 const ledge: Ledge = { left: 100, right: 400, y: 150, base: 300, room: 80, headroom: Infinity, kind: 'card' };
 describe('still Christmas geometry', () => {

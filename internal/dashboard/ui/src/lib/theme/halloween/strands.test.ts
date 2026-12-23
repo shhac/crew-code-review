@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lineOpacity, movingPointer, stepped, strandPath, strands } from './strands';
-import { LINE_FADE, LINE_LIFE, USED_LINE_FADE, type Floor, type Line, type Pose } from './spiderwalk';
+import { LINE_FADE, LINE_LIFE, USED_LINE_FADE, type Floor, type Line, type Pose } from '../spiderwalk';
 
 const floor = (y: number, left = 100): Floor => ({ left, right: left + 500, y, base: y + 100 });
 const walking = (x: number, y: number): Pose => ({ drawing: 'walk', x, y, dir: 1, rotate: 0, moving: true, crouch: 0, tuck: 0, fade: 1, silk: null });

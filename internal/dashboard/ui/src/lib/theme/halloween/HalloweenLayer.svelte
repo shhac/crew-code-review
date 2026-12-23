@@ -8,12 +8,12 @@
   import { onMount } from 'svelte';
   import { ledgeScene, type About } from '../layout';
   import type { Cursor } from '../pointer';
-  import { candleSpots, type CandleSpot } from '../candles';
+  import { candleSpots, type CandleSpot } from './candles';
   import type { Box } from '../box';
   import type { Ledge } from '../floors';
   import { measureControls } from '../measure';
   import { advance, away, BOTTOM_WEB, pose, WEB, type Choice, type Frame, type Pose, type World } from '../spiderwalk';
-  import { movingPointer, stepped, strandPath, strands, type Strand } from '../strands';
+  import { movingPointer, stepped, strandPath, strands, type Strand } from './strands';
   import squatStub from './candle-stub-0.webp';
   import tallStub from './candle-stub-1.webp';
   import meltedStub from './candle-stub-2.webp';

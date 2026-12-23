@@ -16,9 +16,9 @@ export type Picture = { src: string; width: number; height: number };
 
 // Each stays a file of its own however small it is: a day shows a few of
 // them, and should not cost the page the whole year's.
-const FILES = import.meta.glob<string>('./*.webp', { eager: true, import: 'default', query: '?no-inline' });
+const FILES = import.meta.glob<string>('./pictures/*.webp', { eager: true, import: 'default', query: '?no-inline' });
 function file(name: string): string {
-  const src = FILES[`./${name}.webp`];
+  const src = FILES[`./pictures/${name}.webp`];
   if (!src) throw new Error(`there is no ${name}.webp`);
   return src;
 }

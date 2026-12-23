@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Ledge } from '../floors';
+import type { Ledge } from '../../floors';
 import { BUD_TOP, brush, heightOf, leanOf, MAX_SHOOTS, MAX_TUFTS, meadowOn, PART, reconcileMeadows, SWAY, type Plant } from './grass';
 
 const card: Ledge = { left: 100, right: 700, y: 300, base: 500, room: 40, headroom: Infinity, kind: 'card' };

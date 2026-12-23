@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Ledge } from '../floors';
+import type { Ledge } from '../../floors';
 import { catchLight, frostColour, MAX_GLINTS, reconcileRime, rimeOn, shine } from './frost';
 
 const card: Ledge = { left: 100, right: 700, y: 300, base: 500, room: 40, headroom: Infinity, kind: 'card' };

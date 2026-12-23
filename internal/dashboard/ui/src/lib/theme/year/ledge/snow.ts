@@ -1,7 +1,7 @@
-import { dropAt, steepTo } from '../corners';
-import type { Ledge } from '../floors';
-import { clamp01 } from '../math';
-import { hash } from '../seed';
+import { dropAt, steepTo } from '../../corners';
+import type { Ledge } from '../../floors';
+import { clamp01 } from '../../math';
+import { hash } from '../../seed';
 
 // drop is how far the card's surface is below its top line there, round a
 // corner; least what always stays there, banked against something.

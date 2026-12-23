@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { depth, wipeSnow } from '../christmas/wipe';
-import type { Ledge, PageMap } from '../floors';
-import { dashboardPage, seeded } from '../test-scene';
-import { dayIndex, yearAt } from './calendar';
+import { depth, wipeSnow } from './wipe';
+import type { Ledge, PageMap } from '../../floors';
+import { dashboardPage, seeded } from '../../test-scene';
+import { dayIndex, yearAt } from '../calendar';
 import { brushFlowers, nodOf } from './flowers';
 import { BARE, hangIcicles, kicked, layGround, signatureOf, slumpAt, type Ground } from './ground';
-import { bankedBy } from './landmark';
+import { bankedBy } from '../landmark';
 import { depthBelow, dropAt, falling, regrown, shatters, snap } from './icicles';
-import { addFlecks, burst, fleckAt, MAX_FLECKS } from './puffs';
+import { addFlecks, burst, fleckAt, MAX_FLECKS } from '../puffs';
 
 const page = dashboardPage();
 const on = (date: string) => yearAt(dayIndex(date) ?? 0);

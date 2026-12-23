@@ -1,6 +1,6 @@
-import type { Ledge } from '../floors';
-import { clamp01 } from '../math';
-import { distance, type Segment } from '../pointer';
+import type { Ledge } from '../../floors';
+import { clamp01 } from '../../math';
+import { distance, type Segment } from '../../pointer';
 import { footClearance, snowProfile, type Sample } from './snow';
 export type Snow = Sample & { seed: number; wiped: number; at: number };
 export function depth(s: Snow, now: number): number {

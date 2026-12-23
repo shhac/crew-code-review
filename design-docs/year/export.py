@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from art import crop, crop_origin, export, keyed, poses  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE.parents[1] / 'internal/dashboard/ui/src/lib/theme/year'
+OUT = HERE.parents[1] / 'internal/dashboard/ui/src/lib/theme/year/pictures'
 PRESENTS = HERE.parents[1] / 'internal/dashboard/ui/src/lib/theme/christmas/presents.webp'
 SHARP = 3
 # Page sizes: the trees' height, and the width of what stands beside them.

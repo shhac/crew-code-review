@@ -1,13 +1,13 @@
-import { smooth } from '../math';
-import { hash } from '../seed';
-import type { SkySize } from '../sky';
+import { mixRgb, rgb, type Rgb } from '../../colour';
+import { smooth } from '../../math';
+import { hash } from '../../seed';
+import type { SkySize } from '../../sky';
 
 // The northern lights in the rail's sky: three curtains of rays that hang to
 // a rippling foot and fade upward, coloured from one slow cycle. Kept
 // deliberately calm: everything changes over many seconds, nothing jumps,
 // and no curtain is ever more than PEAK opaque.
 
-export type Rgb = readonly [number, number, number];
 // Green, teal, violet, and round again.
 const STOPS: readonly Rgb[] = [[111, 245, 176], [95, 224, 224], [180, 140, 255]];
 const CYCLE = 48000;
@@ -23,14 +23,6 @@ export function auroraRgb(now: number): Rgb {
   const a = STOPS[i], b = STOPS[(i + 1) % STOPS.length];
   return mixRgb(a, b, (1 - Math.cos(Math.PI * (t - i))) / 2);
 }
-
-// k of the way from a to b, channel by channel.
-export function mixRgb(a: Rgb, b: Rgb, k: number): Rgb {
-  const mix = (c: 0 | 1 | 2) => Math.round(a[c] + (b[c] - a[c]) * k);
-  return [mix(0), mix(1), mix(2)];
-}
-
-export const rgb = ([r, g, b]: Rgb) => `rgb(${r}, ${g}, ${b})`;
 
 // A curtain is a row of narrow folds side by side, each lit from nothing at
 // its top to its brightest near its foot and out again, so no edge of it is

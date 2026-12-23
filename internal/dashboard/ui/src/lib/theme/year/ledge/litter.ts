@@ -1,10 +1,10 @@
-import { shareOut } from '../decor';
-import { clearance, type Ledge, type Obstacle } from '../floors';
-import { clamp, clamp01, mix, rad } from '../math';
-import { distance, type Segment } from '../pointer';
-import { between, hash, pick, type Rand } from '../seed';
-import { LEAVES, ROSE_PETALS, type Picture } from './art';
-import type { Year } from './calendar';
+import { shareOut } from '../../decor';
+import { clearance, type Ledge, type Obstacle } from '../../floors';
+import { clamp, clamp01, mix, rad } from '../../math';
+import { distance, type Segment } from '../../pointer';
+import { between, hash, pick, type Rand } from '../../seed';
+import { LEAVES, ROSE_PETALS, type Picture } from '../art';
+import type { Year } from '../calendar';
 import { spotsOn } from './spots';
 
 // Fallen leaves and rose petals lying about on the ledges. A cursor going

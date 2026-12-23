@@ -4,14 +4,15 @@
   // and the weather. sky is the part over the horizon; the night's
   // own colours carry on under it, behind whatever is there.
   import { onMount } from 'svelte';
-  import { curtains, drawCurtains, rgb, STILL } from '../aurora/aurora';
-  import { LIFE, nextBurst, rocket, sparks, stillBurst, type Burst, type Spark } from '../bonfire/fireworks';
-  import { sceneLoop } from '../lifecycle';
-  import { apart } from '../math';
-  import type { Point } from '../pointer';
-  import type { SkySize } from '../sky';
-  import { moonAt, type Year } from './calendar';
-  import type { Daylight } from './daylight';
+  import { rgb } from '../../colour';
+  import { curtains, drawCurtains, STILL } from './aurora';
+  import { LIFE, nextBurst, rocket, sparks, stillBurst, type Burst, type Spark } from './fireworks';
+  import { sceneLoop } from '../../lifecycle';
+  import { apart } from '../../math';
+  import type { Point } from '../../pointer';
+  import type { SkySize } from '../../sky';
+  import { moonAt, type Year } from '../calendar';
+  import type { Daylight } from '../daylight';
   import { constellationOf, highOf, lowOf, moonOf, moonPath, starsOf, sunOf } from './rail-sky';
   import Weather from './Weather.svelte';
 

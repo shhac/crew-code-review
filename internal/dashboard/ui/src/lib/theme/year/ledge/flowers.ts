@@ -1,10 +1,10 @@
-import { keepByKey, shareOut } from '../decor';
-import type { Ledge, Obstacle } from '../floors';
-import { clamp01, mix } from '../math';
-import { distance, type Segment } from '../pointer';
-import { hash } from '../seed';
-import { BLOOMS, BUDS, SHOOTS, type Picture } from './art';
-import type { Year } from './calendar';
+import { keepByKey, shareOut } from '../../decor';
+import type { Ledge, Obstacle } from '../../floors';
+import { clamp01, mix } from '../../math';
+import { distance, type Segment } from '../../pointer';
+import { hash } from '../../seed';
+import { BLOOMS, BUDS, SHOOTS, type Picture } from '../art';
+import type { Year } from '../calendar';
 import { spotsOn, type Spot } from './spots';
 
 // What comes up along the ledges from the first snowdrop to the last

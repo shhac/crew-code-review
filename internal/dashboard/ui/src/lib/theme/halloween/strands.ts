@@ -1,9 +1,9 @@
 // What the Halloween layer draws besides the spiders themselves, and how it
 // counts their steps: pure functions of the walker's world, kept out of the
 // component so they can be tested.
-import type { Cursor, Point } from './pointer';
-import { clamp } from './spidergait';
-import { LINE_FADE, LINE_LIFE, USED_LINE_FADE, tiePoint, type Floors, type Line, type Pose } from './spiderwalk';
+import type { Cursor, Point } from '../pointer';
+import { clamp } from '../spidergait';
+import { LINE_FADE, LINE_LIFE, USED_LINE_FADE, tiePoint, type Floors, type Line, type Pose } from '../spiderwalk';
 
 // bend is how far the strand's middle sits off the straight line between
 // its ends, sideways: a slack thread curves, a taut one does not.

@@ -2,12 +2,12 @@
   // What drifts, falls and flies by in the rail's sky as the year goes round.
   // All of it moves by CSS alone, on the compositor, so it costs the page
   // nothing; under reduced motion what only makes sense moving is not there.
-  import { mixRgb } from '../aurora/aurora';
-  import type { Point } from '../pointer';
-  import type { SkySize } from '../sky';
-  import { LEAVES } from './art';
-  import type { Year } from './calendar';
-  import type { Daylight } from './daylight';
+  import { mixRgb } from '../../colour';
+  import type { Point } from '../../pointer';
+  import type { SkySize } from '../../sky';
+  import { LEAVES } from '../art';
+  import type { Year } from '../calendar';
+  import type { Daylight } from '../daylight';
   import { bitsOf, flakesOf, lured, type Bit } from './rail-sky';
 
   export let year: Year;

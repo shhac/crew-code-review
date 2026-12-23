@@ -1,9 +1,9 @@
-import { keepByKey, shareOut } from '../decor';
-import type { Ledge, Obstacle } from '../floors';
-import { clamp01, mix, smooth } from '../math';
-import { distance, type Segment } from '../pointer';
-import { hash } from '../seed';
-import { FERNS, type Picture } from './art';
+import { keepByKey, shareOut } from '../../decor';
+import type { Ledge, Obstacle } from '../../floors';
+import { clamp01, mix, smooth } from '../../math';
+import { distance, type Segment } from '../../pointer';
+import { hash } from '../../seed';
+import { FERNS, type Picture } from '../art';
 import { spotsOn } from './spots';
 
 // Feathers of frost grown up from the ledges on the coldest days. A cursor's

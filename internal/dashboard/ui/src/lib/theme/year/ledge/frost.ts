@@ -1,9 +1,10 @@
-import { keepByKey, shareOut } from '../decor';
-import { dropAt, steepTo } from '../corners';
-import { clearRuns, type Ledge, type Obstacle, type Run } from '../floors';
-import { distance, type Segment } from '../pointer';
-import { hash } from '../seed';
-import { auroraRgb, mixRgb, rgb, type Rgb } from './aurora';
+import { keepByKey, shareOut } from '../../decor';
+import { dropAt, steepTo } from '../../corners';
+import { clearRuns, type Ledge, type Obstacle, type Run } from '../../floors';
+import { distance, type Segment } from '../../pointer';
+import { hash } from '../../seed';
+import { mixRgb, rgb, type Rgb } from '../../colour';
+import { auroraRgb } from '../sky/aurora';
 
 // A thin rim of frost along the ledges, its crystals tinted by the aurora's
 // current colour, with a few glints that catch the light now and then, and

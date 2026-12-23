@@ -16,15 +16,15 @@
   import { hour } from './clock';
   import { daylightAt } from './daylight';
   import Flecks from './Flecks.svelte';
-  import { BARE, brushGround, cleared, kicked, layGround, stirring, type Ground } from './ground';
+  import { BARE, brushGround, cleared, kicked, layGround, stirring, type Ground } from './ledge/ground';
   import { liveOf, picturesOf } from './kits';
-  import LedgeArt from './LedgeArt.svelte';
-  import { breathe } from './litter';
+  import LedgeArt from './ledge/LedgeArt.svelte';
+  import { breathe } from './ledge/litter';
   import { homeOf } from './place';
   import { ROUND, watchPlot, type Plot } from './plot';
   import { addFlecks, allSpent, burst, type Fleck } from './puffs';
-  import RailGround from './RailGround.svelte';
-  import RailSky from './RailSky.svelte';
+  import RailGround from './ledge/RailGround.svelte';
+  import RailSky from './sky/RailSky.svelte';
   import { inTree, LOW, standingOn } from './standing';
 
   const SLOW = 66;

@@ -3,13 +3,13 @@
   // frost standing in the snow, the snow, then the rime, grass and whatever
   // has fallen on top.
   // slow and quick are the time as slow things and quick ones are drawn.
-  import { STILL } from '../aurora/aurora';
-  import { frostColour, glintPath, shine } from '../aurora/frost';
-  import SnowCap from '../christmas/SnowCap.svelte';
-  import MeadowArt from '../hares/MeadowArt.svelte';
-  import { dropAt } from '../corners';
-  import type { Ledge } from '../floors';
-  import type { Year } from './calendar';
+  import { STILL } from '../sky/aurora';
+  import { frostColour, glintPath, shine } from './frost';
+  import SnowCap from './SnowCap.svelte';
+  import MeadowArt from './MeadowArt.svelte';
+  import { dropAt } from '../../corners';
+  import type { Ledge } from '../../floors';
+  import type { Year } from '../calendar';
   import { standing } from './ferns';
   import { nodOf, shownAs } from './flowers';
   import type { Ground } from './ground';

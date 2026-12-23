@@ -1,7 +1,7 @@
-import { keepByKey, shareOut } from '../decor';
-import { clearRuns, type Ledge, type Obstacle, type Run } from '../floors';
-import { distance, type Segment } from '../pointer';
-import { hash } from '../seed';
+import { keepByKey, shareOut } from '../../decor';
+import { clearRuns, type Ledge, type Obstacle, type Run } from '../../floors';
+import { distance, type Segment } from '../../pointer';
+import { hash } from '../../seed';
 
 // Tufts of grass along the ledges and, here and there, daffodil shoots. The
 // blades lean in a slow breeze, a gust running along now and then, and part
