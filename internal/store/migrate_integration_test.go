@@ -182,6 +182,73 @@ func TestInitMigratesPreExistingHistory(t *testing.T) {
 	}
 }
 
+// TestInitMigratesAnOldQueue covers the three copies that carry a queue row's
+// state out of a shape it no longer has: one hold per row, steering in a table
+// of its own, and workspaces under the tool's former name. Losing any of them
+// is silent: a PR reviewed early, without its author's instruction, or with
+// its transcript out of reach.
+func TestInitMigratesAnOldQueue(t *testing.T) {
+	if _, err := exec.LookPath("duckdb"); err != nil {
+		t.Skip("duckdb CLI not on PATH")
+	}
+	path := filepath.Join(t.TempDir(), "legacy.duckdb")
+	seed := `CREATE TABLE queue (repo TEXT NOT NULL, number INTEGER NOT NULL, type TEXT NOT NULL,
+	  work_dir TEXT, eligible_at TIMESTAMP, hold_reason TEXT, PRIMARY KEY (repo, number));
+	INSERT INTO queue VALUES
+	  ('o/r', 1, 'new', '/state/agent-code-review/reviews/1-abc', '2026-07-01 12:30:00', 'cooldown'),
+	  ('o/r', 2, 'new', '/elsewhere/2-def', NULL, NULL);
+	CREATE TABLE steering (repo TEXT NOT NULL, number INTEGER NOT NULL, message TEXT NOT NULL,
+	  set_by TEXT NOT NULL, set_at TIMESTAMP NOT NULL, PRIMARY KEY (repo, number));
+	INSERT INTO steering VALUES
+	  ('o/r', 1, 'focus on the rollback path', 'octocat', '2026-07-01 12:00:00'),
+	  ('o/r', 9, 'for a PR no longer queued', 'octocat', '2026-07-01 12:00:00');`
+	if out, err := exec.Command("duckdb", path, "-c", seed).CombinedOutput(); err != nil {
+		t.Fatalf("seed legacy store: %v\n%s", err, out)
+	}
+	s, err := Open("duckdb", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	// Init twice: every one of these runs on every boot.
+	for i := range 2 {
+		if err := s.Init(context.Background()); err != nil {
+			t.Fatalf("Init #%d: %v", i+1, err)
+		}
+	}
+
+	c, ok := getQueued(t, s, "o/r", 1)
+	if !ok {
+		t.Fatal("the queued row did not survive")
+	}
+	if want := time.Date(2026, 7, 1, 12, 30, 0, 0, time.UTC); len(c.Holds) != 1 || !c.Holds[HoldCooldown].Equal(want) {
+		t.Errorf("holds = %v, want the old one under its reason, until %v", c.Holds, want)
+	}
+	if want := "/state/app.paulie.crew-code-review/reviews/1-abc"; c.WorkDir != want {
+		t.Errorf("work_dir = %q, want %q", c.WorkDir, want)
+	}
+	if c.Steering == nil || c.Steering.Message != "focus on the rollback path" || c.Steering.SetBy != "octocat" {
+		t.Errorf("steering = %+v, want the old table's", c.Steering)
+	}
+
+	plain, ok := getQueued(t, s, "o/r", 2)
+	if !ok || len(plain.Holds) != 0 || plain.Steering != nil || plain.WorkDir != "/elsewhere/2-def" {
+		t.Errorf("a row with nothing to carry over = %+v (found %v), want it unchanged", plain, ok)
+	}
+
+	// The copy only fills gaps: steering edited since is not put back to what
+	// the old table says on the next boot.
+	if err := s.SetSteering(context.Background(), "o/r", 1, Steering{Message: "never mind", SetBy: "octocat"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Init(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if c, _ := getQueued(t, s, "o/r", 1); c.Steering == nil || c.Steering.Message != "never mind" {
+		t.Errorf("steering after an edit and a reboot = %+v, want the edit", c.Steering)
+	}
+}
+
 // The legacy recovery UPDATE folds input+output+cache_creation into
 // fresh_tokens, but a row the current drivers wrote also carries
 // cache_write_tokens, which that sum does not know about. Re-deriving such a

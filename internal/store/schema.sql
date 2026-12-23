@@ -261,11 +261,16 @@ ALTER TABLE queue ADD COLUMN IF NOT EXISTS steering_message TEXT;
 ALTER TABLE queue ADD COLUMN IF NOT EXISTS steering_by TEXT;
 ALTER TABLE queue ADD COLUMN IF NOT EXISTS steering_at TIMESTAMP;
 
--- Carry across anything the standalone table already holds. Idempotent: the
--- UPDATE only writes rows whose column is still NULL, so re-running the schema
--- never resurrects steering a later edit cleared. The old table is left in
--- place rather than dropped, as with `runs`: nothing reads it, and dropping it
--- would discard history a live store may hold.
+-- Carry across anything the standalone table already holds. The UPDATE only
+-- writes rows whose column is still NULL, so it never overwrites newer
+-- steering. It cannot tell a message that was cleared from one never copied,
+-- though: clear a message that is still in the old table and the next boot
+-- brings it back, for as long as that PR stays queued. No release ever wrote
+-- to that table (it and these columns first shipped together, in v0.32.0), so
+-- this can only happen to a store used by a build from before that.
+--
+-- The old table is left in place rather than dropped, as with `runs`: nothing
+-- reads it, and dropping it would discard history a live store may hold.
 UPDATE queue SET
   steering_message = (SELECT s.message FROM steering s WHERE s.repo = queue.repo AND s.number = queue.number),
   steering_by      = (SELECT s.set_by  FROM steering s WHERE s.repo = queue.repo AND s.number = queue.number),
