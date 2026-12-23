@@ -115,11 +115,7 @@ function pick(ctx: Context, s: Walk, choices: Map<Choice, () => Outcome | null>,
 // One of the options, each taking its weight's share of a roll in [0, 1).
 export function weighted<T>(options: readonly { item: T; weight: number }[], roll: number): T | undefined {
   const target = roll * options.reduce((sum, o) => sum + o.weight, 0);
-  const found = options.reduce<{ at: number; item: T | undefined }>(
-    (acc, o) => (acc.item !== undefined ? acc : { at: acc.at + o.weight, item: o.weight > 0 && target < acc.at + o.weight ? o.item : undefined }),
-    { at: 0, item: undefined },
-  );
-  return found.item;
+  return options.find((o, i) => o.weight > 0 && target < options.slice(0, i + 1).reduce((sum, { weight }) => sum + weight, 0))?.item;
 }
 
 // ---------------------------------------------------------------- tweens into each state

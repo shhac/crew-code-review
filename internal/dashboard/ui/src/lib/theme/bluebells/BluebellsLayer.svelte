@@ -14,7 +14,7 @@
   import { easeGazes, gazeFrom } from '../rig/gaze';
   import Rig from '../rig/Rig.svelte';
   import { measureRailAir, watchRailSky } from '../sky';
-  import type { BeeView } from './bee';
+  import type { BeeView } from './bee-state';
   import { ANCHOR, beeRig, EYE, SCALE } from './bee-rig';
   import { beeAirOf, railRoom } from './beeair';
   import { beeViews, boxesOf, createBees, meadowOf, reconcileBees, restingBees, stepBees, type Bees, type Meadow } from './bees';

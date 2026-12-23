@@ -193,6 +193,31 @@ function choose(hops: readonly Hop[], opts: PlanOptions): Hop | undefined {
   return hops.length ? hops[Math.floor(between(opts.rand, 0, hops.length - 0.001))] : undefined;
 }
 
+// The way on from the end of its lane: a leap, or where there is none and it
+// is at its ledge's end, off that and in at another's.
+function wayOn(at: Spot, f: Ledge, r: Run, dir: 1 | -1, scene: PageMap, visited: readonly number[], opts: PlanOptions): Hop | undefined {
+  const leap = choose(leapsFrom(at.floor, f, at.x, dir, scene, visited, opts), opts);
+  if (leap) return leap;
+  const edge = dir > 0 ? r.hi : r.lo;
+  return ledgeEnds(f, r).includes(edge) ? choose(entriesFrom(at.floor, edge, scene, visited, opts), opts) : undefined;
+}
+
+// Along that way: where it is once over, and what it did to get there. Going
+// out of sight, it runs on to the ledge's very end first, and in from the
+// other's.
+function cross(at: Spot, way: Hop, half: number): { segments: Segment[]; at: Spot } {
+  if (way.segment.kind !== 'away') return { segments: [way.segment], at: { floor: way.floor, x: way.x } };
+  const inside = way.x + way.dir * half;
+  return {
+    segments: [
+      { kind: 'run', floor: at.floor, from: at.x, to: way.segment.from.x },
+      way.segment,
+      { kind: 'run', floor: way.floor, from: way.x, to: inside },
+    ],
+    at: { floor: way.floor, x: inside },
+  };
+}
+
 // The trail from a hare at start going dir: along its run, then leaping
 // (or, where it cannot, going off its ledge's end and in at another's), on
 // until the budget or the ledges run out, or a dead end. A trip toward a
@@ -202,22 +227,18 @@ export function plan(start: Spot, dir: 1 | -1, scene: PageMap, opts: PlanOptions
     const f = scene.floors.get(at.floor);
     const r = f && runAt(f, scene, walkerOf(opts), at.x);
     if (!f || !r) return segments;
-    const used = segments.reduce((sum, s) => sum + segLength(s), 0);
+    const used = trailOf(segments).length;
     const lane = laneEnd(r, at.floor, at.x, d, opts);
     const end = at.x + d * Math.min(Math.abs(lane.end - at.x), Math.max(0, opts.budget - used));
     const run: Segment[] = Math.abs(end - at.x) > 0 ? [{ kind: 'run', floor: at.floor, from: at.x, to: end }] : [];
     const so = [...segments, ...run];
     const spent = used + Math.abs(end - at.x) >= opts.budget;
     if (spent || !lane.open || end !== lane.end || visited.length >= opts.ledges || at.floor === opts.toward) return so;
-    const leap = choose(leapsFrom(at.floor, f, end, d, scene, visited, opts), opts);
-    const atEnd = ledgeEnds(f, r).includes(d > 0 ? r.hi : r.lo);
-    const way = leap ?? (atEnd ? choose(entriesFrom(at.floor, d > 0 ? r.hi : r.lo, scene, visited, opts), opts) : undefined);
+    const here = { floor: at.floor, x: end };
+    const way = wayOn(here, f, r, d, scene, visited, opts);
     if (!way) return so;
-    // Going away, it runs on to the ledge's very end first.
-    const exit: Segment[] = way.segment.kind === 'away' ? [{ kind: 'run', floor: at.floor, from: end, to: way.segment.from.x }] : [];
-    const entered = way.segment.kind === 'away' ? [{ kind: 'run' as const, floor: way.floor, from: way.x, to: way.x + way.dir * opts.body.half }] : [];
-    const next = entered.length ? { floor: way.floor, x: entered[0].to } : { floor: way.floor, x: way.x };
-    return step(next, way.dir, [...so, ...exit, way.segment, ...entered], [...visited, way.floor]);
+    const over = cross(here, way, opts.body.half);
+    return step(over.at, way.dir, [...so, ...over.segments], [...visited, way.floor]);
   };
   return trailOf(step(start, dir, [], [start.floor]));
 }

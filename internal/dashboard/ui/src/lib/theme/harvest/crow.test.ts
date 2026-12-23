@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Cursor } from '../pointer';
 import type { Chaff, Grain } from './chaff';
 import { BILL, CALM, CROUCH, FIRST_SCAN, PECK, SCAN, SETTLE, SIDLE, SIDLE_MOST, SPRING, standing, stepCrow, takeOff, comeIn, WALK, WALK_MOST, type Bite, type Crow, type Ground } from './crow';
-import { PAGE, OPEN, seeded, STACKED } from './fixtures';
+import { seeded } from '../test-scene';
+import { PAGE, OPEN, STACKED } from './fixtures';
 import { arrive, leave } from './flight';
 
 // Grain only where a test puts it, on ledge 1 (left 300, y 200).

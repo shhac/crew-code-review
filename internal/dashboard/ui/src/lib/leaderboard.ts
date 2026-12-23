@@ -6,6 +6,7 @@
 // approval share — and it is separated from the component so it can be tested
 // without mounting one.
 
+import { signed } from './format';
 import type { LeaderboardEntry, LeaderSort, ScoringMode } from './types';
 
 /** A medal for the top three, nothing below. */
@@ -54,8 +55,9 @@ export function netLines(entry: LeaderboardEntry): number {
 }
 
 // The columns, in the order the board shows them. `sort` is what the daemon is
-// asked to rank by; `value` is what the cell reads; `bar` says whether a
-// magnitude bar is meaningful for it.
+// asked to rank by; `value` is what it ranks on and `text` how the cell reads
+// it, plain where absent; `bar` says whether a magnitude bar is meaningful for
+// it.
 //
 // Net lines has no bar on purpose. Removing code is the good outcome, so its
 // board is ranked with the most negative first, and a bar scaled on magnitude
@@ -65,16 +67,17 @@ export const columns: {
   sort: LeaderSort;
   label: string;
   value: (e: LeaderboardEntry) => number;
+  text?: (value: number) => string;
   bar: boolean;
   /** True for measures that describe a typical review rather than a total. */
   perReview?: boolean;
 }[] = [
   { sort: 'total', label: 'Total', value: (e) => e.total, bar: true },
   { sort: 'reviews', label: 'Reviews', value: (e) => e.reviews, bar: true },
-  { sort: 'approved', label: 'Approved', value: approvalRate, bar: true },
+  { sort: 'approved', label: 'Approved', value: approvalRate, text: (v) => `${v}%`, bar: true },
   { sort: 'mean', label: 'Mean', value: meanScore, bar: true, perReview: true },
   { sort: 'median', label: 'Median', value: (e) => e.median, bar: true, perReview: true },
-  { sort: 'net', label: 'Net lines', value: netLines, bar: false },
+  { sort: 'net', label: 'Net lines', value: netLines, text: signed, bar: false },
 ];
 
 export function columnFor(sort: LeaderSort) {

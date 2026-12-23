@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { getLeaderboard } from '../lib/api';
   import { withFeed } from '../lib/feed';
-  import { maxOf, signed } from '../lib/format';
+  import { maxOf } from '../lib/format';
   import { isViewer, viewer } from '../lib/viewer';
   import { barWidth, columnFor, columns, displayName, emptyReason, frozenNotice, isThinSample, medal } from '../lib/leaderboard';
   import type { LeaderboardResponse, LeaderSort } from '../lib/types';
@@ -95,11 +95,11 @@
                  is whichever number this board is ordered by. -->
             <span class="score" class:no-bar={!c.bar} class:thin={isThinSample(e, sort)}>
               {#if c.bar}<span class="bar" style="--w: {barWidth(v, topScore)}%"></span>{/if}
-              <b class="total" class:score-halo={mine && v > 0}>{c.sort === 'approved' ? `${v}%` : c.sort === 'net' ? signed(v) : v}</b>
+              <b class="total" class:score-halo={mine && v > 0}>{c.text?.(v) ?? v}</b>
             </span>
           {:else}
             <span class="stat" class:shrink={c.sort === 'net' && v < 0}>
-              {c.sort === 'approved' ? `${v}%` : c.sort === 'net' ? signed(v) : v}
+              {c.text?.(v) ?? v}
             </span>
           {/if}
         {/each}

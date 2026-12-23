@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { PageMap } from '../floors';
 import type { Cursor } from '../pointer';
 import type { Rand } from '../seed';
-import { spacedAfterRelayout } from '../test-scene';
+import { seeded, spacedAfterRelayout } from '../test-scene';
 import type { Alarm } from './alarm';
 import { peck, type Chaff } from './chaff';
 import { away, comeIn, grounded, standing, WALKER, type Crow } from './crow';
 import { AWAY, createCrows, feedingSpots, LOOK_AGAIN, pointOf, reconcileCrows, RESTLESS_AWAY, restingCrows, RETURN_GAP, SPOT_APART, SPOT_GRAIN, STAGGER, stepCrows, type Crows, type Field } from './crows';
-import { card, field, OPEN, PAGE, seeded, SHUT, STACKED } from './fixtures';
+import { card, field, OPEN, PAGE, SHUT, STACKED } from './fixtures';
 import { arrive, flightAt, leave } from './flight';
 
 const SCARECROW = { x: 80, y: 780 };

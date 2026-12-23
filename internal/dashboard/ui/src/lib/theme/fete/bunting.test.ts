@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Segment } from '../pointer';
+import { seeded } from '../test-scene';
 import {
   BREEZE, COLOURS, DEEP, MAX_PENNANTS, MAX_STRINGS, SPARE, SWING_CAP, TAPE_CAP,
   brush, catenary, drawSwag, gust, hangAll, keepSwings, reach, type Depth, type Hanging, type Swag, type Swing,
@@ -22,8 +23,7 @@ const stroke = (from: { x: number; y: number }, to: { x: number; y: number }, at
 // Every point a string draws, over a run of brushes at random speeds and
 // directions: the swept footprint the gap must hold.
 function sweep(swags: readonly Swag[], seed: number, run = 4000) {
-  const state = { n: seed };
-  const rand = () => { state.n = (state.n * 1664525 + 1013904223) % 4294967296; return state.n / 4294967296; };
+  const rand = seeded(seed);
   const points: { id: string; x: number; y: number }[] = [];
   const steps = Array.from({ length: run / 16 }, (_, i) => i * 16);
   steps.reduce<Map<string, Swing>>((swings, now) => {

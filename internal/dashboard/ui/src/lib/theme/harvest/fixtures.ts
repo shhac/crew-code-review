@@ -1,7 +1,6 @@
 import type { Box } from '../box';
 import type { Ledge, PageMap } from '../floors';
 import type { Point } from '../pointer';
-import type { Rand } from '../seed';
 import { reconcileChaff } from './chaff';
 import type { Field } from './crows';
 import type { Clear } from './flight';
@@ -23,12 +22,3 @@ export const OPEN: Clear = () => true;
 export const SHUT: Clear = () => false;
 export const envelope = (p: Point): Box => ({ left: p.x - 23, right: p.x + 23, top: p.y - 40, bottom: p.y + 18 });
 export const field = (page: PageMap = PAGE, clear: Clear = OPEN): Field => ({ page, chaff: reconcileChaff(page.floors, page.obstacles), clear, envelope });
-
-// A repeatable rand.
-export function seeded(seed: number): Rand {
-  const state = { n: seed };
-  return () => {
-    state.n = (state.n * 1664525 + 1013904223) % 4294967296;
-    return state.n / 4294967296;
-  };
-}
