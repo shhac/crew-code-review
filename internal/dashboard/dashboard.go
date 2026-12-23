@@ -14,7 +14,6 @@ import (
 	"path"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/shhac/crew-code-review/internal/config"
@@ -94,12 +93,10 @@ type Server struct {
 	logs    *logbuf.Ring // nil when the process doesn't capture logs
 	version string       // ldflags-injected build version; "dev" outside releases
 
-	// ghUser resolves the login the gh CLI acts as; resolved once, lazily.
-	// The Config page shows "reviewing as @…" so visitors know whose reviews
-	// these will be.
-	ghUser     func(ctx context.Context) (string, error)
-	ghUserOnce sync.Once
-	ghUserVal  string
+	// ghLogin is the login the gh CLI acts as, resolved lazily. The Config
+	// page shows "reviewing as @…" so visitors know whose reviews these will
+	// be, and that account may steer any PR.
+	ghLogin ghLogin
 
 	// manualCandidate fetches live PR metadata for a manual queue add
 	// (discover.ManualCandidate in production; injected in tests so the add
@@ -164,7 +161,7 @@ func NewServer(d Deps) *Server {
 	}
 	return &Server{
 		store: d.Store, config: d.Config, running: d.Running, usage: d.Usage,
-		ghUser: d.GHUser, logs: d.Logs, version: d.Version,
+		ghLogin: ghLogin{fetch: d.GHUser, now: time.Now}, logs: d.Logs, version: d.Version,
 		manualCandidate:    d.ManualCandidate,
 		trustProxyIdentity: d.TrustProxyIdentity,
 		discoveryStatus:    d.DiscoveryStatus,
@@ -178,15 +175,7 @@ func (s *Server) reviewingAs(ctx context.Context) string {
 	if u := s.config().GHUser; u != "" {
 		return u
 	}
-	if s.ghUser == nil {
-		return ""
-	}
-	s.ghUserOnce.Do(func() {
-		if u, err := s.ghUser(ctx); err == nil {
-			s.ghUserVal = u
-		}
-	})
-	return s.ghUserVal
+	return s.ghLogin.get(ctx)
 }
 
 // Handler returns the dashboard's HTTP routes. Config and prompt are

@@ -42,8 +42,14 @@ func serveJSON[T any](t *testing.T, h http.HandlerFunc, method, target, body str
 
 func serveHandlerJSON[T any](t *testing.T, h http.Handler, method, target, body string) (int, T) {
 	t.Helper()
+	return serveRequestJSON[T](t, h, httptest.NewRequest(method, target, strings.NewReader(body)))
+}
+
+// serveRequestJSON is for a test that needs more on its request than a body.
+func serveRequestJSON[T any](t *testing.T, h http.Handler, r *http.Request) (int, T) {
+	t.Helper()
 	w := httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest(method, target, strings.NewReader(body)))
+	h.ServeHTTP(w, r)
 	var resp T
 	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("non-JSON response: %v (%s)", err, w.Body.String())

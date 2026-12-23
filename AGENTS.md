@@ -69,6 +69,7 @@ internal/
     ├── dashboard.go            # server core: serveGet/serveWrite frames, apiErr, fail
     ├── queue.go                # queue write surface (add/reorder/remove) + statuses
     ├── identity.go             # who is viewing (tailnet login → roster) + /api/viewer
+    ├── ghlogin.go              # the account gh acts as, remembered once it answers
     ├── steering.go             # steering set/clear: the authorisation ladder
     ├── steeringhold.go         # the editing hold that parks a PR while steering is typed
     ├── reviewlog.go            # /api/review-log: live/postmortem agent-log tail
