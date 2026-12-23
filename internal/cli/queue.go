@@ -51,24 +51,18 @@ func queueAddCmd() *cobra.Command {
 		Use:   "add <owner/repo> <number>",
 		Short: "Manually add a PR to the queue",
 		Args:  cobra.ExactArgs(2),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			repo, number, err := parseRepoNumber(args)
+		RunE: withPR(func(ctx context.Context, s store.Store, repo string, number int) error {
+			// Fetch real metadata up front; discovery only backfills PRs
+			// that match the candidate rules, which a manual add may not.
+			c, err := discover.ManualCandidate(ctx, repo, number)
 			if err != nil {
 				return err
 			}
-			return withStore(func(s store.Store) error {
-				// Fetch real metadata up front; discovery only backfills PRs
-				// that match the candidate rules, which a manual add may not.
-				c, err := discover.ManualCandidate(cmd.Context(), repo, number)
-				if err != nil {
-					return err
-				}
-				if err := s.Enqueue(cmd.Context(), c); err != nil {
-					return err
-				}
-				return emit(map[string]any{"queued": prKey(repo, number), "title": c.Title, "author": c.Author})
-			})
-		},
+			if err := s.Enqueue(ctx, c); err != nil {
+				return err
+			}
+			return emit(map[string]any{"queued": prKey(repo, number), "title": c.Title, "author": c.Author})
+		}),
 	}
 	cmd.ValidArgsFunction = completeRepoThenNumber(false)
 	return cmd
@@ -79,18 +73,12 @@ func queueRmCmd() *cobra.Command {
 		Use:   "rm <owner/repo> <number>",
 		Short: "Remove a PR from the queue",
 		Args:  cobra.ExactArgs(2),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			repo, number, err := parseRepoNumber(args)
-			if err != nil {
+		RunE: withPR(func(ctx context.Context, s store.Store, repo string, number int) error {
+			if err := s.Dequeue(ctx, repo, number); err != nil {
 				return err
 			}
-			return withStore(func(s store.Store) error {
-				if err := s.Dequeue(cmd.Context(), repo, number); err != nil {
-					return err
-				}
-				return emit(map[string]any{"removed": prKey(repo, number)})
-			})
-		},
+			return emit(map[string]any{"removed": prKey(repo, number)})
+		}),
 	}
 	cmd.ValidArgsFunction = completeRepoThenNumber(true)
 	return cmd
@@ -101,21 +89,15 @@ func queuePromoteCmd() *cobra.Command {
 		Use:   "promote <owner/repo> <number>",
 		Short: "Review a queued PR now: float it to the top, clear any eligibility hold, treat as a manual add",
 		Args:  cobra.ExactArgs(2),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			repo, number, err := parseRepoNumber(args)
-			if err != nil {
+		RunE: withPR(func(ctx context.Context, s store.Store, repo string, number int) error {
+			// The explicit "review this now" escape hatch: unlike a drag
+			// reorder, this clears cooldown/settling holds and escalates
+			// the row to manual (bypassing the pre-review recheck).
+			if err := s.Promote(ctx, repo, number); err != nil {
 				return err
 			}
-			return withStore(func(s store.Store) error {
-				// The explicit "review this now" escape hatch: unlike a drag
-				// reorder, this clears cooldown/settling holds and escalates
-				// the row to manual (bypassing the pre-review recheck).
-				if err := s.Promote(cmd.Context(), repo, number); err != nil {
-					return err
-				}
-				return emit(map[string]any{"promoted": prKey(repo, number)})
-			})
-		},
+			return emit(map[string]any{"promoted": prKey(repo, number)})
+		}),
 	}
 	cmd.ValidArgsFunction = completeRepoThenNumber(true)
 	return cmd
@@ -126,15 +108,7 @@ func queueSkipCmd() *cobra.Command {
 		Use:   "skip <owner/repo> <number>",
 		Short: "Skip a queued PR: record a SKIPPED outcome (re-eligible on new commits)",
 		Args:  cobra.ExactArgs(2),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			repo, number, err := parseRepoNumber(args)
-			if err != nil {
-				return err
-			}
-			return withStore(func(s store.Store) error {
-				return skipQueued(cmd.Context(), s, repo, number)
-			})
-		},
+		RunE:  withPR(skipQueued),
 	}
 	cmd.ValidArgsFunction = completeRepoThenNumber(true)
 	return cmd
@@ -163,27 +137,21 @@ func queueLogCmd() *cobra.Command {
 		Use:   "log <owner/repo> <number>",
 		Short: "Stream a review agent's log (live for in-flight reviews, kept for finished ones)",
 		Args:  cobra.ExactArgs(2),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			repo, number, err := parseRepoNumber(args)
+		RunE: withPR(func(ctx context.Context, s store.Store, repo string, number int) error {
+			workDir, err := reviewWorkDir(ctx, s, repo, number)
 			if err != nil {
 				return err
 			}
-			return withStore(func(s store.Store) error {
-				workDir, err := reviewWorkDir(cmd.Context(), s, repo, number)
-				if err != nil {
-					return err
-				}
-				path := review.LogPath(workDir)
-				// Stdout is the raw log stream, so the preamble is a
-				// structured notice: stderr stays machine-readable.
-				hint := ""
-				if !follow {
-					hint = "pass --follow to keep streaming as the agent writes"
-				}
-				output.WriteNotice(os.Stderr, "streaming "+path, hint)
-				return streamFile(cmd.Context(), path, follow, os.Stdout)
-			})
-		},
+			path := review.LogPath(workDir)
+			// Stdout is the raw log stream, so the preamble is a
+			// structured notice: stderr stays machine-readable.
+			hint := ""
+			if !follow {
+				hint = "pass --follow to keep streaming as the agent writes"
+			}
+			output.WriteNotice(os.Stderr, "streaming "+path, hint)
+			return streamFile(ctx, path, follow, os.Stdout)
+		}),
 	}
 	// No -f shorthand: lib-agent-cli's persistent flag set already owns it.
 	cmd.Flags().BoolVar(&follow, "follow", false, "Keep streaming as the agent writes (Ctrl-C to stop)")

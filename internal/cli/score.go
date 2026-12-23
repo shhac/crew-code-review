@@ -186,23 +186,17 @@ func scoreShowCmd() *cobra.Command {
 		Short:             "Show every scored review of one PR (NDJSON)",
 		Args:              cobra.ExactArgs(2),
 		ValidArgsFunction: completeRepoThenNumber(false),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			repo, number, err := parseRepoNumber(args)
+		RunE: withPR(func(ctx context.Context, s store.Store, repo string, number int) error {
+			rows, err := s.ReviewsToScore(ctx,
+				store.ScoreQuery{Repo: repo, Number: number, IncludeManual: true})
 			if err != nil {
 				return err
 			}
-			return withStore(func(s store.Store) error {
-				rows, err := s.ReviewsToScore(cmd.Context(),
-					store.ScoreQuery{Repo: repo, Number: number, IncludeManual: true})
-				if err != nil {
-					return err
-				}
-				if len(rows) == 0 {
-					return output.New(fmt.Sprintf("No reviews recorded for %s#%d", repo, number), output.FixableByAgent)
-				}
-				return emitEach(rows, func(_ int, r store.Review) any { return scoreRow(r) })
-			})
-		},
+			if len(rows) == 0 {
+				return output.New(fmt.Sprintf("No reviews recorded for %s#%d", repo, number), output.FixableByAgent)
+			}
+			return emitEach(rows, func(_ int, r store.Review) any { return scoreRow(r) })
+		}),
 	}
 	return cmd
 }

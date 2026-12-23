@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/spf13/cobra"
+
 	"github.com/shhac/crew-code-review/internal/config"
 	"github.com/shhac/crew-code-review/internal/discover"
 	"github.com/shhac/crew-code-review/internal/doctor"
@@ -23,6 +25,18 @@ func withStore(fn func(store.Store) error) error {
 	}
 	defer func() { _ = s.Close() }()
 	return fn(s)
+}
+
+// withPR is withStore for a command whose arguments are one PR. The arguments
+// are checked first, so a typo is reported without touching the store.
+func withPR(fn func(ctx context.Context, s store.Store, repo string, number int) error) func(*cobra.Command, []string) error {
+	return func(cmd *cobra.Command, args []string) error {
+		repo, number, err := parseRepoNumber(args)
+		if err != nil {
+			return err
+		}
+		return withStore(func(s store.Store) error { return fn(cmd.Context(), s, repo, number) })
+	}
 }
 
 // reportConfigProblems surfaces every statically detectable misconfiguration
