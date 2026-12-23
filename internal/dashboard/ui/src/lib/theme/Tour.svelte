@@ -3,7 +3,7 @@
   // for a look at how it changes. Only
   // ever here for someone who asked for it (tour.ts).
   import { onDestroy } from 'svelte';
-  import { season, setOf } from './theme';
+  import { season } from './theme';
   import { holdHour, hour } from './year/clock';
   import { dateOf, dayIndex, LAST_DAY } from './year/calendar';
 
@@ -14,12 +14,9 @@
 
   $: date = dateOf(day);
   $: label = `${Number(date.slice(3))} ${MONTHS[Number(date.slice(0, 2)) - 1]}`;
-  $: show(date);
+  $: season.update((now) => ({ ...now, day: date }));
   $: clock = `${String(Math.floor($hour)).padStart(2, '0')}:${String(Math.floor(($hour % 1) * 60)).padStart(2, '0')}`;
 
-  function show(to: string) {
-    season.update((now) => ({ ...now, theme: setOf(to) ?? now.theme, day: to }));
-  }
   function stop() {
     clearInterval(timer);
     timer = 0;

@@ -15,7 +15,7 @@ for (const set of [...SETS, ...DAYS]) {
       await page.goto('/');
       await expect(page.locator(set.overlay)).toBeAttached();
       await expect(page.locator(SHELF)).toBeVisible();
-      await expect(page.locator('html')).toHaveAttribute('data-theme', set.theme);
+      await expect(page.locator('html')).toHaveAttribute('data-day', set.day ?? /^\d\d-\d\d$/);
       if (set.accent) expect(await accentOf(page)).toBe(set.accent);
       await expect(decorations(page, set).first()).toBeAttached();
     });

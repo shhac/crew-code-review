@@ -20,7 +20,7 @@ test('the daemon-resolved theme decorates the page and takes its palette', async
   await page.goto('/');
   await expect(page.locator('.theme-layer')).toBeAttached();
   await expect(page.locator('.theme-shelf')).toBeVisible();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'halloween');
+  await expect(page.locator('html')).toHaveAttribute('data-day', '10-29');
   expect(await accentOf(page)).toBe('rgb(255, 143, 46)');
 });
 
@@ -28,8 +28,22 @@ test('no theme means no decorations and the usual palette', async ({ page }) => 
   await page.goto('/');
   await expect(page.locator('h1')).toBeVisible();
   await expect(page.locator('.theme-layer, .theme-shelf')).toHaveCount(0);
-  await expect(page.locator('html')).not.toHaveAttribute('data-theme');
+  await expect(page.locator('html')).not.toHaveAttribute('data-day');
   expect(await accentOf(page)).toBe('rgb(132, 203, 45)');
+});
+
+test('a scene that cannot be fetched is not drawn, and the page is as usual', async ({ page }) => {
+  const errors: Error[] = [];
+  page.on('pageerror', (e) => errors.push(e));
+  // As when the daemon has been upgraded under an open page.
+  const gone = page.waitForRequest(/\/assets\/scene-[^/]*\.js$/);
+  await page.route(/\/assets\/scene-[^/]*\.js$/, (route) => route.fulfill({ status: 404 }));
+  await page.goto('/?theme=halloween');
+  await gone;
+  await expect(page.locator('h1')).toBeVisible();
+  await expect(page.locator('.brand')).toBeVisible();
+  await expect(page.locator('.theme-layer, .theme-shelf')).toHaveCount(0);
+  expect(errors).toEqual([]);
 });
 
 test('the query string previews a set, and can switch one off', async ({ page }) => {
@@ -96,9 +110,20 @@ test('no spider or web is ever in front of a button or a box to type in', async 
       const until = performance.now() + 15_000;
       // The corners of a spider's box are empty, by more than this.
       const EMPTY = 6;
+      // As a person sees one: a button drawn with neither border nor
+      // background is only the words in it, whatever its padding.
+      const seen = (el: Element) => {
+        const { borderTopWidth, backgroundColor, backgroundImage } = getComputedStyle(el);
+        const plain = el.matches('button') && !parseFloat(borderTopWidth) && backgroundImage === 'none' && /^(transparent|rgba\(.*, 0\))$/.test(backgroundColor);
+        if (!plain) return el.getBoundingClientRect();
+        const words = document.createRange();
+        words.selectNodeContents(el);
+        return words.getBoundingClientRect();
+      };
+      const controlsNow = () => [...document.querySelectorAll('main button, main input, main select, main textarea')].map((el) => ({ el, r: seen(el) }));
       while (performance.now() < until) {
         await new Promise(requestAnimationFrame);
-        const controls = [...document.querySelectorAll('main button, main input, main select, main textarea')].map((el) => ({ el, r: el.getBoundingClientRect() }));
+        const controls = controlsNow();
         for (const spider of document.querySelectorAll('.crawler .sprite, .resident .sprite')) {
           const s = spider.getBoundingClientRect();
           const hit = controls.find(({ r }) => s.left + EMPTY < r.right && s.right - EMPTY > r.left && s.top + EMPTY < r.bottom && s.bottom - EMPTY > r.top);
@@ -108,8 +133,8 @@ test('no spider or web is ever in front of a button or a box to type in', async 
       // Holes are cut in the webs wherever a control lies under one.
       const holes = getComputedStyle(document.querySelector('.webs') ?? document.body).clipPath;
       const webs = [...document.querySelectorAll('div.web')].map((w) => w.getBoundingClientRect()).filter((w) => w.width);
-      const under = [...document.querySelectorAll('main button, main input, main select, main textarea')].map((el) => el.getBoundingClientRect())
-        .filter((r) => webs.some((w) => r.left < w.right && r.right > w.left && r.top < w.bottom && r.bottom > w.top));
+      const under = controlsNow()
+        .filter(({ r }) => webs.some((w) => r.left < w.right && r.right > w.left && r.top < w.bottom && r.bottom > w.top));
       return { covered: [...covered], under: under.length, holes: Math.max(0, holes.split('Z').length - 2) };
     });
     await page.close();

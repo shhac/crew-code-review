@@ -16,8 +16,7 @@
   import Overview from './routes/Overview.svelte';
   import Prompt from './routes/Prompt.svelte';
   import ReviewLog from './routes/ReviewLog.svelte';
-  import { NO_SCENE, sceneLoader, type Scene } from './lib/theme/scenes';
-  import { markTheme, resolveSeason, season } from './lib/theme/theme';
+  import { resolveSeason, season } from './lib/theme/theme';
   import { touring } from './lib/theme/tour';
 
   type Route = 'overview' | 'history' | 'metrics' | 'leaderboard' | 'config' | 'prompt' | 'logs' | 'review';
@@ -33,11 +32,6 @@
   // Decorations wait for the config rather than guessing: a set that flashed
   // up and vanished on load would be worse than one arriving a beat late.
   $season = resolveSeason({ theme: 'none' });
-  let scene: Scene = NO_SCENE;
-  const load = sceneLoader((loaded) => { scene = loaded; });
-  $: theme = $season.theme;
-  $: markTheme(theme);
-  $: void load(theme);
 
   const allNav: { route: Route; label: string; path: string }[] = [
     { route: 'overview', label: 'Queue', path: '/' },
@@ -115,7 +109,9 @@
         <a href={item.path} class:active={route === item.route} on:click|preventDefault={() => navigate(item.path)}>{item.label}</a>
       {/each}
     </nav>
-    <svelte:component this={scene.Shelf} />
+    {#if $season.day}
+      {#await import('./lib/theme/year/scene') then { Shelf }}<Shelf />{:catch}{/await}
+    {/if}
     <div class="rail-foot">
       <ViewerChip viewer={$viewer} />
       <div class:stale={!$feed.ok} class="feed">
@@ -149,7 +145,11 @@
   </main>
 </div>
 
-<svelte:component this={scene.Layer} />
+<!-- A scene that cannot be fetched (the daemon was upgraded under an open
+     page, say) is simply not drawn: it is decoration. -->
+{#if $season.day}
+  {#await import('./lib/theme/year/scene') then { Layer }}<Layer />{:catch}{/await}
+{/if}
 {#if touring}
   {#await import('./lib/theme/Tour.svelte') then { default: Tour }}<Tour />{/await}
 {/if}

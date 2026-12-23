@@ -5,9 +5,8 @@
   // (a jump up), and one running past the bottom of the window (a way out).
   import YearLayer from '../lib/theme/year/YearLayer.svelte';
   import ViewerChip from '../lib/ViewerChip.svelte';
-  import { NO_SCENE, sceneLoader, type Scene } from '../lib/theme/scenes';
-  import { markTheme, resolveSeason, resolveTheme, season, THEMES } from '../lib/theme/theme';
-  let theme = resolveTheme('halloween');
+  import { pinOf, preview, resolveSeason, season, THEMES } from '../lib/theme/theme';
+  let theme = preview ?? 'halloween';
   let empty = false;
   let clicks = 0;
   // Lab-only deterministic simulation; no daemon or API is involved.
@@ -16,11 +15,7 @@
   let randomValue = .5;
   let blocked = false;
   // As the page has it, but following the lab's own choice of set.
-  let scene: Scene = NO_SCENE;
-  const load = sceneLoader((loaded) => { scene = loaded; });
-  $: markTheme(theme);
-  $: $season = { ...resolveSeason({ theme }), theme };
-  $: void load(theme);
+  $: $season = { ...resolveSeason({ theme }), day: pinOf(theme) };
   import type { Ledge } from '../lib/theme/floors';
   import HalloweenLayer from '../lib/theme/halloween/HalloweenLayer.svelte';
   import { away, pose, type Choice, type Spider, type World } from '../lib/theme/spiderwalk';
@@ -73,7 +68,9 @@
         <a href="#lab">{label}</a>
       {/each}
     </nav>
-    <svelte:component this={scene.Shelf} />
+    {#if $season.day}
+      {#await import('../lib/theme/year/scene') then { Shelf }}<Shelf />{/await}
+    {/if}
     <div class="rail-foot">
       <ViewerChip />
       <div class="feed"><span class="signal"></span><span>synthetic</span><small>no daemon connection</small></div>
@@ -128,8 +125,8 @@
 <HalloweenLayer {timeScale} prefer={prefer || undefined} bind:world bind:floors />
 {:else if theme === 'christmas' && manual}
 <YearLayer clock={() => elapsed} random={() => randomValue} lively={false} />
-{:else}
-<svelte:component this={scene.Layer} />
+{:else if $season.day}
+{#await import('../lib/theme/year/scene') then { Layer }}<Layer />{/await}
 {/if}
 {#if debug && theme === 'halloween'}
   <svg class="debug" width="100%" height="100%" aria-hidden="true">
