@@ -14,6 +14,12 @@ const SET = SETS.find((s) => s.theme === 'harvest')!;
 const crows = (page: Page) => page.locator('[data-harvest] [data-crow]');
 const count = (page: Page) => crows(page).count();
 const arm = (page: Page) => page.locator('.year-shelf .arm.left').evaluate((el) => (el instanceof HTMLElement ? Math.abs(parseFloat(el.style.rotate || '0')) : NaN));
+// Watched frame by frame: a flap is over in moments, and a busy machine
+// would look for it too seldom to see it.
+const flaps = (page: Page) => page.waitForFunction(() => {
+  const arm = document.querySelector<HTMLElement>('.year-shelf .arm.left');
+  return arm && Math.abs(parseFloat(arm.style.rotate || '0')) > 10;
+}, null, { polling: 'raf', timeout: 10_000 });
 
 // Every frame for `ms` or until `until` is met: what the crows cover, the
 // rail included (the nav, the sky, the shelf), which crows never fly over:
@@ -36,8 +42,9 @@ test('a stroke past the scarecrow flaps its arms and sends every crow off the pa
   await page.goto('/?theme=harvest');
   await expect.poll(() => count(page), { timeout: 20_000 }).toBeGreaterThanOrEqual(2);
   await page.waitForTimeout(600);
+  const flapping = flaps(page);
   await stir(page);
-  await expect.poll(() => arm(page)).toBeGreaterThan(10);
+  await flapping;
   const seen = await watch(page, 15_000, NONE_LEFT);
   expect(seen.done).toBe(true);
   expect(seen.seen).toContain('crow depart');
