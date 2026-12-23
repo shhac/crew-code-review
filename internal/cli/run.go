@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/shhac/crew-code-review/internal/config"
+	"github.com/shhac/crew-code-review/internal/pricing"
 	"github.com/shhac/crew-code-review/internal/scheduler"
 	"github.com/shhac/crew-code-review/internal/store"
 	"github.com/shhac/crew-code-review/internal/usage"
@@ -45,7 +46,7 @@ func registerRun(root *cobra.Command) {
 			warnf := func(notice, hint string) { output.WriteNotice(os.Stderr, notice, hint) }
 			reportConfigProblems(cfg, warnf)
 			usageFn := runUsageFn(ctx, cfg, ignoreFloor)
-			sched, err := buildScheduler(ctx, config.Read, s, logSinks{infof: stderrLogf, warnf: stderrWarnf}, warnf, usageFn, "")
+			sched, err := buildScheduler(ctx, config.Read, s, pricing.Open(config.PricingCacheDir()), logSinks{infof: stderrLogf, warnf: stderrWarnf}, warnf, usageFn, "")
 			if err != nil {
 				return err
 			}

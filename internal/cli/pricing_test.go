@@ -4,11 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"math"
+	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
+	"github.com/shhac/crew-code-review/internal/config"
 	"github.com/shhac/crew-code-review/internal/pricing"
 	"github.com/shhac/crew-code-review/internal/review"
 	"github.com/shhac/crew-code-review/internal/store"
@@ -128,6 +133,49 @@ func TestEstimatorPricesAListedModel(t *testing.T) {
 	unsplit := review.TokenUsage{Known: true, Input: 951000, Output: 200}
 	if _, ok := estimator(prices)("listed-model", unsplit); ok {
 		t.Error("a usage without a cache split must not be estimated")
+	}
+}
+
+// roundTripFunc answers every request in place of the network.
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// The daemon refreshes one price cache for as long as it runs, and reviews
+// have to be priced from that one: a cache of the scheduler's own would hold
+// boot-time rates for ever, and an estimate once recorded is never corrected.
+func TestSchedulerPricesFromTheRefreshedCache(t *testing.T) {
+	const refreshed = `{"listed-model":{"input_cost_per_token":4e-06,"output_cost_per_token":2e-05},` +
+		`"new-model":{"input_cost_per_token":1e-06,"output_cost_per_token":1e-05}}`
+	old := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = old })
+	http.DefaultTransport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusOK, Header: http.Header{}, Request: r,
+			Body: io.NopCloser(strings.NewReader(refreshed)),
+		}, nil
+	})
+
+	prices := seedPrices(t)
+	cfg := func() config.Config { return config.Config{GHUser: "reviewer-bot"} }
+	logs := logSinks{infof: func(string, ...any) {}, warnf: func(string, ...any) {}}
+	deps, err := schedulerDeps(context.Background(), cfg, nil, prices, logs, func(string, string) {}, nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	usage := review.TokenUsage{Known: true, Input: 1000, CacheKnown: true}
+	if got, ok := deps.Price("listed-model", usage); !ok || math.Abs(got-0.002) > 1e-12 {
+		t.Fatalf("before the refresh: %v (ok %v), want 0.002", got, ok)
+	}
+
+	if _, err := prices.Refresh(context.Background(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := deps.Price("listed-model", usage); !ok || math.Abs(got-0.004) > 1e-12 {
+		t.Errorf("after the refresh: %v (ok %v), want the new rate's 0.004", got, ok)
+	}
+	if got, ok := deps.Price("new-model", usage); !ok || math.Abs(got-0.001) > 1e-12 {
+		t.Errorf("a model the refresh added: %v (ok %v), want 0.001", got, ok)
 	}
 }
 

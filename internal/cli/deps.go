@@ -297,7 +297,16 @@ func resolveGHUser(ctx context.Context, cfg config.Config, warnf func(notice, hi
 	return u
 }
 
-// buildScheduler wires the discoverer and resolved gh user around an
+// buildScheduler is the scheduler both `run` and the daemon use.
+func buildScheduler(ctx context.Context, cfgFn func() config.Config, s store.Store, prices *pricing.Cache, logs logSinks, warnf func(notice, hint string), usageFn scheduler.UsageFn, statusPath string) (*scheduler.Scheduler, error) {
+	deps, err := schedulerDeps(ctx, cfgFn, s, prices, logs, warnf, usageFn, statusPath)
+	if err != nil {
+		return nil, err
+	}
+	return scheduler.New(deps), nil
+}
+
+// schedulerDeps wires the discoverer and resolved gh user around an
 // already-open store. Config flows through the getter so cadence, dials, and
 // codex settings reload live (the engine itself is rebuilt per review); the
 // engine name is validated up front so a typo still fails at boot. logf is
@@ -309,25 +318,25 @@ func resolveGHUser(ctx context.Context, cfg config.Config, warnf func(notice, hi
 // `run --ignore-usage-floor` asks for. statusPath is where each sweep records
 // its per-repo outcome; only the daemon passes one, so a one-shot run beside
 // it cannot overwrite the daemon's record.
-func buildScheduler(ctx context.Context, cfgFn func() config.Config, s store.Store, logs logSinks, warnf func(notice, hint string), usageFn scheduler.UsageFn, statusPath string) (*scheduler.Scheduler, error) {
+//
+// prices comes from the caller because a Cache only reads the disk when it is
+// opened: the daemon has to hand over the one it keeps refreshing, or reviews
+// are priced at boot-time rates for as long as it runs. Nothing here fetches
+// it, so recording an outcome never waits on the network, and an empty cache
+// simply records no estimate.
+func schedulerDeps(ctx context.Context, cfgFn func() config.Config, s store.Store, prices *pricing.Cache, logs logSinks, warnf func(notice, hint string), usageFn scheduler.UsageFn, statusPath string) (scheduler.Deps, error) {
 	cfg := cfgFn()
 	// Every engine a group or override can route to, not just the configured
 	// one: an engine is now chosen per candidate, so a typo in a rarely-used
 	// group must fail at boot rather than at 3am on the one PR that hits it.
 	for _, engine := range cfg.ReachableEngines() {
 		if _, err := review.NewEngine(cfg.Review.WithPolicy(config.Policy{Engine: engine})); err != nil {
-			return nil, err
+			return scheduler.Deps{}, err
 		}
 	}
 	ghUser := resolveGHUser(ctx, cfg, warnf)
 	disc := discover.New(cfgFn, s, logs.infof).WithWarnf(logs.warnf).WithSelfLogin(ghUser).WithStatusPath(statusPath)
-
-	// Pricing is read from the cache dir, never fetched here: `run`
-	// and the daemon both value reviews from whatever the last refresh left on
-	// disk, and neither waits on the network to record an outcome. An empty
-	// cache simply records no estimate.
-	prices := pricing.Open(config.PricingCacheDir())
-	return scheduler.New(scheduler.Deps{
+	return scheduler.Deps{
 		Store:   s,
 		Config:  cfgFn,
 		Sweeper: disc,
@@ -335,5 +344,5 @@ func buildScheduler(ctx context.Context, cfgFn func() config.Config, s store.Sto
 		Logf:    logs.infof,
 		Usage:   usageFn,
 		Price:   estimator(prices),
-	}), nil
+	}, nil
 }

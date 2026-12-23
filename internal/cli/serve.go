@@ -106,7 +106,8 @@ func runServe(ctx context.Context, opts serveOpts) error {
 	}
 
 	logBootDiagnostics(shutdown.Force, cfg, logf)
-	usageCache := startPolls(shutdown.Graceful, cfg, s, logf)
+	prices := pricing.Open(config.PricingCacheDir())
+	usageCache := startPolls(shutdown.Graceful, cfg, s, prices, logf)
 
 	themeSeed, err := config.ThemeSeed(config.ThemeSeedPath())
 	if err != nil {
@@ -135,7 +136,7 @@ func runServe(ctx context.Context, opts serveOpts) error {
 	}
 	// The cache was already keyed by engine so the dashboard could show both;
 	// the floor now reads it the same way, because either engine can run.
-	schedDone, err := startScheduler(ctx, running, config.Read, s, sinks, usageCache.Get, shutdown.Stop)
+	schedDone, err := startScheduler(ctx, running, config.Read, s, prices, sinks, usageCache.Get, shutdown.Stop)
 	if err != nil {
 		return err
 	}
@@ -196,12 +197,11 @@ func logBootDiagnostics(ctx context.Context, cfg config.Config, logf scheduler.L
 // interval, read from disk so a boot never waits on it, and purely an
 // enrichment (only claude values its own runs; codex reports no cost at all,
 // so its spend has to be derived from the rates).
-func startPolls(ctx context.Context, cfg config.Config, s store.Store, logf scheduler.Logf) *usage.Cache {
+func startPolls(ctx context.Context, cfg config.Config, s store.Store, prices *pricing.Cache, logf scheduler.Logf) *usage.Cache {
 	usageCache := usage.NewCache()
 	for _, src := range usageSources(cfg) {
 		go usageCache.Poll(ctx, cfg.UsagePollInterval(), src)
 	}
-	prices := pricing.Open(config.PricingCacheDir())
 	go prices.Poll(ctx, logf, func() {
 		backfillEstimates(ctx, prices, s, logf)
 	})
@@ -260,7 +260,7 @@ func startDashboard(addr string, dash *dashboard.Server, logf scheduler.Logf, st
 	return srv, nil
 }
 
-func startScheduler(ctx context.Context, running dashboard.Running, cfg func() config.Config, s store.Store, sinks logSinks, usageFn scheduler.UsageFn, stop scheduler.Stop) (<-chan struct{}, error) {
+func startScheduler(ctx context.Context, running dashboard.Running, cfg func() config.Config, s store.Store, prices *pricing.Cache, sinks logSinks, usageFn scheduler.UsageFn, stop scheduler.Stop) (<-chan struct{}, error) {
 	if !running.Discovery && !running.Review {
 		sinks.infof("scheduler: both loops disabled (config discovery.enabled/schedule.enabled, or --no-schedule/--no-discovery/--no-reviews)")
 		return nil, nil
@@ -268,7 +268,7 @@ func startScheduler(ctx context.Context, running dashboard.Running, cfg func() c
 	// Warnings fold into the daemon log so they reach stderr AND the
 	// dashboard's log ring, unlike run's structured-notice route.
 	warnf := func(notice, hint string) { sinks.warnf("%s (%s)", notice, hint) }
-	sched, err := buildScheduler(ctx, cfg, s, sinks, warnf, usageFn, config.DiscoveryStatusPath())
+	sched, err := buildScheduler(ctx, cfg, s, prices, sinks, warnf, usageFn, config.DiscoveryStatusPath())
 	if err != nil {
 		return nil, err
 	}
