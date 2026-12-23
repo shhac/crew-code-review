@@ -172,15 +172,16 @@ const KNOWN: readonly Known[] = [];
 export const knownAt = (theme: string, width: Width, what: Known['what']) => KNOWN.filter((k) => k.theme === theme && k.width === width && k.what === what);
 
 // A repeatable Math.random, so where the animals are placed, and so any
-// failure, is the same every run.
-export async function seedRandom(page: Page) {
-  await page.addInitScript(() => {
-    const state = { n: 7 };
+// failure, is the same every run. Another start places them elsewhere, from
+// the next load on.
+export async function seedRandom(page: Page, start = 7) {
+  await page.addInitScript((n) => {
+    const state = { n };
     Math.random = () => {
       state.n = (state.n * 1664525 + 1013904223) % 4294967296;
       return state.n / 4294967296;
     };
-  });
+  }, start);
 }
 // The pages every width keeps room on for the set's fewest animals.
 export const ROOMY = ['/', '/history', '/metrics'];

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { seedRandom } from './seasonal';
+import { arrived, seedRandom } from './seasonal';
 
 // The village fete: a cake stall on the rail's shelf, two wasps circling the
 // cake in the rail's air, and bunting in the gaps between ledges. What every
@@ -126,9 +126,23 @@ test('a cursor darting at a wasp chases it off past the window\'s edge, keeping 
   }
 });
 
-test('in the shortest window with a rail of its own the wasps still keep to the air there is', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 645 });
+// How short a window still has room for the stall is up to how tall the font
+// sets the rail's links: Linux's DejaVu Sans needs a taller one than macOS's.
+async function shortestWithStall(page: Page, height: number): Promise<number> {
+  await page.setViewportSize({ width: 1440, height: height - 10 });
+  await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+  return (await wasps(page).count()) ? shortestWithStall(page, height - 10) : height;
+}
+
+test('in the shortest window with a stall the wasps still keep to the air there is', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?theme=fete');
+  await arrived(page);
+  await expect(wasps(page)).toHaveCount(2);
+  const height = await shortestWithStall(page, 900);
+  expect(height).toBeLessThan(750);
+  await page.setViewportSize({ width: 1440, height });
+  await page.reload();
   await expect(wasps(page)).toHaveCount(2);
   await page.waitForTimeout(600);
   expect(strays(await watchWasps(page, 60))).toEqual([]);
