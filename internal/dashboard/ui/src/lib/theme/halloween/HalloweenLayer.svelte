@@ -6,20 +6,20 @@
   // off the page's controls, so nothing here can stand between a person and
   // a button or what it says.
   import { onMount } from 'svelte';
-  import { observePointer } from "../pointer";
-  import { sceneLoop } from "../lifecycle";
-  import { observeLayout, type About } from '../layout';
+  import { ledgeScene, type About } from '../layout';
+  import type { Cursor } from '../pointer';
   import { candleSpots, type CandleSpot } from '../candles';
-  import { meets, type Box } from '../box';
-  import { measureControls, measureFloors, type Ledge } from '../floors';
+  import type { Box } from '../box';
+  import { measureControls, type Ledge } from '../floors';
   import { advance, away, BOTTOM_WEB, pose, WEB, type Choice, type Frame, type Pose, type World } from '../spiderwalk';
-  import { movingPointer, pointerMoved, stepped, strandPath, strands, type Strand } from '../strands';
+  import { movingPointer, stepped, strandPath, strands, type Strand } from '../strands';
   import squatStub from './candle-stub-0.webp';
   import tallStub from './candle-stub-1.webp';
   import meltedStub from './candle-stub-2.webp';
   import Flame from './Flame.svelte';
   import Spider from './Spider.svelte';
   import Web from './Web.svelte';
+  import { hangWebs } from './webs';
 
   // How much of the silk is spun and how many candles are lit (0 to 1), and
   // whether the spiders are out.
@@ -43,8 +43,6 @@
     { scale: 0.7, pose: null, walked: 0 },
   ];
 
-  const residentReach = (width: number): Box => ({ left: width - 50, right: width - 2, top: 0, bottom: 118 });
-
   // Each stub's size on the page and its wick tip as a fraction across its
   // art: measured, so new art needs measuring too. The wick is the top edge.
   const STUBS = [
@@ -56,84 +54,45 @@
   let controls: Box[] = [];
   let candles: CandleSpot[] = [];
   let silk: Strand[] = [];
-  // The webs hang behind the page's controls, so no strand crosses a label:
-  // they are drawn everywhere but there. The resident stays in while there is
-  // a control where it hangs.
-  let behind = 'none';
-  let residentOut = true;
-  let dirty = true;
-  let measuredAt = -Infinity;
+  let webs = { behind: 'none', residentOut: true };
 
   // The corner webs are drawn only where CSS shows them; the spiders must
   // agree about where home is.
   const frameNow = (): Frame => ({ width: innerWidth, height: innerHeight, bottomWeb: innerWidth > 760 });
 
-  // Listened to on the window, passively, since this layer never takes
-  // pointer events itself.
-  const pointer = { x: 0, y: 0, at: -Infinity };
-  const moved = (e: PointerEvent) => Object.assign(pointer, pointerMoved(e, performance.now()));
-
-  function measure() {
-    floors = measureFloors();
-    controls = measureControls();
-    placeCorners();
-    candles = candleSpots(floors, STUBS.length, innerHeight).filter((_, i) => (i + 0.5) / 5 < amount);
-    dirty = false;
-    measuredAt = performance.now();
-    return floors;
-  }
-
-  // The corners' own squares, a little over for the sway, and the furthest the
-  // resident reaches as it bobs and swings.
-  function placeCorners() {
-    const { width, height, bottomWeb } = frameNow();
-    const corner = (size: number, top: number): Box => ({ left: width - size - 8, right: width, top, bottom: top + size + 8 });
-    const webs = [corner(WEB, 0), ...(bottomWeb ? [corner(BOTTOM_WEB, height - BOTTOM_WEB - 8)] : [])];
-    const under = controls.filter((c) => webs.some((w) => meets(w, c)));
-    const holes = under.map((c) => `M${c.left} ${c.top}H${c.right}V${c.bottom}H${c.left}Z`).join('');
-    behind = holes ? `path(evenodd, "M0 0H${width}V${height}H0Z${holes}")` : 'none';
-    residentOut = !controls.some((c) => meets(c, residentReach(width)));
-  }
-
-  function advanceAll(dt: number) {
-    // Animation keeps its full frame rate; layout reads happen when the page
-    // changes. The occasional refresh also catches CSS-only layout changes.
-    const here = dirty || performance.now() - measuredAt >= 250 ? measure() : floors;
+  function advanceAll(seconds: number, cursor: Cursor | null) {
     const frame = frameNow();
-    world = advance(world, { floors: here, frame, dt: dt * timeScale, rand: Math.random, prefer, controls, pointer: movingPointer(pointer, performance.now()) });
+    world = advance(world, { floors, frame, dt: seconds * timeScale, rand: Math.random, prefer, controls, pointer: movingPointer(cursor, performance.now()) });
     crawlers = crawlers.map((c, i) => {
-      const next = pose(world.spiders[i], here, frame);
+      const next = pose(world.spiders[i], floors, frame);
       return { ...c, pose: next, walked: c.walked + stepped(c.pose, next) / c.scale };
     });
-    silk = strands(world.lines, crawlers.map((c) => c.pose), here, performance.now() / 1000);
+    silk = strands(world.lines, crawlers.map((c) => c.pose), floors, performance.now() / 1000);
   }
 
-  onMount(() => {
-    let last = performance.now();
-    const loop = sceneLoop((now, reduced) => {
-      if (reduced) {
-        crawlers = crawlers.map((c) => ({ ...c, pose: null }));
-        silk = [];
-        measure();
-      } else if (!animals) { if (dirty) measure(); }
-      else advanceAll(Math.min(0.1, (now - last) / 1000));
-      last = now;
-    }, () => { dirty = true; pointer.at = -Infinity; last = performance.now(); });
-    const changed = () => { dirty = true; pointer.at = -Infinity; loop.invalidate(); };
-    const stopObserving = observeLayout(changed);
-    const stopPointer = observePointer(moved, () => { pointer.at = -Infinity; });
-    const timer = window.setInterval(() => { if (matchMedia("(prefers-reduced-motion: reduce)").matches) changed(); }, 1000);
-    return () => { loop.stop(); stopPointer(); stopObserving(); clearInterval(timer); };
-  });
+  onMount(() => ledgeScene({
+    motion() {
+      crawlers = crawlers.map((c) => ({ ...c, pose: null }));
+      silk = [];
+    },
+    measured(page) {
+      floors = page.floors;
+      controls = measureControls();
+      webs = hangWebs(frameNow(), controls);
+      candles = candleSpots(floors, STUBS.length, innerHeight).filter((_, i) => (i + 0.5) / 5 < amount);
+    },
+    frame(_, step) { if (step && animals) advanceAll(step.dt / 1000, step.cursor); },
+    stroke() {},
+  }));
 </script>
 
 <div class="theme-layer seasonal-overlay" aria-hidden="true" data-halloween style="--spun: {0.4 + 0.6 * amount}; --silk: {amount}">
-  <div class="webs" style:clip-path={behind}>
+  <div class="webs" style:clip-path={webs.behind}>
     <div class="web top-right"><div class="sway"><Web size={WEB} /></div></div>
     <div class="web bottom-right"><div class="sway"><Web size={BOTTOM_WEB} /></div></div>
   </div>
 
-  {#if animals}<div class="resident" class:in={!residentOut}>
+  {#if animals}<div class="resident" class:in={!webs.residentOut}>
     <span class="thread"></span>
     <div class="sprite hanging"><Spider hanging /></div>
   </div>{/if}
