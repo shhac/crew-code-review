@@ -603,3 +603,19 @@ func TestReadEndpointsRefuseWriteMethods(t *testing.T) {
 		t.Errorf("GET /api/healthz = %d, want 200", w.Code)
 	}
 }
+
+// The endpoints that take a body and nothing but POST refuse the rest before
+// reading it, and say which method they want.
+func TestPostOnlyEndpointsRefuseOtherMethods(t *testing.T) {
+	h := testServer(withStore(&fakeStore{})).Handler()
+	for _, path := range []string{
+		"/api/queue/preflight", "/api/queue/promote", "/api/queue/reorder", "/api/steering", "/api/score/simulate",
+	} {
+		for _, method := range []string{http.MethodGet, http.MethodPut, http.MethodDelete} {
+			code, resp := serveHandlerJSON[map[string]string](t, h, method, path, "{}")
+			if code != http.StatusMethodNotAllowed || resp["error"] != "POST only" {
+				t.Errorf("%s %s = %d %q, want 405 POST only", method, path, code, resp["error"])
+			}
+		}
+	}
+}

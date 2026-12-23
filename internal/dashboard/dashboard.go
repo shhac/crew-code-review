@@ -361,9 +361,9 @@ func refuseMethod(w http.ResponseWriter) {
 // for a body it cannot use; it runs before the timeout starts, as the handlers
 // always did.
 //
-// The method check stays with each handler, because the write endpoints do not
-// share one: /api/queue sends two methods to two writers, and the steering
-// hold takes POST or DELETE on one.
+// The method check is not here, because the write endpoints do not share one:
+// most only take POST and go through servePost, but /api/queue sends two
+// methods to two writers, and the steering hold takes POST or DELETE on one.
 func serveWrite[Req, Resp any](s *Server, w http.ResponseWriter, r *http.Request, timeout time.Duration,
 	decode func(http.ResponseWriter, *http.Request) (Req, error),
 	act func(context.Context, Req) (Resp, error),
@@ -374,6 +374,19 @@ func serveWrite[Req, Resp any](s *Server, w http.ResponseWriter, r *http.Request
 		return
 	}
 	respond(s, w, r, timeout, func(ctx context.Context) (Resp, error) { return act(ctx, req) })
+}
+
+// servePost is serveWrite for an endpoint that takes nothing but POST, which is
+// checked here for the same reason serveGet checks its own.
+func servePost[Req, Resp any](s *Server, w http.ResponseWriter, r *http.Request, timeout time.Duration,
+	decode func(http.ResponseWriter, *http.Request) (Req, error),
+	act func(context.Context, Req) (Resp, error),
+) {
+	if r.Method != http.MethodPost {
+		httpError(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	serveWrite(s, w, r, timeout, decode, act)
 }
 
 // respond is the tail both frames share: the deadline, the error envelope, and

@@ -108,11 +108,7 @@ type scoreSimFragment struct {
 // document, which does not belong in a query string, and the reply is a few
 // thousand numbers. Nothing here touches the store or the config on disk.
 func (s *Server) handleScoreSimulate(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		httpError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-	serveWrite(s, w, r, 10*time.Second, decodeScoreSim, func(_ context.Context, req scoreSimReq) (scoreSimResp, error) {
+	servePost(s, w, r, 10*time.Second, decodeScoreSim, func(_ context.Context, req scoreSimReq) (scoreSimResp, error) {
 		cfg := config.Config{Scoring: req.Scoring}
 		// Reported rather than swallowed. ResolveScoring falls back to the
 		// shipped defaults for an invalid ruleset, which is right at review time

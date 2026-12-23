@@ -131,11 +131,7 @@ func steeringRefusal(v viewer, author, msg string, claimed bool) *apiErr {
 // handleSteering sets or clears the steering for one PR. POST with a message
 // sets it; POST with an empty message clears it.
 func (s *Server) handleSteering(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		httpError(w, http.StatusMethodNotAllowed, "POST only")
-		return
-	}
-	serveWrite(s, w, r, 10*time.Second, parseSteeringReq, func(ctx context.Context, req steeringReq) (steeringResp, error) {
+	servePost(s, w, r, 10*time.Second, parseSteeringReq, func(ctx context.Context, req steeringReq) (steeringResp, error) {
 		_, v, bad := s.steerableRow(ctx, r, req.Repo, req.Number, req.Message)
 		if bad != nil {
 			return steeringResp{}, bad

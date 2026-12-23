@@ -70,7 +70,7 @@ internal/
 ├── doctor/                     # preflight: gh/duckdb/engine binary, auth (account.Inspect), and config sanity
 ├── logbuf/                     # in-memory ring for the daemon's own log tail
 └── dashboard/                  # embedded web UI + JSON API over the store
-    ├── dashboard.go            # server core: serveGet/serveWrite frames, apiErr, fail
+    ├── dashboard.go            # server core: serveGet/serveWrite/servePost frames, apiErr, fail
     ├── queue.go                # queue write surface (add/reorder/remove) + statuses
     ├── identity.go             # who is viewing (tailnet login → roster) + /api/viewer
     ├── ghlogin.go              # the account gh acts as, remembered once it answers

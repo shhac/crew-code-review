@@ -53,11 +53,7 @@ func (s *Server) removeFromQueue(w http.ResponseWriter, r *http.Request) {
 // Advisory only: the add re-resolves and re-checks. A caller cannot gain
 // anything by lying to this endpoint, because nothing here is remembered.
 func (s *Server) handleQueuePreflight(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		httpError(w, http.StatusMethodNotAllowed, "POST only")
-		return
-	}
-	serveWrite(s, w, r, 30*time.Second, s.decodeWatchedPR, func(ctx context.Context, pr watchedPR) (queuePreflightResp, error) {
+	servePost(s, w, r, 30*time.Second, s.decodeWatchedPR, func(ctx context.Context, pr watchedPR) (queuePreflightResp, error) {
 		c, err := s.fetchManual(ctx, pr.Ref)
 		if err != nil {
 			return queuePreflightResp{}, err
@@ -232,11 +228,7 @@ func decodePRRef(w http.ResponseWriter, r *http.Request) (prref.Ref, error) {
 // `queue promote`. Deliberately distinct from reorder: a drag changes only
 // positions and never lifts a hold.
 func (s *Server) handleQueuePromote(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		httpError(w, http.StatusMethodNotAllowed, "POST only")
-		return
-	}
-	serveWrite(s, w, r, 10*time.Second, decodePRRef, func(ctx context.Context, req prref.Ref) (queuePromoteResp, error) {
+	servePost(s, w, r, 10*time.Second, decodePRRef, func(ctx context.Context, req prref.Ref) (queuePromoteResp, error) {
 		if err := s.store.Promote(ctx, req.Repo, req.Number); err != nil {
 			return queuePromoteResp{}, err
 		}
@@ -263,11 +255,7 @@ func decodeReorder(w http.ResponseWriter, r *http.Request) (reorderReq, error) {
 // Rows under a live review claim are pinned: they cannot be reordered, and
 // the request must not mention them.
 func (s *Server) handleQueueReorder(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		httpError(w, http.StatusMethodNotAllowed, "POST only")
-		return
-	}
-	serveWrite(s, w, r, 30*time.Second, decodeReorder, func(ctx context.Context, req reorderReq) (queueReorderResp, error) {
+	servePost(s, w, r, 30*time.Second, decodeReorder, func(ctx context.Context, req reorderReq) (queueReorderResp, error) {
 		queue, err := s.store.ListQueue(ctx, "")
 		if err != nil {
 			return queueReorderResp{}, err
