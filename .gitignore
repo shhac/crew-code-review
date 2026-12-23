@@ -7,6 +7,7 @@ dist
 node_modules
 release
 /crew-code-review
+/agent-code-review
 
 # local
 .cache
