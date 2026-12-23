@@ -1,100 +1,41 @@
-import { describe, expect, it, vi } from 'vitest';
-import { momentsOf } from '../../../../lab/critters/critter';
-import { CRITTERS } from '../../../../lab/critters/registry';
+import { describe, expect, it } from 'vitest';
 import type { Point } from '../../pointer';
-import * as bird from '../bird';
-import * as gait from '../gait';
+import { INTERTARSAL_HINGE, type HungBirdLeg } from '../bird';
 import { jointBeside } from '../limb';
 import { applied, translate } from './affine';
+import { restingPaw } from './hinge';
 import { planDiff } from './plan';
 import { ownedFrames, ownedPoints, solveLimb, standing } from './limbs';
-import type { LimbSpec, Skeleton } from './types';
-
-// Every call the animals make to today's solvers, with what they answered,
-// so each constraint can be held to the same answer for the same question.
-vi.mock('../gait', async (original) => {
-  const real = await original<typeof import('../gait')>();
-  return { ...real, legsTo: vi.fn(real.legsTo) };
-});
-vi.mock('../bird', async (original) => {
-  const real = await original<typeof import('../bird')>();
-  return { ...real, birdLegsTo: vi.fn(real.birdLegsTo), airLegsTo: vi.fn(real.airLegsTo), plantedLegs: vi.fn(real.plantedLegs) };
-});
+import type { HingedLeg, LimbSpec, Skeleton } from './types';
 
 const OWNED = { root: 'J0', middle: 'J1', lower: 'J2', end: 'J3' } as const;
-// A rig's leg as a limb of the skeleton: what the skeleton owns taken out.
-function limbOf<L extends gait.QuadLeg>({ hip, far, fore, ...leg }: L): Omit<L, 'hip' | 'far' | 'fore'> & { side: 'near' | 'far'; pair: number } {
-  return { ...leg, side: far ? 'far' : 'near', pair: fore ? 0 : 1 };
-}
-const quad = (spec: gait.QuadLeg, ground = 0): LimbSpec => {
-  const { side, pair, ...leg } = limbOf(spec);
-  return { id: 'leg', pair, side, joints: OWNED, ground, solve: 'quad', leg };
-};
-const birdLimb = (spec: bird.BirdLeg, ground = 0): LimbSpec => {
-  const { side, pair, ...leg } = limbOf(spec);
-  return { id: 'leg', pair, side, joints: OWNED, ground, solve: 'bird', leg };
-};
+const hinged = (leg: HingedLeg, ground = 0): LimbSpec => ({ id: 'leg', pair: 1, side: 'near', joints: OWNED, ground, solve: 'hinged', leg });
+const birdLimb = (leg: HungBirdLeg): LimbSpec => ({ id: 'leg', pair: 1, side: 'near', joints: OWNED, ground: 0, solve: 'bird', leg });
+const FREE = { min: -120, max: 120 };
 const nowhere = (): Point => {
   throw new Error('no handle here');
 };
 
-const mocks = () => ({ legs: vi.mocked(gait.legsTo).mock, birds: vi.mocked(bird.birdLegsTo).mock, air: vi.mocked(bird.airLegsTo).mock, planted: vi.mocked(bird.plantedLegs).mock });
-
 describe('a limb\'s constraint', () => {
-  it('poses every leg of every animal as legsTo, birdLegsTo, airLegsTo and plantedLegs do, over the moments the lab shows', () => {
-    // Every moment the lab shows each animal in, moving and held still; and
-    // a bird's leg on no hinges walked through a stride and stood, as the
-    // birds were drawn before theirs were hinged.
-    CRITTERS.forEach((critter) => critter.kind === 'rig' && momentsOf(critter).forEach((at) => [false, true].forEach((still) => critter.pose(at, { gaze: 0, still }))));
-    const leg: bird.BirdLeg = {
-      hip: { x: 16.8, y: 12 }, reach: 1.1, far: false, fore: false, thigh: 1.7, shin: 1.42, bend: 1, art: { bone: '', boneFur: '', knee: true, inBody: true, foot: { src: '', fur: '', width: 4.08, height: 1.92, heel: { x: 0.82, y: 0.57 } } }, width: 0.75,
-      walksOn: { kind: 'toes', length: 2.68, lean: 14, fold: -40 }, toes: { x: 3.26, y: 1.35 }, peel: 22,
-    };
-    const walk = bird.birdWalk(4.4, 1.4);
-    Array.from({ length: 200 }, (_, k) => k * 0.05).forEach((walked) => {
-      const { feet, steps } = gait.stepping([leg], walked, 16.65, walk);
-      bird.birdLegsTo([leg], [leg.hip], feet([leg.hip]), steps, 17.2);
-      bird.plantedLegs([leg], [{ x: leg.hip.x, y: leg.hip.y + walked / 10 }], 16.65);
-    });
-    const { legs, birds, air, planted } = mocks();
-    const checked = { legs: 0, birds: 0, air: 0, planted: 0 };
-    legs.calls.forEach(([specs, hips, feet, steps = []], n) => specs.forEach((s, i) => {
-      expect(solveLimb(quad(s), hips[i], { kind: 'plant', at: feet[i], step: steps[i] }, nowhere)).toEqual(legs.results[n].value[i]);
-      checked.legs += 1;
-    }));
-    birds.calls.forEach(([specs, hips, feet, steps = [], ground], n) => specs.forEach((s, i) => {
-      expect(solveLimb(birdLimb(s), hips[i], { kind: 'plant', at: feet[i], step: steps[i], ground }, nowhere)).toEqual(birds.results[n].value[i]);
-      checked.birds += 1;
-    }));
-    air.calls.forEach(([specs, hips, reach, legsAt], n) => specs.forEach((s, i) => {
-      expect(solveLimb(birdLimb(s), hips[i], { kind: 'air', reach, legs: legsAt }, nowhere)).toEqual(air.results[n].value[i]);
-      checked.air += 1;
-    }));
-    // Standing, a bird's feet are where its constraint stands them at rest.
-    planted.calls.forEach(([specs, hips, feet], n) => specs.forEach((s, i) => {
-      expect(standing(birdLimb(s, feet), hips[i])).toEqual(planted.results[n].value[i]);
-      checked.planted += 1;
-    }));
-    expect(checked.legs).toBeGreaterThan(1000);
-    expect(Math.min(checked.birds, checked.air, checked.planted)).toBeGreaterThan(100);
-  }, 60000);
-
-  it('reaches for a point carried on an authored joint as if planting on it', () => {
-    const spec: gait.QuadLeg = { hip: { x: 0, y: 0 }, reach: 0, thigh: 2, shin: 2, bend: -1, fore: true, far: false, walksOn: { kind: 'toes', length: 1, lean: 20, fold: 60 } };
-    const muzzle = { x: 3, y: 1 };
-    const target = { x: muzzle.x + 0.5, y: muzzle.y - 0.2 };
-    const reached = solveLimb(quad(spec), { x: 0, y: 0 }, { kind: 'reach', to: { on: 'skull', at: muzzle }, by: { x: 0.5, y: -0.2 }, step: { down: false, t: 0.4 } }, (h) => (typeof h === 'string' ? nowhere() : h.at));
-    expect(reached).toEqual(gait.legsTo([spec], [{ x: 0, y: 0 }], [target], [{ down: false, t: 0.4 }])[0]);
+  it('reaches for a point carried on an authored joint as if holding its foot there', () => {
+    const limb = hinged({ reach: 0, thigh: 2, shin: 2, side: 1, walksOn: { kind: 'toes', length: 1, lean: 20, fold: 60 }, paw: { rest: -20, limits: FREE } });
+    const root = { x: 0, y: 0 };
+    const step = { down: false, t: 0.4 };
+    const reached = solveLimb(limb, root, { kind: 'reach', to: { on: 'skull', at: { x: 3, y: 1 } }, by: { x: 0.5, y: -0.2 }, step }, (h) => (typeof h === 'string' ? nowhere() : h.at));
+    expect([reached.foot.x, reached.foot.y]).toEqual([expect.closeTo(3.5, 9), expect.closeTo(0.8, 9)]);
+    expect(reached).toEqual(solveLimb(limb, root, { kind: 'plant', at: { x: 3.5, y: 0.8 }, contact: 0, step }, nowhere));
   });
-});
 
-describe('a limb standing otherwise in one pose', () => {
-  it('poses the foot on what the goal says it stands on, as legsTo does with the leg so changed', () => {
-    const spec: gait.QuadLeg = { hip: { x: 0, y: 0 }, reach: 0, thigh: 2.5, shin: 2.8, bend: 1, fore: false, far: false, walksOn: { kind: 'toes', length: 2, lean: 30, fold: 40 } };
-    const [soles] = gait.onSoles([spec], 1);
-    const goal = { kind: 'plant', at: { x: 0.5, y: 5 }, step: { down: false, t: 0.3 }, walksOn: soles.walksOn } as const;
-    expect(solveLimb(quad(spec), { x: 0, y: 0 }, goal, nowhere)).toEqual(gait.legsTo([soles], [{ x: 0, y: 0 }], [goal.at], [goal.step])[0]);
-    expect(solveLimb(quad(spec), { x: 0, y: 0 }, goal, nowhere)).not.toEqual(solveLimb(quad(spec), { x: 0, y: 0 }, { ...goal, walksOn: undefined }, nowhere));
+  it('stands on what the goal says it stands on, in place of its own', () => {
+    const toes = { kind: 'toes', length: 2, lean: 30, fold: 40 } as const;
+    const flat = { ...toes, lean: 90 };
+    const leg = { reach: 0, thigh: 2.5, shin: 2.8, side: -1, paw: { rest: 0, limits: FREE } } as const;
+    const root = { x: 0, y: 0 };
+    const goal = { kind: 'plant', at: { x: 0.5, y: 5 } } as const;
+    const sat = solveLimb(hinged({ ...leg, walksOn: toes }), root, { ...goal, walksOn: flat }, nowhere);
+    expect(sat).toEqual(solveLimb(hinged({ ...leg, walksOn: flat }), root, goal, nowhere));
+    // Its hock down behind its toes.
+    expect([sat.ankle.x, sat.ankle.y]).toEqual([expect.closeTo(-1.5, 9), expect.closeTo(5, 9)]);
   });
 });
 
@@ -127,14 +68,17 @@ describe('an arm, and a limb posed by angles', () => {
 });
 
 describe('the joints a limb owns', () => {
-  const spec: gait.QuadLeg = { hip: { x: 4, y: 6 }, reach: 0.5, thigh: 3, shin: 3, bend: 1, fore: false, far: false, walksOn: { kind: 'toes', length: 1.5, lean: 15, fold: 70 } };
-  const limb: LimbSpec = { ...quad(spec, 13), joints: { ...OWNED, tip: 'J4' } };
+  const hip = { x: 4, y: 6 };
+  const bones = { reach: 0.5, thigh: 3, shin: 3, side: -1, walksOn: { kind: 'toes', length: 1.5, lean: 15, fold: 70 } } as const;
+  const limb: LimbSpec = { ...hinged({ ...bones, paw: { rest: restingPaw(bones, hip, 13), limits: FREE } }, 13), joints: { ...OWNED, tip: 'J4' } };
   const skeleton: Skeleton = { joints: [{ id: 'J4', parent: 'J3', derived: true, at: { x: 6.5, y: 13 }, role: { part: 'limb', pair: 1, side: 'near', index: 4 }, name: 'toe tip' }], bones: [], limbs: [limb] };
-  const rest = standing(limb, spec.hip);
+  const rest = standing(limb, hip);
 
   it('stand where the leg stands at rest, its foot down on the ground ahead of its root', () => {
     expect(rest.foot).toEqual({ x: 4.5, y: 13 });
-    expect(rest).toEqual(gait.legsTo([spec], [spec.hip], gait.restingFeet([spec], [spec.hip], 13))[0]);
+    const lean = (15 * Math.PI) / 180;
+    expect([rest.ankle.x, rest.ankle.y, rest.paw]).toEqual([expect.closeTo(4.5 - 1.5 * Math.sin(lean), 9), expect.closeTo(13 - 1.5 * Math.cos(lean), 9), 0]);
+    expect([Math.hypot(rest.knee.x - 4, rest.knee.y - 6), Math.hypot(rest.ankle.x - rest.knee.x, rest.ankle.y - rest.knee.y)]).toEqual([expect.closeTo(3, 9), expect.closeTo(3, 9)]);
   });
 
   it('turn with their bones from where they stand at rest, the foot and its toes with the paw', () => {
@@ -153,8 +97,8 @@ describe('the joints a limb owns', () => {
 });
 
 describe('a bird\'s legs carried in the air', () => {
-  const spec: bird.BirdLeg = {
-    hip: { x: 0, y: 0 }, reach: 0, thigh: 2, shin: 1.5, bend: 1, fore: false, far: false,
+  const spec: HungBirdLeg = {
+    reach: 0, thigh: 2, shin: 1.5, bend: 1, paw: INTERTARSAL_HINGE,
     walksOn: { kind: 'toes', length: 1.3, lean: 6, fold: 45 }, toes: { x: 2, y: 1 }, peel: 25,
     art: { bone: 'b', boneFur: 'b', knee: true, inBody: true, foot: { src: 'f', fur: 'f', width: 2, height: 1, heel: { x: 0.5, y: 0.5 } } }, width: 0.5, haunch: 1,
   };

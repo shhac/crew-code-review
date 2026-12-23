@@ -1,26 +1,20 @@
 // A limb's constraint: given where FK put its root and what it reaches
-// for, a solver for its kind poses it (gait.ts's legsTo, bird.ts's
-// birdLegsTo and airLegsTo, unchanged; hinge.ts's for a leg bent at
-// relative hinges; an arm's), and its answer places the joints the limb
+// for, a solver for its kind poses it (hinge.ts's for a leg bent at
+// relative hinges; bird.ts's, on the ground and in the air; hexapod.ts's
+// for a sprawled one; an arm's), and its answer places the joints the limb
 // owns. FK never places those. Each owned joint's frame turns with its
 // bone from where the limb stands at rest (its standing solve), the foot's
 // with the paw, so a part hung on one follows it.
 import { degrees } from '../../math';
 import type { Point } from '../../pointer';
 import { rotate as turnPoint } from '../../spidergait';
-import { airLegsTo, birdLegsTo, hingedBirdLimb, isHingedBird, type BirdLeg } from '../bird';
+import { airLimb, hingedBirdLimb } from '../bird';
 import { jointBeside } from '../limb';
-import { legsTo, type Limb, type QuadLeg } from '../gait';
+import type { Limb } from '../gait';
 import { sprawledLimb } from '../hexapod';
 import { product, rotate, translate, type Affine } from './affine';
 import { solveHinged } from './hinge';
 import type { Goal, Handle, LimbKind, LimbSpec, Skeleton } from './types';
-
-// The whole leg each solver takes, its hip the root where it is now (the
-// solvers pose from their `hip` argument; the spec's is read only to set
-// feet from, which the goal has done).
-const quadOf = (limb: Extract<LimbSpec, { solve: 'quad' }>, root: Point): QuadLeg => ({ ...limb.leg, hip: root, far: limb.side === 'far', fore: limb.pair === 0 });
-const birdOf = (limb: Extract<LimbSpec, { solve: 'bird' }>, root: Point): BirdLeg => ({ ...limb.leg, hip: root, far: limb.side === 'far', fore: limb.pair === 0 });
 
 const plus = (p: Point, by: Point = { x: 0, y: 0 }): Point => ({ x: p.x + by.x, y: p.y + by.y });
 
@@ -35,25 +29,16 @@ const target = (goal: Goal, handle: (h: Handle) => Point): Point => {
   throw new Error(`skeleton: a ${goal.kind} goal has no target`);
 };
 const SOLVERS: { [K in LimbKind]: Solver<K> } = {
-  quad: (limb, root, goal, handle) => {
-    if (goal.kind === 'plant' || goal.kind === 'reach') {
-      const quad = quadOf(limb, root);
-      return legsTo([goal.walksOn ? { ...quad, walksOn: goal.walksOn } : quad], [root], [target(goal, handle)], goal.step ? [goal.step] : [])[0];
-    }
-    throw new Error(`skeleton: ${limb.id} is not posed by a ${goal.kind} goal`);
-  },
   bird: (limb, root, goal, handle, turn) => {
     if (goal.kind === 'air') {
-      const air = airLegsTo([birdOf(limb, root)], [root], goal.reach, goal.legs)[0];
+      const air = airLimb(limb.leg, root, goal.reach, goal.legs);
       // Tucked up into the belly, they are held as the body holds them;
       // stretched back pushing off, or reaching to land, they are set
       // against the ground they push from or meet, by as far as they reach.
       return goal.carried ? turnedAbout(air, root, turn * (1 - Math.min(1, Math.abs(goal.reach)))) : air;
     }
     if (goal.kind === 'plant' || goal.kind === 'reach') {
-      const ground = goal.kind === 'plant' ? goal.ground : undefined;
-      if (isHingedBird(limb.leg)) return hingedBirdLimb(limb.leg, root, goal, () => target(goal, handle), ground);
-      return birdLegsTo([birdOf(limb, root)], [root], [target(goal, handle)], goal.step ? [goal.step] : [], ground)[0];
+      return hingedBirdLimb(limb.leg, root, goal, () => target(goal, handle), goal.kind === 'plant' ? goal.ground : undefined);
     }
     throw new Error(`skeleton: ${limb.id} is not posed by a ${goal.kind} goal`);
   },

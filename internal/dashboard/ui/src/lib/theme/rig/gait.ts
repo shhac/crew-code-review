@@ -1,7 +1,6 @@
-import { clamp, rad, smooth } from '../math';
+import { clamp, smooth } from '../math';
 import type { Point } from '../pointer';
-import { cycleLength, footOf, kneeToward, rotate, stepAt, type Leg, type LegSpec, type Step } from '../spidergait';
-import { jointBeside } from './limb';
+import { cycleLength, footOf, stepAt, type Leg, type LegSpec, type Step } from '../spidergait';
 
 export type { Step };
 
@@ -9,8 +8,8 @@ export type { Step };
 // by distance walked so a planted foot never slides, with each leg's joints
 // bending the way that animal's do and a gait setting how long feet stay
 // down. In the drawing's own coordinates: x right, y down, facing right. A
-// rig moves the hips with the body, picks where the feet go, then poses the
-// legs between them (legsTo).
+// rig moves the hips with the body and picks where the feet go; its
+// skeleton then poses the legs between them (skeleton/limbs.ts).
 //
 // An animal that walks on its toes (a fox) has a third bone in each leg:
 // from the toes up to the hock on a hind leg (the ankle; the joint that
@@ -26,10 +25,9 @@ export type { Step };
 export type Toes = { kind: 'toes'; length: number; lean: number; fold: number };
 // A sole walker's foot: where its toes press the ground, from the heel
 // (where the leg comes down), and how far (degrees) the heel peels up over
-// them as the foot pushes off; on a leg bent at hinges (skeleton/hinge.ts),
-// how far (degrees) the foot opens from the shank off the ground as its
-// step swings it (`fold`), streaming out behind a leg that has pushed off;
-// and on such a leg, where the ball of the foot (the joint at the toes'
+// them as the foot pushes off; how far (degrees) the foot opens from the
+// shank off the ground as its step swings it (`fold`), streaming out behind
+// a leg that has pushed off; and where the ball of the foot (the joint at the toes'
 // root) is from the heel, as the foot lies flat (`ball`): the foot is then
 // two bones, the long foot up to the ball and the toes on from it, and
 // pushing off, the heel peels up about the ball, the toes left flat.
@@ -42,11 +40,8 @@ export type QuadLeg = Omit<LegSpec, 'beat'> & {
   // Which way the middle joint points: a hind knee forward (1), a fore elbow
   // back (-1).
   bend: 1 | -1;
-  // A limb-relative hinge keeps the same side of the root-to-end line as
-  // the leg swings past horizontal. Older rigs choose by page x instead.
-  bendFrame?: 'limb';
   // Interior knee/elbow angles, in degrees; 180 is straight. These are a
-  // pose policy for a limb-relative hinge, not measured biological limits.
+  // pose policy, not measured biological limits.
   jointLimits?: { min: number; max: number };
   // The far side, drawn behind and a shade darker.
   far: boolean;
@@ -78,24 +73,28 @@ export type Gait = { stride: number; lift: number; stance: number; beats: readon
 // what its body's bob and nod keep time with.
 export const gaitPhase = (walked: number, gait: Gait) => walked / cycleLength(gait.stride, gait.stance);
 
+// All that where its foot goes needs of a leg: how far ahead of its hip it
+// stands.
+type Reaching = Pick<LegSpec, 'reach'>;
+
 // Where each foot is in its step, this far into the walk.
 export function stepsOf(walked: number, gait: Gait): Step[] {
   const phase = gaitPhase(walked, gait);
   return gait.beats.map((beat) => stepAt(phase, beat, gait.stance));
 }
 
-export const steppingFeet = (specs: readonly QuadLeg[], hips: readonly Point[], steps: readonly Step[], ground: number, gait: Gait): Point[] =>
+export const steppingFeet = (specs: readonly Reaching[], hips: readonly Point[], steps: readonly Step[], ground: number, gait: Gait): Point[] =>
   specs.map((s, i) => footOf(hips[i].x + s.reach, steps[i], ground, gait.stride, gait.lift));
 
 // Stepping this far into the walk: where the feet go from wherever the body
-// has moved the hips, and each foot's step, for legsTo to fold or roll it.
-export function stepping(specs: readonly QuadLeg[], walked: number, ground: number, gait: Gait) {
+// has moved the hips, and each foot's step, for its leg to fold or roll it.
+export function stepping(specs: readonly Reaching[], walked: number, ground: number, gait: Gait) {
   const steps = stepsOf(walked, gait);
   return { feet: (hips: readonly Point[]) => steppingFeet(specs, hips, steps, ground, gait), steps };
 }
 
 // Stood still: every foot down at its resting reach.
-export const restingFeet = (specs: readonly QuadLeg[], hips: readonly Point[], ground: number): Point[] =>
+export const restingFeet = (specs: readonly Reaching[], hips: readonly Point[], ground: number): Point[] =>
   specs.map((s, i) => ({ x: hips[i].x + s.reach, y: ground }));
 
 // How far a paw is folded through its swing (from stepsOf): the wrist or
@@ -119,71 +118,6 @@ export function roll(step?: Step): number {
 // How far a foot is off the ground in its step, for which way its bone up
 // from the toes folds: soon after it lifts, until just before it lands.
 export const liftedBy = (step?: Step) => (!step || step.down ? 0 : smooth(step.t / 0.2) * smooth((1 - step.t) / 0.15));
-
-// Where the bone up from the toes starts, folded `fold` degrees back from
-// standing: rotating it that way swings the paw back behind the joint.
-function ankleOf(toes: Toes, foot: Point, fold: number): Point {
-  const angle = rad(toes.lean - fold);
-  return { x: foot.x - toes.length * Math.sin(angle), y: foot.y - toes.length * Math.cos(angle) };
-}
-
-// A three-bone hinge with a chosen toe target. Keep the foot planted when
-// it is reachable: change the hock/wrist angle instead of stretching the
-// shin. Only an impossible target moves, to the nearest reachable point.
-function hingedToes(spec: QuadLeg, hip: Point, target: Point, on: Toes, fold: number, lifted: number): Limb {
-  const spanAt = (angle: number) => Math.sqrt(spec.thigh ** 2 + spec.shin ** 2 - 2 * spec.thigh * spec.shin * Math.cos(rad(angle)));
-  const upperMin = spec.jointLimits ? spanAt(spec.jointLimits.min) : Math.abs(spec.thigh - spec.shin) + 1e-3;
-  const upperMax = spec.jointLimits ? spanAt(spec.jointLimits.max) : spec.thigh + spec.shin - 1e-6;
-  const minimum = Math.max(0, upperMin - on.length, on.length - upperMax) + 1e-4;
-  const maximum = upperMax + on.length - 1e-4;
-  const dx = target.x - hip.x, dy = target.y - hip.y;
-  const distance = Math.hypot(dx, dy);
-  const reach = clamp(distance, minimum, maximum);
-  const direction = Math.atan2(dx, dy);
-  const foot = { x: hip.x + reach * Math.sin(direction), y: hip.y + reach * Math.cos(direction) };
-  const desired = rad(on.lean - fold);
-  const opening = (length: number) => Math.acos(clamp((reach * reach + on.length * on.length - length * length) / (2 * reach * on.length), -1, 1));
-  const delta = Math.atan2(Math.sin(desired - direction), Math.cos(desired - direction));
-  // Stay in one continuous fold sector. Choosing whichever circle
-  // intersection is nearest independently each frame can flip the hock
-  // across the hip, even with a stable knee solution. A planted foot's
-  // sector is behind its toes, a wrist's as a hock's, the bone sloping down
-  // and forward to them; a foreleg's elbow side would zigzag it forward at
-  // the wrist, which reads as two wrists. A forepaw off the ground, folding
-  // back as it swings or held up, folds to the elbow's side, so a foreleg
-  // moves from one sector to the other as it lifts (`lifted`), by its angle
-  // off that line, never the short way round.
-  const off = (side: number) => side * clamp(side * delta, opening(upperMin), opening(upperMax));
-  const angle = direction + off(1) + (off(spec.bend) - off(1)) * lifted;
-  const ankle = { x: foot.x - on.length * Math.sin(angle), y: foot.y - on.length * Math.cos(angle) };
-  return { hip, knee: jointBeside(hip, ankle, spec.thigh, spec.shin, spec.bend === 1 ? -1 : 1), ankle, foot, paw: fold };
-}
-
-// One leg posed from its hip to its foot. A sole walker's heel is turned up
-// about its toe tips, which stay planted, as the foot rolls; a toe walker's
-// bone up from the toes folds back as the paw swings.
-function limbOf(spec: QuadLeg, hip: Point, foot: Point, step?: Step): Limb {
-  const knee = (to: Point) => spec.bendFrame === 'limb'
-    ? jointBeside(hip, to, spec.thigh, spec.shin, spec.bend === 1 ? -1 : 1)
-    : kneeToward(hip, to, spec.thigh, spec.shin, spec.bend);
-  const on = spec.walksOn;
-  if (!on) return { hip, knee: knee(foot), ankle: foot, foot, paw: 0 };
-  if (on.kind === 'sole') {
-    const paw = on.peel * roll(step);
-    const heel = rotate(foot, { x: foot.x + on.toes.x, y: foot.y + on.toes.y }, paw);
-    return { hip, knee: knee(heel), ankle: heel, foot: heel, paw };
-  }
-  const fold = on.fold * flexion(step);
-  if (spec.bendFrame === 'limb') return hingedToes(spec, hip, foot, on, fold, liftedBy(step));
-  const ankle = ankleOf(on, foot, fold);
-  return { hip, knee: knee(ankle), ankle, foot, paw: fold };
-}
-
-// Each leg posed from its hip to its foot; `steps` (from stepsOf), when
-// stepping, fold the bones up from the toes as they swing, or roll a sole
-// walker's feet.
-export const legsTo = (specs: readonly QuadLeg[], hips: readonly Point[], feet: readonly Point[], steps: readonly Step[] = []): Limb[] =>
-  specs.map((s, i) => limbOf(s, hips[i], feet[i], steps[i]));
 
 // Hares and rabbits do not walk or trot: they bound. Their gaits are
 // asymmetrical (Hildebrand 1977), named by when each foot lands: a bound

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rigBounds } from './test-rig';
+import { NO_BONES, rigBounds } from './test-rig';
 import type { Layer, RigPose } from './rig';
 import { fanOf, shimmer, wingAt, wingBlur, type BlurWing, type WingBeat } from './wing-blur';
 
@@ -7,7 +7,7 @@ import { fanOf, shimmer, wingAt, wingBlur, type BlurWing, type WingBeat } from '
 const picture: Layer = { kind: 'image', name: 'wing', src: 'wing.webp', x: 2, y: 4, width: 8, height: 2 };
 const wing: BlurWing = { picture, hinge: { x: 10, y: 5 }, axis: 180, length: 8 };
 const beat: WingBeat = { front: -40, back: -160, ghost: 0.35, fan: 0.3, colour: '#f3e7cc' };
-const pose = (layers: Layer[]): RigPose => ({ width: 20, height: 20, anchor: { x: 10, y: 10 }, scale: 1, layers });
+const pose = (layers: Layer[]): RigPose => ({ width: 20, height: 20, anchor: { x: 10, y: 10 }, scale: 1, layers, skeleton: NO_BONES });
 const opacities = (layers: readonly Layer[]) => layers.map((l) => (l.kind === 'group' ? l.opacity : undefined));
 
 describe('wingBlur', () => {

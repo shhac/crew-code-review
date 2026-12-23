@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RigPose } from '../lib/theme/rig/rig';
+import { NO_BONES } from '../lib/theme/rig/test-rig';
 import { drawingsOf } from './critters/critter';
 import { fox } from './critters/fox';
 import { hedgehog } from './critters/hedgehog';
@@ -32,7 +33,7 @@ describe('drawingFor', () => {
 });
 
 describe('overlay', () => {
-  const pose: RigPose = { width: 40, height: 30, anchor: { x: 20, y: 28 }, scale: 1, layers: [] };
+  const pose: RigPose = { width: 40, height: 30, anchor: { x: 20, y: 28 }, scale: 1, layers: [], skeleton: NO_BONES };
 
   it('puts a drawing with a place there', () => {
     expect(overlay(pose, { src: 'a.webp', width: 10, height: 6, at: { x: 1, y: 2 } }).layers)

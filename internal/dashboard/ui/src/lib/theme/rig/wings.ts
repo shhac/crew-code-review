@@ -18,15 +18,6 @@ export function wingStroke(beat: number, top: number, arc: number): Stroke {
   return { angle: top - arc * down, squash: 1 - 0.45 * up, lift: 0.3 * Math.sin(4 * Math.PI * phase) };
 }
 
-// The wing's picture at this point of its stroke, about its root; `axis` is
-// its long axis as drawn, root to tip (degrees), across which it is
-// squashed: turned so its length lies level, squashed, and turned back.
-export function wingLayer(picture: Layer, root: Point, axis: number, stroke: Stroke): Layer {
-  const edgeOn: Layer = { kind: 'group', turn: turnAbout(-axis - 180, root), layers: [picture] };
-  const squashed: Layer = { kind: 'group', turn: turnAbout(axis + 180, root), scaleY: stroke.squash, layers: [edgeOn] };
-  return { kind: 'group', turn: turnAbout(stroke.angle, root, 0, stroke.lift), layers: [squashed] };
-}
-
 // A bird's wing (July's pigeons and hawk, August's gulls, September's
 // crows), in two pieces as a bird's is: the arm, from the shoulder to the
 // wrist (the humerus, and the forearm carrying the secondaries), and the
@@ -84,7 +75,7 @@ export const gliding = (shape: WingPose, now: number, sway = 0, period = 1600): 
   ({ ...shape, lift: shape.lift + sway * Math.sin((2 * Math.PI * now) / period) });
 
 // What the rest of the bird does in a flight pose: the body's `pitch`
-// (degrees, nose up), its legs (bird.ts's airLegsTo reach: -1 trailing, 0
+// (degrees, nose up), its legs (bird.ts's airLimb reach: -1 trailing, 0
 // tucked, 1 reaching forward), how far its tail is fanned (0 closed, 1
 // spread), and whether its feet are off the ground.
 export type FlightPose = { wings: WingPose; pitch: number; legs: number; tail: number; airborne: boolean };

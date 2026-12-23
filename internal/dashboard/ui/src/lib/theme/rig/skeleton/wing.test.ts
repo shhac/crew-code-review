@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Point } from '../../pointer';
 import { turnAbout, turned, type Frame, type Layer, type RigPose } from '../rig';
 import { FOLDED, foreshortening, wingFaces, type WingArt, type WingPose } from '../wings';
+import { NO_BONES } from '../test-rig';
 import { compose } from './compose';
 import { planDiff, planOf } from './plan';
 import type { Body } from './types';
@@ -69,7 +70,7 @@ const posed = (wing: WingPose, shown: boolean): RigPose => {
   return compose(BODY, () => ({ root: ROOT, joints: { ...a.joints, ...b.joints }, limbs: {}, show: { ...a.show, ...b.show }, z: {} }), 0);
 };
 const drawn = (wing: WingPose, shown: boolean): RigPose =>
-  ({ ...FRAME, layers: [{ kind: 'group', turn: ROOT, layers: [...birdWing(ART, viewed(wing, 'far'), FAR, true, shown), ...birdWing(ART, viewed(wing, 'near'), NEAR, false, shown)] }] });
+  ({ ...FRAME, skeleton: NO_BONES, layers: [{ kind: 'group', turn: ROOT, layers: [...birdWing(ART, viewed(wing, 'far'), FAR, true, shown), ...birdWing(ART, viewed(wing, 'near'), NEAR, false, shown)] }] });
 const POSES: WingPose[] = [
   { lift: 40, sweep: 20, fold: 30 }, { lift: -55, sweep: -10, fold: 120 }, { lift: 3, sweep: 50, fold: 150 }, { lift: -2, sweep: 0, fold: 0 },
   { lift: 60, sweep: 0, fold: 0 }, { lift: -30, sweep: 0, fold: 0 }, { lift: 90, sweep: 0, fold: 90 }, { lift: 90, sweep: 30, fold: 0 }, FOLDED,

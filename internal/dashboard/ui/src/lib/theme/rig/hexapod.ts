@@ -1,6 +1,7 @@
-import { mix, mixPoint, rad } from '../math';
+import { clamp, mix, mixPoint, rad } from '../math';
 import type { Point } from '../pointer';
-import { legsTo, restingFeet, stepping, type Gait, type Limb, type QuadLeg, type Step } from './gait';
+import { flexion, restingFeet, stepping, type Gait, type Limb, type Step, type Toes } from './gait';
+import { jointBeside } from './limb';
 import type { Layer } from './rig';
 import type { Goal } from './skeleton/types';
 
@@ -13,9 +14,7 @@ import type { Goal } from './skeleton/types';
 // strokes rather than leg art, which would blur away: crisp, any colour.
 //
 // The stepping is the spider's and the quadrupeds' (spidergait.ts through
-// gait.ts): driven by distance walked, so a planted foot never slides. A
-// leg is posed as a toe walker's is, the tarsus standing in for the bone up
-// from the toes, so its lean and its curl through a swing come for free.
+// gait.ts): driven by distance walked, so a planted foot never slides.
 
 type Pair = 'fore' | 'mid' | 'hind';
 export type InsectLeg = {
@@ -31,51 +30,60 @@ export type InsectLeg = {
   tarsus: number;
   // How far ahead of the hip (behind, negative) the claws stand.
   reach: number;
-  // Drawn flat in the view, which way the knee points: forward (1), as on a
-  // leg reaching forward, or back (-1), as on a hind leg reaching back.
-  // Insect knees ride high, on the side away from the body.
-  bend: 1 | -1;
-  // How far the tarsus lies from straight down at rest, degrees, its claws
-  // ahead of the joint above (positive) or behind it (negative), or for a
-  // sprawled leg out from the body in its own plane; and how far it curls
-  // back as the leg swings.
+  // How far the tarsus lies from straight down at rest, degrees, out from
+  // the body in the leg's own plane; and how far it curls back as the leg
+  // swings.
   lean: number;
   curl: number;
-  // How far out to the side its claws stand from its root: a leg sprawled
-  // as an insect's is (sprawledLimb). Without it, drawn flat in the view.
-  track?: number;
+  // How far out to the side its claws stand from its root, sprawled as an
+  // insect's leg is (sprawledLimb).
+  track: number;
 };
 
 // A leg sprawled out to the side, as an insect stands: its claws `track`
 // out from its root across the view as well as where they are seen. It is
-// solved in its own upright plane through its root and claws, as a toe
-// walker's is (the tarsus for the bone up from the toes, leaning out from
-// the body, curling as it swings), its knee riding high, then seen from the
-// side: along that plane foreshortened by how far the leg turns across the
-// view, so a foot near under its root shows a leg standing out toward the
-// viewer, never one folded up. Each bone keeps its length in depth.
+// solved in its own upright plane through its root and claws, the tarsus
+// leaning out from the body and curling as it swings, its knee riding high,
+// then seen from the side: along that plane foreshortened by how far the
+// leg turns across the view, so a foot near under its root shows a leg
+// standing out toward the viewer, never one folded up. Each bone keeps its
+// length in depth.
 export type SprawledLeg = { femur: number; tibia: number; tarsus: number; reach: number; track: number; lean: number; curl: number; knee: { min: number; max: number } };
 const ROOT = { x: 0, y: 0 };
 // In its plane the knee rides high, above the line from root to ankle.
-const KNEE_UP = 1;
+const KNEE_UP = -1;
 export function sprawledLimb(leg: SprawledLeg, root: Point, claws: Point, step?: Step, lean = leg.lean): Limb {
   const along = claws.x - root.x;
   const out = Math.hypot(along, leg.track);
-  const plane: QuadLeg = {
-    hip: ROOT, reach: out, thigh: leg.femur, shin: leg.tibia, fore: false, far: false, bend: KNEE_UP, bendFrame: 'limb', jointLimits: leg.knee,
-    walksOn: { kind: 'toes', length: leg.tarsus, lean: Math.abs(lean), fold: leg.curl },
-  };
-  const flat = legsTo([plane], [ROOT], [{ x: out, y: claws.y - root.y }], step ? [step] : [])[0];
+  const fold = leg.curl * flexion(step);
+  const flat = inPlane(leg, { x: out, y: claws.y - root.y }, Math.abs(lean) - fold);
   const seen = (p: Point): Point => ({ x: root.x + (p.x * along) / out, y: root.y + p.y });
   const depth = (p: Point) => (p.x * leg.track) / out;
-  return { hip: root, knee: seen(flat.knee), ankle: seen(flat.ankle), foot: seen(flat.foot), paw: flat.paw, depth: { hip: 0, knee: depth(flat.knee), ankle: depth(flat.ankle), foot: depth(flat.foot) } };
+  return { hip: root, knee: seen(flat.knee), ankle: seen(flat.ankle), foot: seen(flat.foot), paw: fold, depth: { hip: 0, knee: depth(flat.knee), ankle: depth(flat.ankle), foot: depth(flat.foot) } };
 }
 
-// The leg as the shared stepping knows a leg.
-export const asQuad = (leg: InsectLeg): QuadLeg => ({
-  hip: leg.hip, reach: leg.reach, thigh: leg.femur, shin: leg.tibia, fore: leg.pair === 'fore', bend: leg.bend, far: leg.far,
-  walksOn: { kind: 'toes', length: leg.tarsus, lean: leg.lean, fold: leg.curl },
-});
+// The leg solved in its own plane from its root to its claws, the tarsus
+// `lean` degrees from straight down. Claws put where the leg can reach stay
+// there: the tarsus gives up its lean instead of the tibia stretching. Only
+// ones out of reach move, to the nearest place it can put them.
+function inPlane(leg: SprawledLeg, claws: Point, lean: number): Pick<Limb, 'knee' | 'ankle' | 'foot'> {
+  const spanAt = (angle: number) => Math.sqrt(leg.femur ** 2 + leg.tibia ** 2 - 2 * leg.femur * leg.tibia * Math.cos(rad(angle)));
+  const upperMin = spanAt(leg.knee.min);
+  const upperMax = spanAt(leg.knee.max);
+  const minimum = Math.max(0, upperMin - leg.tarsus, leg.tarsus - upperMax) + 1e-4;
+  const maximum = upperMax + leg.tarsus - 1e-4;
+  const reach = clamp(Math.hypot(claws.x, claws.y), minimum, maximum);
+  const direction = Math.atan2(claws.x, claws.y);
+  const foot = { x: reach * Math.sin(direction), y: reach * Math.cos(direction) };
+  const desired = rad(lean);
+  const opening = (length: number) => Math.acos(clamp((reach * reach + leg.tarsus * leg.tarsus - length * length) / (2 * reach * leg.tarsus), -1, 1));
+  const delta = Math.atan2(Math.sin(desired - direction), Math.cos(desired - direction));
+  // Always on the one side of the line from root to claws: taking whichever
+  // side is nearer each frame could flip the ankle across it.
+  const angle = direction + clamp(delta, opening(upperMin), opening(upperMax));
+  const ankle = { x: foot.x - leg.tarsus * Math.sin(angle), y: foot.y - leg.tarsus * Math.cos(angle) };
+  return { knee: jointBeside(ROOT, ankle, leg.femur, leg.tibia, KNEE_UP), ankle, foot };
+}
 
 // Insects walk with their legs in two alternating tripods (the fore and hind
 // legs of one side with the middle leg of the other, three feet always down)
@@ -108,30 +116,16 @@ export function insectGait(legs: readonly InsectLeg[], kind: InsectGait, stride:
   return { stride, lift, stance, beats };
 }
 
-// Walking this far: the legs posed from hips the body has moved, their
-// feet stepping on the ground line.
-export function walkingLegs(legs: readonly InsectLeg[], hips: readonly Point[], walked: number, ground: number, gait: Gait): Limb[] {
-  const quads = legs.map(asQuad);
-  const { feet, steps } = stepping(quads, walked, ground, gait);
-  return legsTo(quads, hips, feet(hips), steps);
-}
-
 // Where each foot goes walking this far, and where it is in its step: the
-// goals a skeleton's legs are posed toward, as walkingLegs poses them.
+// goals a skeleton's legs are posed toward.
 export function walkingGoals(legs: readonly InsectLeg[], hips: readonly Point[], walked: number, ground: number, gait: Gait): Goal[] {
-  const { feet, steps } = stepping(legs.map(asQuad), walked, ground, gait);
+  const { feet, steps } = stepping(legs, walked, ground, gait);
   return feet(hips).map((at, i) => ({ kind: 'plant', at, step: steps[i] }));
 }
 
-// Stood still, every foot down at its reach, as standingLegs poses them.
-export const standingGoals = (legs: readonly InsectLeg[], hips: readonly Point[], ground: number): Goal[] =>
-  restingFeet(legs.map(asQuad), hips, ground).map((at) => ({ kind: 'plant', at }));
-
 // Stood still, every foot down at its reach.
-export function standingLegs(legs: readonly InsectLeg[], hips: readonly Point[], ground: number): Limb[] {
-  const quads = legs.map(asQuad);
-  return legsTo(quads, hips, restingFeet(quads, hips, ground));
-}
+export const standingGoals = (legs: readonly InsectLeg[], hips: readonly Point[], ground: number): Goal[] =>
+  restingFeet(legs, hips, ground).map((at) => ({ kind: 'plant', at }));
 
 // How the legs are held off the ground: `hang` from drawn up under the body
 // (0, flying fast; the hind pair trailing straight back) to hanging below it
@@ -169,36 +163,20 @@ const HOLDS: Record<'tucked' | 'hanging' | 'reaching', Record<Pair, Held>> = {
 const blend = (a: Held, b: Held, t: number): Held =>
   ({ angle: mix(a.angle, b.angle, t), out: mix(a.out, b.out, t), lean: mix(a.lean, b.lean, t), turns: mix(a.turns, b.turns, t) });
 
-// The legs posed in the air.
-export function airLegs(legs: readonly InsectLeg[], hips: readonly Point[], hold: AirHold): Limb[] {
-  const { specs, feet } = held(legs, hips, hold);
-  return legsTo(specs, hips, feet);
-}
-
 // Where each foot is held in the air, and the tarsus's lean there: the
-// goals a skeleton's legs are posed toward, as airLegs poses them, none
-// of them planted.
-export function airGoals(legs: readonly InsectLeg[], hips: readonly Point[], hold: AirHold): Goal[] {
-  const { specs, feet } = held(legs, hips, hold);
-  return feet.map((at, i) => ({ kind: 'plant', at, contact: 0, ...(specs[i].walksOn ? { walksOn: specs[i].walksOn } : {}) }));
-}
-
-function held(legs: readonly InsectLeg[], hips: readonly Point[], hold: AirHold): { specs: QuadLeg[]; feet: Point[] } {
-  const helds = legs.map((leg) => blend(blend(HOLDS.tucked[leg.pair], HOLDS.hanging[leg.pair], hold.hang), HOLDS.reaching[leg.pair], hold.reach));
+// goals a skeleton's legs are posed toward, none of them planted.
+export const airGoals = (legs: readonly InsectLeg[], hips: readonly Point[], hold: AirHold): Goal[] => legs.map((leg, i) => {
+  const h = blend(blend(HOLDS.tucked[leg.pair], HOLDS.hanging[leg.pair], hold.hang), HOLDS.reaching[leg.pair], hold.reach);
   // Angles from straight down turn the other way to the page's: a nose-up
   // pitch (negative) swings a leg's end forward.
-  const specs = legs.map((leg, i): QuadLeg => ({ ...asQuad(leg), walksOn: { kind: 'toes', length: leg.tarsus, lean: helds[i].lean - hold.pitch * helds[i].turns, fold: 0 } }));
-  const feet = legs.map((leg, i) => {
-    const h = helds[i];
-    const down = rad(h.angle - hold.pitch * h.turns);
-    const lean = rad(h.lean - hold.pitch * h.turns);
-    // A sprawled leg spends some of its length reaching out to the side.
-    const length = Math.sqrt(Math.max(0, (h.out * (leg.coxa + leg.femur + leg.tibia)) ** 2 - (leg.track ?? 0) ** 2));
-    const ankle = { x: hips[i].x + length * Math.sin(down), y: hips[i].y + length * Math.cos(down) };
-    return { x: ankle.x + leg.tarsus * Math.sin(lean), y: ankle.y + leg.tarsus * Math.cos(lean) };
-  });
-  return { specs, feet };
-}
+  const down = rad(h.angle - hold.pitch * h.turns);
+  const lean = rad(h.lean - hold.pitch * h.turns);
+  // A sprawled leg spends some of its length reaching out to the side.
+  const length = Math.sqrt(Math.max(0, (h.out * (leg.coxa + leg.femur + leg.tibia)) ** 2 - leg.track ** 2));
+  const ankle = { x: hips[i].x + length * Math.sin(down), y: hips[i].y + length * Math.cos(down) };
+  const walksOn: Toes = { kind: 'toes', length: leg.tarsus, lean: h.lean - hold.pitch * h.turns, fold: 0 };
+  return { kind: 'plant', at: { x: ankle.x + leg.tarsus * Math.sin(lean), y: ankle.y + leg.tarsus * Math.cos(lean) }, contact: 0, walksOn };
+});
 
 // How a leg is drawn: each bone's thickness (femur, tibia, tarsus; the
 // coxa's, where it is drawn, its own), the dark outline round them, the

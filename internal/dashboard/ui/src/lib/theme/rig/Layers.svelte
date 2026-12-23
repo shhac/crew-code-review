@@ -1,7 +1,7 @@
 <script lang="ts">
   // One level of a rig's layers, in order; a group draws its own inside it.
   import Layers from './Layers.svelte';
-  import { legImages, transformOf, type Layer } from './rig';
+  import { transformOf, type Layer } from './rig';
   import { matrixText } from './skeleton/affine';
 
   export let layers: readonly Layer[];
@@ -19,14 +19,6 @@
     <image class="far" href={layer.src} x={layer.x} y={layer.y} width={layer.width} height={layer.height} visibility={layer.hidden ? 'hidden' : undefined} data-outline={layer.outline} />
   {:else if layer.kind === 'image'}
     <image href={layer.src} x={layer.x} y={layer.y} width={layer.width} height={layer.height} visibility={layer.hidden ? 'hidden' : undefined} data-outline={layer.outline} />
-  {:else if layer.kind === 'legs'}
-    <g data-legs={layer.fur ? 'fur' : 'outlined'} class:far={layer.far}>
-      {#each layer.legs as leg}
-        {#each legImages(leg, layer.fur) as { href, stretch, ...box }}
-          <image {href} preserveAspectRatio={stretch ? 'none' : undefined} {...box} />
-        {/each}
-      {/each}
-    </g>
   {:else if layer.kind === 'lid'}
     <circle data-lid cx={layer.at.x} cy={layer.at.y} r={layer.r} fill={layer.fur.fill} />
     <path d="M{layer.at.x - layer.r} {layer.at.y}h{2 * layer.r}" stroke={layer.fur.outline} stroke-width={layer.r * 0.6} />

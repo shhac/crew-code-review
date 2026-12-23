@@ -17,18 +17,10 @@ export const allPartNames = (poses: readonly RigPose[]): string[] => poses.map(p
     return [...merged.slice(0, after + 1), name, ...merged.slice(after + 1)];
   }, all), []);
 
-// The art each part is drawn from, each once: images by their part, leg
-// pieces by bone and foot.
+// The art each part is drawn from, each once.
 export const partArt = (pose: RigPose): { name: string; src: string }[] => [...new Map(artOf(pose).map((a) => [a.name, a])).values()];
-const artOf = (pose: RigPose): { name: string; src: string }[] => leaves(pose.layers).flatMap((l) => {
-  if (l.kind === 'image' || l.kind === 'piece') return [{ name: l.name, src: l.src }];
-  if (l.kind !== 'legs' || l.far || l.fur) return [];
-  return l.legs.flatMap(({ art, fore }) => {
-    const thigh = art.thigh ? [{ name: 'upper leg', src: art.thigh.src }, { name: 'upper leg, fur', src: art.thigh.fur }] : [];
-    const foot = fore ? 'front foot' : 'hind foot';
-    return [...thigh, { name: 'leg bone', src: art.bone }, { name: 'leg bone, fur', src: art.boneFur }, { name: foot, src: art.foot.src }, { name: `${foot}, fur`, src: art.foot.fur }];
-  });
-});
+const artOf = (pose: RigPose): { name: string; src: string }[] =>
+  leaves(pose.layers).flatMap((l) => (l.kind === 'image' || l.kind === 'piece' ? [{ name: l.name, src: l.src }] : []));
 
 // The pose with only the parts `keep` allows, each still where it is.
 export function keepParts(pose: RigPose, keep: (name: string) => boolean): RigPose {

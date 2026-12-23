@@ -81,13 +81,6 @@ export function kneeFor(hip: Point, foot: Point, thigh: number, shin: number): P
   return a.y <= b.y ? a : b;
 }
 
-// Of the two knees, the one further toward side (1 forward, -1 back): a
-// four-legged animal's fore knees bend forward and its hocks back.
-export function kneeToward(hip: Point, foot: Point, thigh: number, shin: number, side: 1 | -1): Point {
-  const [a, b] = knees(hip, foot, thigh, shin);
-  return (a.x - b.x) * side >= 0 ? a : b;
-}
-
 // The leg standing at rest, mid-stride with the foot down: the pose to make
 // per-leg decisions from that must not change as the leg moves.
 export function restingLeg(spec: LegSpec, ground: number): Leg {

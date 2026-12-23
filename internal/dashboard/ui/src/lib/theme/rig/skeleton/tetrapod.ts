@@ -3,13 +3,13 @@
 // the joints of its spine and head, its parts in the order they are drawn.
 // The plan fills in the rest every such animal shares: each leg's joints
 // and bones with their roles, codes and names, its limb for the solvers,
-// its pieces laid as legImages lays them (bars along the bones, the foot
-// before or after them, a curled foot as a variant), and the draw order's
+// its pieces (bars along the bones, the foot before or after them, a curled
+// foot as a variant), and the draw order's
 // bands: the far legs outlined then as fur alone, the near legs outlined,
 // the animal's own parts, the near legs' fur over its edge.
 import { degrees } from '../../math';
 import type { Point } from '../../pointer';
-import { BIRD_JOINTS, hingedLegOf, isHingedBird, type BirdLeg } from '../bird';
+import { BIRD_JOINTS, hingedLegOf, type BirdLeg } from '../bird';
 import { jointBeside } from '../limb';
 import type { ArtLeg, Foot, Frame, Outline } from '../rig';
 import { rootsOf } from './forward';
@@ -23,12 +23,12 @@ export type LegNames = { joints: readonly [string, string, string, string, strin
 // What a kind of animal shares: its legs' names, fore and hind; what the
 // lab calls its limbs, where not a fore and hind leg; and which solver
 // poses its legs.
-export type Preset = { solve: 'quad' | 'bird'; legs: { fore: LegNames; hind: LegNames }; titles?: Readonly<Record<string, string>> };
+export type Preset = { solve: 'hinged' | 'bird'; legs: { fore: LegNames; hind: LegNames }; titles?: Readonly<Record<string, string>> };
 
 const MAMMAL_FORE: LegNames = { joints: ['shoulder', 'elbow', 'wrist (carpus)', 'toes', 'toe tip'], bones: ['humerus', 'radius and ulna', 'metacarpus', 'toes (phalanges)'] };
 const MAMMAL_HIND: LegNames = { joints: ['hip', 'stifle (knee)', 'hock (ankle)', 'toes', 'toe tip'], bones: ['femur', 'tibia and fibula', 'metatarsus', 'toes (phalanges)'] };
 // A four-legged mammal's legs.
-export const MAMMAL: Preset = { solve: 'quad', legs: { fore: MAMMAL_FORE, hind: MAMMAL_HIND } };
+export const MAMMAL: Preset = { solve: 'hinged', legs: { fore: MAMMAL_FORE, hind: MAMMAL_HIND } };
 // A rabbit's: a mammal's, standing at rest on its long hind soles, so the
 // hock is the heel, the long foot running flat from it to the ball, where
 // the toes join it.
@@ -60,15 +60,14 @@ export type Slot = Piece | readonly Piece[] | string;
 // jointLimits, its paw on this hinge, its toes free at `digits`.
 export type HingedArtLeg = ArtLeg & { paw: Hinge; digits?: number };
 
-export type Measured<L extends ArtLeg> = {
+export type Measured<L extends HingedArtLeg> = {
   frame: Frame;
   // Its spine and head, the root first; legs hang from `root`.
   joints: readonly JointSpec[];
   bones?: readonly BoneSpec[];
   root: string;
   // Its legs, in the order its gait, feet and steps list them; each
-  // standing at rest on `ground`; a leg with a `paw` hinge bent at
-  // relative hinges (hinge.ts), its knee within its jointLimits.
+  // standing at rest on `ground`.
   legs: readonly L[];
   ground: (leg: L) => number;
   // The joint a leg's root hangs from, where that is not `root`: a
@@ -83,7 +82,7 @@ export type Measured<L extends ArtLeg> = {
   stands?: string;
 };
 
-export type Tetrapod<L extends ArtLeg> = {
+export type Tetrapod<L extends HingedArtLeg> = {
   body: Body;
   // Each leg's code, in the legs' order.
   codes: readonly string[];
@@ -102,7 +101,7 @@ export type Tetrapod<L extends ArtLeg> = {
 const Z = { farLegs: 0, farFur: 1, nearLegs: 2, under: 2.5, parts: 3 } as const;
 
 type Bar = { from: number; to: number; art: { src: string; fur: string; anchors?: { start: number; end: number }; outline?: Outline }; thick: number; held?: { length: number; turn: number } };
-// A leg's pieces as rig.ts's piecesOf lays them along its bones: one from
+// A leg's pieces as they lie along its bones: one from
 // the hip to the foot on a leg too short to show a knee; from the knee on a
 // bird's, its femur in the body; otherwise the upper bone as thick as the
 // haunch, the middle one (a hind shank tapering to the hock), and a bone up
@@ -131,7 +130,7 @@ function barsOf(leg: ArtLeg, ground: number): Bar[] {
 
 const boxOf = (foot: Foot) => ({ src: foot.src, fur: foot.fur, box: { x: -foot.heel.x, y: -foot.heel.y, width: foot.width, height: foot.height }, ...(foot.outline ? { outline: foot.outline } : {}) });
 
-// One limb's pieces, as legImages lays them, its limb coded `code` (its
+// One limb's pieces, its limb coded `code` (its
 // joints `${code}J0` to J4), outlined at one z and as fur alone at another,
 // listed in the lab as `part`: for an animal that sets its limbs among its other parts itself (a cupid's
 // arms and legs, each its own pair of draws).
@@ -151,7 +150,7 @@ export function limbPieces(leg: ArtLeg, code: string, z: { outlined: number; fur
   return leg.art.overFoot ? [foot, ...bars] : [...bars, foot];
 }
 
-export function tetrapod<L extends ArtLeg>(preset: Preset, m: Measured<L>): Tetrapod<L> {
+export function tetrapod<L extends HingedArtLeg>(preset: Preset, m: Measured<L>): Tetrapod<L> {
   const codeOf = (leg: L) => `L${(leg.fore ? 0 : 2) + (leg.far ? 1 : 0)}`;
   const at = (leg: L, k: number) => `${codeOf(leg)}J${k}`;
   // Drawn, and listed by the tests, far side first, each side's legs in
@@ -175,19 +174,14 @@ export function tetrapod<L extends ArtLeg>(preset: Preset, m: Measured<L>): Tetr
     if (preset.solve === 'bird') {
       if (!isBird(leg)) throw new Error(`tetrapod: ${codeOf(leg)} is not a bird's leg`);
       const { hip, far, fore, ...bird } = leg;
-      if (!isHingedBird(bird)) return { ...limb, solve: 'bird', leg: bird };
-      // Bent at hinges, its tarsus rests where it stands at rest.
+      // Its tarsus rests where it stands at rest.
       const rest = bird.paw.rest ?? restingPaw(hingedLegOf({ ...bird, paw: { ...bird.paw, rest: 0 } }), hip, m.ground(leg));
       return { ...limb, solve: 'bird', leg: { ...bird, paw: { ...bird.paw, rest } } };
     }
-    if (isHinged(leg)) {
-      const { hip, far, fore, bend, bendFrame, jointLimits, paw, ...bones } = leg;
-      const bent = { ...bones, side: bend === 1 ? -1 : 1, ...(jointLimits ? { knee: jointLimits } : {}) } as const;
-      const print = { width: leg.art.foot.width, height: leg.art.foot.height, heel: leg.art.foot.heel };
-      return { ...limb, solve: 'hinged', leg: { ...bent, print, paw: { ...paw, rest: paw.rest ?? restingPaw(bent, hip, m.ground(leg)) } } };
-    }
-    const { hip, far, fore, ...quad } = leg;
-    return { ...limb, solve: 'quad', leg: quad };
+    const { hip, far, fore, bend, jointLimits, paw, ...bones } = leg;
+    const bent = { ...bones, side: bend === 1 ? -1 : 1, ...(jointLimits ? { knee: jointLimits } : {}) } as const;
+    const print = { width: leg.art.foot.width, height: leg.art.foot.height, heel: leg.art.foot.heel };
+    return { ...limb, solve: 'hinged', leg: { ...bent, print, paw: { ...paw, rest: paw.rest ?? restingPaw(bent, hip, m.ground(leg)) } } };
   };
   const skeleton: Skeleton = {
     joints: [...m.joints, ...drawn.flatMap(legJoints)],
@@ -239,6 +233,5 @@ export function tetrapod<L extends ArtLeg>(preset: Preset, m: Measured<L>): Tetr
   };
 }
 
-const isHinged = <L extends ArtLeg>(leg: L): leg is L & { paw: Hinge } => 'paw' in leg;
 const isBird = (leg: ArtLeg): leg is BirdLeg => 'toes' in leg && 'peel' in leg && leg.walksOn?.kind === 'toes';
 const isPieces = (slot: Slot): slot is readonly Piece[] => Array.isArray(slot);

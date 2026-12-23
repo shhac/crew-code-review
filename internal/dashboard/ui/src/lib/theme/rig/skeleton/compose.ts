@@ -6,7 +6,7 @@
 // and visibility change; nodes move only when a pose changes the order.
 import { degrees } from '../../math';
 import type { Point } from '../../pointer';
-import { hingedLegOf, INTERTARSAL, isHingedBird } from '../bird';
+import { hingedLegOf, INTERTARSAL } from '../bird';
 import type { Limb } from '../gait';
 import { bone, type Layer, type RigPose } from '../rig';
 import { angleOf, applied, IDENTITY, inverse, linear, product, rotate, scale, translate, type Affine } from './affine';
@@ -189,10 +189,7 @@ function placing(at: Attachment, posed: Posed): Placing {
         const box = () => ({ x: -held.length, y: -at.thick / 2, width: held.length + at.thick / 2, height: at.thick });
         return { matrix: product(translate(to.x, to.y), rotate(direction(from, to) + held.turn)), anchor: { x: 0, y: 0 }, box };
       }
-      const box = (draw: Draw) => {
-        const { x, y, width, height } = bone(from, to, at.thick, !!draw.flush, at.anchors);
-        return { x, y, width, height };
-      };
+      const box = (draw: Draw) => bone(from, to, at.thick, !!draw.flush, at.anchors);
       return { matrix: product(translate(from.x, from.y), rotate(direction(from, to))), anchor: { x: 0, y: 0 }, box };
     }
   }
@@ -382,7 +379,7 @@ export function compose(body: Body, poseAt: (now: number) => PoseSpec, now: numb
     const onFoot = painted.flatMap(({ piece, layers: drawn }) => (piece !== undefined && feet.includes(piece) ? drawn.flatMap((d) => (d.kind === 'piece' && seenLayer(d) ? [d] : [])) : []));
     const sole = onFoot.length ? Math.max(...onFoot.flatMap(corners).map((c) => c.y)) : l.foot.y;
     const stepping = goal.kind === 'plant' || goal.kind === 'reach';
-    const bird = limb.solve === 'bird' ? { intertarsal: INTERTARSAL, ...(stepping && isHingedBird(limb.leg) ? { hinges: hingesOf(hingedLegOf(limb.leg), goal) } : {}) } : {};
+    const bird = limb.solve === 'bird' ? { intertarsal: INTERTARSAL, ...(stepping ? { hinges: hingesOf(hingedLegOf(limb.leg), goal) } : {}) } : {};
     const joints = limb.solve === 'hinged' ? { hinges: hingesOf(limb.leg, goal) } : bird;
     const held = stepping && goal.contact === 0;
     return { id: limb.id, code: `L${2 * limb.pair + sideCode(limb.side)}`, limb: l, fore: limb.pair === 0, sole, ...joints, ...(goal.kind === 'air' || held ? { inAir: true } : {}) };

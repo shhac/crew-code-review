@@ -18,7 +18,7 @@ export type Pitching = { hover: number; cruise: number; speed: number };
 export const pitchAt = (p: Pitching, speed: number) => mix(p.hover, p.cruise, smooth(Math.abs(speed) / p.speed));
 
 // How far the legs hang at this speed (1 hovering, 0 tucked at `cruise`
-// px/s), for hexapod.ts's airLegs.
+// px/s), for hexapod.ts's airGoals.
 export const hangAt = (speed: number, cruise: number) => 1 - smooth(Math.abs(speed) / cruise);
 
 // The hover's slow bob, page-free: up and down `amplitude` at `hz`, seeded

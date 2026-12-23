@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { RigPose } from '../../lib/theme/rig/rig';
 import { LAWS, type LawName, type Seen, type Watched } from '../../lib/theme/rig/skeleton/laws';
 import { planOf } from '../../lib/theme/rig/skeleton/plan';
+import { NO_BONES } from '../../lib/theme/rig/test-rig';
 import { momentsOf, type Moment, type RigCritter } from './critter';
 import { CRITTERS } from './registry';
 
@@ -70,7 +71,7 @@ describe('the laws every rig keeps', () => {
 
 // Each law can break: a pose made to break it, seen in two moments.
 describe('the laws themselves', () => {
-  const frame = { width: 10, height: 10, anchor: { x: 5, y: 10 }, scale: 1 };
+  const frame = { width: 10, height: 10, anchor: { x: 5, y: 10 }, scale: 1, skeleton: NO_BONES };
   const box = { width: 10, height: 10 };
   const seenOf = (pose: RigPose, now: number, still = false): Seen => ({ mode: 'test', still, now, walked: 0, walking: false, pose, plan: planOf(pose), box });
   const image = (src: string, x: number, hidden = false) => ({ kind: 'image', name: src, src, x, y: 4, width: 2, height: 2, hidden }) as const;

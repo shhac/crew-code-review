@@ -38,10 +38,10 @@ function planted(skeleton: Skeleton, pose: PoseSpec, goal: Goal): Planted | null
   return { at: { x: to.x + (goal.by?.x ?? 0), y: to.y + (goal.by?.y ?? 0) }, step: goal.step, walksOn: goal.walksOn, side: goal.side };
 }
 
-// What a limb stands on, if it is a quad's or a hinged leg's.
+// What a limb stands on, if it is a hinged leg.
 function soleOf(skeleton: Skeleton, id: string) {
   const limb = skeleton.limbs.find((l) => l.id === id);
-  return limb && (limb.solve === 'quad' || limb.solve === 'hinged') ? limb.leg.walksOn : undefined;
+  return limb?.solve === 'hinged' ? limb.leg.walksOn : undefined;
 }
 
 function mixGoal(skeleton: Skeleton, a: PoseSpec, b: PoseSpec, id: string, f: number, mixer?: StepMixer): Goal | undefined {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { svgMatrix } from '../../christmas/parts-affine';
 import type { Point } from '../../pointer';
 import { transformOf, turnAbout, turned, type Layer } from '../rig';
-import { foreshortening, wingLayer, type WingArt, type WingPose } from '../wings';
+import { foreshortening, type Stroke, type WingArt, type WingPose } from '../wings';
 import { applied, product, type Affine } from './affine';
 import { forward, local } from './forward';
 import type { JointSpec, PoseSpec, Skeleton } from './types';
@@ -33,6 +33,14 @@ const birdWing = (art: WingArt, pose: WingPose, root: Point): Layer => {
   const hand: Layer = { kind: 'group', turn: turnAbout(-pose.fold, art.wrist), layers: [image(`${art.name} hand`)] };
   const swept: Layer = { kind: 'group', turn: turnAbout(-pose.sweep, art.shoulder), layers: [hand, image(`${art.name} arm`)] };
   return { kind: 'group', turn: turnAbout(0, art.shoulder, root.x - art.shoulder.x, root.y - art.shoulder.y), foreshorten: foreshortening(pose.lift), layers: [swept] };
+};
+// A wing in one picture as it was drawn before its skeleton: `axis` is its
+// long axis as drawn, root to tip (degrees), across which it is squashed:
+// turned so its length lies level, squashed, and turned back.
+const beatingWing = (picture: Layer, root: Point, axis: number, stroke: Stroke): Layer => {
+  const edgeOn: Layer = { kind: 'group', turn: turnAbout(-axis - 180, root), layers: [picture] };
+  const squashed: Layer = { kind: 'group', turn: turnAbout(axis + 180, root), scaleY: stroke.squash, layers: [edgeOn] };
+  return { kind: 'group', turn: turnAbout(stroke.angle, root, 0, stroke.lift), layers: [squashed] };
 };
 // A hare sat up as it was drawn before its skeleton: its body turned about
 // its hips and breathing, its head turned and thrust inside it, its ears
@@ -79,7 +87,7 @@ describe('local', () => {
       const root = { x: 20 * x, y: 7 };
       const stroke = { angle: 120 * a - 60, squash: 0.55 + 0.45 * s, lift: lift - 0.5 };
       const picture: Layer = { kind: 'image', name: 'wing', src: '', x: 0, y: 0, width: 1, height: 1 };
-      const groups = placed([wingLayer(picture, root, 360 * axis, stroke)]);
+      const groups = placed([beatingWing(picture, root, 360 * axis, stroke)]);
       const at = local(joint('hinge', null, root), { angle: stroke.angle, shift: { x: 0, y: stroke.lift }, squash: { by: stroke.squash, axis: 360 * axis } });
       close(at, groups.get('wing') ?? NONE);
     });
@@ -99,7 +107,7 @@ describe('forward', () => {
     const skeleton: Skeleton = {
       joints: [joint('pelvis', null, body.turn.pivot), joint('skull', 'pelvis', head.turn.pivot), joint('ears', 'skull', ears.turn.pivot), joint('hip', 'pelvis', hip)],
       bones: [],
-      limbs: [{ id: 'leg', pair: 1, side: 'near', joints: { root: 'hip', middle: 'knee', lower: 'hock', end: 'toes' }, ground: 17, solve: 'quad', leg: { reach: 0, thigh: 2, shin: 2, bend: 1 } }],
+      limbs: [{ id: 'leg', pair: 1, side: 'near', joints: { root: 'hip', middle: 'knee', lower: 'hock', end: 'toes' }, ground: 17, solve: 'hinged', leg: { reach: 0, thigh: 2, shin: 2, side: -1, paw: { limits: { min: 0, max: 0 } } } }],
     };
     const frames = forward(skeleton, {
       ...still(body.turn),

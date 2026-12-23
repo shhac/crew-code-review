@@ -3,7 +3,7 @@
 // (the bone up from the toes, or the paw itself) turned from the shin by
 // the paw's hinge. The ground is a pin on the toes with a weight: planted
 // (1), the toes stay where they are put and the bone up from them stands
-// at its lean, as gait.ts's legsTo stood it; free (0), the paw hangs from
+// at its lean; free (0), the paw hangs from
 // its wrist at its hinge's rest, folded as far as its step or its pose
 // folds it, and its toes at their own free turn from it. Between, as a paw lifts and lands, the two answers mix in
 // relative angles, so a lifted paw never needs a step it is not taking to
@@ -51,7 +51,7 @@ const within = (hinge: { rest: number; limits: Limits }, turn: number) => clamp(
 // Planted on its toes: where the toes are pinned (the reach clamped to what
 // the leg can span) and the ankle, the bone up from the toes at its lean;
 // for a knee with limits, as near its lean as they let it, in the one
-// sector behind the toes (gait.ts's hingedToes, its foot down); and for a
+// sector behind the toes, so it never flips across the leg; and for a
 // wrist or hock that bears only so much turn from the shin (its paw's
 // `planted`), as near its lean as that lets it too, so a forearm lying
 // along the ground brings the paw down flat with it rather than kinking
@@ -134,8 +134,8 @@ function bentTo(leg: HingedLeg, side: 1 | -1, hip: Point, target: Point, turn: n
 
 // Part way from one pose of the leg to another, `by` of the way, in the
 // turns of its bones, each from the one above, and in their lengths (a
-// planted foot out of reach stretches the bone above its ankle, as legsTo
-// has always stretched it).
+// planted foot out of reach, on a knee with no limits, stretches the bone
+// above its ankle).
 function between(from: Omit<Limb, 'paw'>, to: Omit<Limb, 'paw'>, by: number): Omit<Limb, 'paw'> {
   const shape = (l: Omit<Limb, 'paw'>) => {
     const [thigh, shin, toes] = [dir(l.hip, l.knee), dir(l.knee, l.ankle), dir(l.ankle, l.foot)];
@@ -192,7 +192,7 @@ function posedHinged(leg: HingedLeg, hip: Point, goal: Goal, target: () => Point
     const digits = goal.digits ?? leg.digits ?? standing;
     const free = bentTo(leg, side, hip, to, within(paw, paw.rest + on.fold * fold), on.length);
     if (!contact) return hung(free, 1, digits, standing);
-    // Planted, as gait.ts's legsTo stood it; lifting or landing, each joint's
+    // Planted, the bone up from the toes at its lean; lifting or landing, each joint's
     // turn part way between the two.
     const pin = pinned(leg, side, hip, to, on);
     const planted = { hip, knee: jointBeside(hip, pin.ankle, leg.thigh, leg.shin, side), ankle: pin.ankle, foot: pin.foot };
@@ -205,7 +205,7 @@ function posedHinged(leg: HingedLeg, hip: Point, goal: Goal, target: () => Point
   }
   // On its sole: the long foot from the heel to the toes is the bone up
   // from them, its toes where they go. Planted, the heel peels up about
-  // them as it pushes off (legsTo's roll); free, the foot hangs from the
+  // them as it pushes off (gait.ts's roll); free, the foot hangs from the
   // shin at its rest, opened from it as far as its step or its pose folds
   // it, its toes then where a foot so opened from the heel would put them.
   const flat = dir({ x: 0, y: 0 }, on.toes);

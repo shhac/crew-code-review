@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cycleLength, rotate } from '../spidergait';
-import { beatsFor, flexion, flightAt, flightLift, flightsOf, gaitPhase, legsTo, onSoles, restingFeet, roll, stepping, steppingFeet, stepsOf, type Gait, type Landings, type QuadLeg } from './gait';
+import { cycleLength } from '../spidergait';
+import { beatsFor, flexion, flightAt, flightLift, flightsOf, gaitPhase, onSoles, restingFeet, roll, stepping, steppingFeet, stepsOf, type Gait, type Landings, type QuadLeg } from './gait';
 
 const GROUND = 20;
 // Beats for [fore, hind], or a lone leg stepping on the first.
@@ -8,30 +8,21 @@ const WALK: Gait = { stride: 4, lift: 1.5, stance: 0.75, beats: [0, 0.5] };
 const fore: QuadLeg = { hip: { x: 14, y: 12 }, reach: 0, thigh: 4, shin: 4.5, bend: 1, far: false, fore: true };
 const hind: QuadLeg = { ...fore, hip: { x: 4, y: 12 }, bend: -1, fore: false };
 const hipsOf = (specs: readonly QuadLeg[]) => specs.map((s) => s.hip);
-const walking = (specs: readonly QuadLeg[], walked: number) => {
-  const { feet, steps } = stepping(specs, walked, GROUND, WALK);
-  return legsTo(specs, hipsOf(specs), feet(hipsOf(specs)), steps);
-};
+const walking = (specs: readonly QuadLeg[], walked: number) => stepping(specs, walked, GROUND, WALK).feet(hipsOf(specs));
 
 describe('stepping', () => {
   it('keeps a planted foot still on the floor while the body walks on', () => {
     const cycle = cycleLength(WALK.stride, WALK.stance);
-    const floorX = (walked: number) => walking([fore], walked)[0].foot.x + walked;
+    const floorX = (walked: number) => walking([fore], walked)[0].x + walked;
     expect(floorX(0.2 * cycle)).toBeCloseTo(floorX(0.5 * cycle));
-    expect(walking([fore], 0.4 * cycle)[0].foot.y).toBe(GROUND);
+    expect(walking([fore], 0.4 * cycle)[0].y).toBe(GROUND);
   });
 
   it('lifts each foot in its own beat', () => {
     const cycle = cycleLength(WALK.stride, WALK.stance);
     const [f, h] = walking([fore, hind], 0.85 * cycle);
-    expect(f.foot.y).toBeLessThan(GROUND);
-    expect(h.foot.y).toBe(GROUND);
-  });
-
-  it('bends fore knees forward and hind hocks back', () => {
-    const [f, h] = walking([fore, hind], 0);
-    expect(f.knee.x).toBeGreaterThan((f.hip.x + f.foot.x) / 2);
-    expect(h.knee.x).toBeLessThan((h.hip.x + h.foot.x) / 2);
+    expect(f.y).toBeLessThan(GROUND);
+    expect(h.y).toBe(GROUND);
   });
 
   it('steps from hips the body has moved', () => {
@@ -49,37 +40,6 @@ describe('restingFeet', () => {
   it('stands every foot on the floor at its reach below its hip', () => {
     const specs = [fore, { ...hind, reach: -1 }];
     expect(restingFeet(specs, hipsOf(specs), GROUND)).toEqual([{ x: 14, y: GROUND }, { x: 3, y: GROUND }]);
-  });
-});
-
-describe('legsTo', () => {
-  const toed: QuadLeg = { ...fore, walksOn: { kind: 'toes', length: 2, lean: 10, fold: 50 } };
-
-  it('stands a toe-walker on a bone from its toes, the joint above behind the toes', () => {
-    const [down] = legsTo([toed], [toed.hip], [{ x: 14, y: GROUND }]);
-    expect(Math.hypot(down.ankle.x - down.foot.x, down.ankle.y - down.foot.y)).toBeCloseTo(2);
-    expect(down.ankle.x).toBeLessThan(down.foot.x);
-    expect(down.ankle.y).toBeLessThan(down.foot.y);
-    expect(down.paw).toBe(0);
-  });
-
-  it('folds the paw back behind the joint, toes down, early in its swing, and tips it toes-up just before it lands', () => {
-    const [early] = legsTo([toed], [toed.hip], [{ x: 14, y: GROUND - 1 }], [{ down: false, t: 0.35 }]);
-    expect(early.paw).toBeGreaterThan(40);
-    expect(early.ankle.x).toBeGreaterThan(early.foot.x);
-    const [late] = legsTo([toed], [toed.hip], [{ x: 14, y: GROUND - 0.2 }], [{ down: false, t: 0.9 }]);
-    expect(late.paw).toBeLessThan(0);
-    expect(Math.hypot(early.knee.x - early.ankle.x, early.knee.y - early.ankle.y)).toBeCloseTo(toed.shin);
-  });
-  it('ends at the foot itself where there is no bone up from the toes', () => {
-    const [leg] = legsTo([fore], [fore.hip], [{ x: 14, y: GROUND }]);
-    expect(leg.ankle).toEqual(leg.foot);
-  });
-
-  it('joins moved hips to chosen feet with legs of the right length', () => {
-    const [leg] = legsTo([fore], [{ x: 10, y: 15 }], [{ x: 13, y: GROUND }]);
-    expect(Math.hypot(leg.knee.x - 10, leg.knee.y - 15)).toBeCloseTo(fore.thigh);
-    expect(Math.hypot(leg.foot.x - leg.knee.x, leg.foot.y - leg.knee.y)).toBeCloseTo(fore.shin);
   });
 });
 
@@ -109,72 +69,6 @@ describe('steps', () => {
     expect(roll(swing(0))).toBeCloseTo(1);
     expect(roll(swing(0.4))).toBeLessThan(1);
     expect(roll(swing(0.9))).toBe(0);
-  });
-});
-
-describe('a limb-relative toe hinge', () => {
-  const spec: QuadLeg = { ...hind, hip: { x: 0, y: 0 }, thigh: 4.2, shin: 4.7, bend: 1, bendFrame: 'limb', jointLimits: { min: 40, max: 175 }, walksOn: { kind: 'toes', length: 3.5, lean: 35, fold: 40 } };
-  const at = (foot: { x: number; y: number }) => legsTo([spec], [spec.hip], [foot])[0];
-
-  it('preserves each bone when the preferred ankle is too close or too far from the hip', () => {
-    for (const target of [{ x: 0, y: 2 }, { x: -8, y: 5 }, { x: 20, y: 20 }, { x: 0, y: 0 }]) {
-      const leg = at(target);
-      const length = (a: typeof target, b: typeof target) => Math.hypot(b.x - a.x, b.y - a.y);
-      expect(length(leg.hip, leg.knee)).toBeCloseTo(4.2, 6);
-      expect(length(leg.knee, leg.ankle)).toBeCloseTo(4.7, 6);
-      expect(length(leg.ankle, leg.foot)).toBeCloseTo(3.5, 6);
-    }
-    const reachable = { x: -8, y: 5 };
-    expect(at(reachable).foot.x).toBeCloseTo(reachable.x, 6);
-    expect(at(reachable).foot.y).toBeCloseTo(reachable.y, 6);
-    expect(Math.hypot(at({ x: 20, y: 20 }).foot.x, at({ x: 20, y: 20 }).foot.y)).toBeLessThan(12.4);
-  });
-
-  // The rabbit's: its elbow back, its paw behind the shoulder at rest.
-  const foreleg: QuadLeg = { ...spec, thigh: 2.6, shin: 2.6, bend: -1, fore: true, jointLimits: { min: 30, max: 175 }, walksOn: { kind: 'toes', length: 0.8, lean: 35, fold: 89 } };
-  it("stands a foreleg's wrist behind its toes, and folds the paw back to the elbow's side as it swings", () => {
-    const paw = { x: -1, y: 4.5 };
-    const [planted] = legsTo([foreleg], [foreleg.hip], [paw]);
-    expect(planted.ankle.x).toBeLessThan(planted.foot.x);
-    expect(Math.atan2(planted.foot.x - planted.ankle.x, planted.foot.y - planted.ankle.y) * 180 / Math.PI).toBeCloseTo(35, 6);
-    const [swung] = legsTo([foreleg], [foreleg.hip], [paw], [{ down: false, t: 0.375 }]);
-    expect(swung.ankle.x).toBeGreaterThan(swung.foot.x);
-    const lifting = Array.from({ length: 101 }, (_, i) => legsTo([foreleg], [foreleg.hip], [paw], [{ down: false, t: (0.375 * i) / 100 }])[0]);
-    lifting.slice(1).forEach((leg, i) => expect(Math.hypot(leg.ankle.x - lifting[i].ankle.x, leg.ankle.y - lifting[i].ankle.y)).toBeLessThan(0.05));
-  });
-
-  it('keeps the knee on its branch when the leg crosses horizontal', () => {
-    const [before, after] = [at({ x: -6, y: -0.0001 }), at({ x: -6, y: 0.0001 })];
-    expect(Math.hypot(after.knee.x - before.knee.x, after.knee.y - before.knee.y)).toBeLessThan(0.001);
-  });
-});
-
-describe('a sole walker', () => {
-  const sole: QuadLeg = { ...fore, walksOn: { kind: 'sole', toes: { x: 2, y: 1 }, peel: 30 } };
-
-  it('stands on its heel, flat, with no bone up from the toes', () => {
-    const [leg] = legsTo([sole], [sole.hip], [{ x: 14, y: GROUND }], [{ down: true, t: 0.3 }]);
-    expect(leg.foot).toEqual({ x: 14, y: GROUND });
-    expect(leg.ankle).toEqual(leg.foot);
-    expect(leg.paw).toBe(0);
-  });
-
-  it('rolls over its planted toes as it pushes off: the heel lifts, the toes stay put', () => {
-    const [leg] = legsTo([sole], [sole.hip], [{ x: 14, y: GROUND }], [{ down: true, t: 1 }]);
-    expect(leg.paw).toBeCloseTo(30);
-    expect(leg.foot.y).toBeLessThan(GROUND - 0.5);
-    // The toe tips, turned with the foot about its heel, are where they were.
-    const tips = rotate({ x: leg.foot.x + 2, y: leg.foot.y + 1 }, leg.foot, leg.paw);
-    expect(tips.x).toBeCloseTo(16);
-    expect(tips.y).toBeCloseTo(GROUND + 1);
-  });
-
-  it('moves smoothly from pushing off into its swing', () => {
-    const cycle = cycleLength(WALK.stride, WALK.stance);
-    const at = (walked: number) => walking([sole], walked)[0];
-    const [before, after] = [at(0.7499 * cycle), at(0.7501 * cycle)];
-    expect(Math.hypot(after.foot.x - before.foot.x, after.foot.y - before.foot.y)).toBeLessThan(0.01);
-    expect(Math.abs(after.paw - before.paw)).toBeLessThan(0.1);
   });
 });
 
@@ -228,13 +122,14 @@ describe('bounding', () => {
     expect(flightLift(0.2, g, 3)).toBe(0);
   });
 
-  it('lets a toe walker down onto its whole foot, the hock behind the toes on the ground', () => {
-    const [sat] = legsTo(onSoles([LEGS[2]], 1), [LEGS[2].hip], [{ x: 4, y: GROUND }]);
-    expect(sat.ankle.y).toBeCloseTo(GROUND);
-    expect(sat.ankle.x).toBeCloseTo(1);
-    const [up] = legsTo(onSoles([LEGS[2]], 0), [LEGS[2].hip], [{ x: 4, y: GROUND }]);
-    expect(up.ankle.y).toBeLessThan(GROUND - 2.5);
-    // The forelegs are left on their toes.
-    expect(onSoles(LEGS, 1)[3]).toEqual(LEGS[3]);
+  it('lets a toe walker down onto its whole foot, the bone up from its toes laid flat behind them', () => {
+    const leans = (amount: number) => onSoles(LEGS, amount).map((s) => (s.walksOn?.kind === 'toes' ? s.walksOn.lean : null));
+    expect(leans(0)).toEqual([20, null, 20, null]);
+    expect(leans(0.5)).toEqual([55, null, 55, null]);
+    expect(leans(1)).toEqual([90, null, 90, null]);
+    // Forelegs on their toes are left on them, unless asked for.
+    const toed: QuadLeg = { ...fore, walksOn: toes };
+    expect(onSoles([toed], 1)).toEqual([toed]);
+    expect(onSoles([toed], 1, () => true)[0].walksOn).toEqual({ ...toes, lean: 90 });
   });
 });

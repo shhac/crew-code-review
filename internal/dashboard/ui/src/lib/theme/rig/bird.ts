@@ -1,9 +1,9 @@
 import { degrees, mixPoint, rad, smooth } from '../math';
 import type { Point } from '../pointer';
 import { cycleLength, rotate } from '../spidergait';
-import { flexion, gaitPhase, restingFeet, stepping, type Gait, type Limb, type Step, type Toes } from './gait';
+import { gaitPhase, stepping, type Gait, type Limb, type Step, type Toes } from './gait';
 import { jointBeside } from './limb';
-import type { ArtLeg, Foot, Guide } from './rig';
+import type { ArtLeg, Foot } from './rig';
 import { cleared, depth, held, solveHinged, wrap } from './skeleton/hinge';
 import type { Goal, Hinge, HingedLeg } from './skeleton/types';
 
@@ -30,6 +30,12 @@ import type { Goal, Hinge, HingedLeg } from './skeleton/types';
 // standing, and how far the ankle folds it back as the foot swings); and the
 // limb's `foot` is the metatarsophalangeal joint, where the toes' picture
 // stands. Its art has `inBody` (the femur never drawn) and a `curled` foot.
+//
+// It bends at relative hinges (skeleton/hinge.ts), as a toe walker's does:
+// the tarsus the bone up from the toes, turned from the drumstick by `paw`
+// (the intertarsal joint, folding it back as the foot swings), its toes
+// hanging free at `digits` from it. Planted, the toes are pinned and the
+// tarsus stands at its lean however the body passes over it.
 
 export type BirdLeg = ArtLeg & {
   walksOn: Toes;
@@ -40,7 +46,11 @@ export type BirdLeg = ArtLeg & {
   // mallard's webbed foot).
   toes: Point;
   peel: number;
+  paw: Hinge;
+  digits?: number;
 };
+// One as a skeleton has it, its place and side the skeleton's own.
+export type HungBirdLeg = Omit<BirdLeg, 'hip' | 'far' | 'fore'>;
 
 // The knee is forward of the line from the hip to the ankle: on its left as
 // the leg points down (limb.ts's sides).
@@ -59,18 +69,8 @@ export function peeled(step?: Step): number {
 // close as they swing and open to land; a pigeon's and a crow's curl).
 export const curledIn = (step?: Step): boolean => !!step && !step.down && step.t > 0.15 && step.t < 0.8;
 
-// How far (degrees) the leg as a whole is swung forward of standing: the
-// tarsus swings with it, like a pendulum from the foot, so the bones above
-// keep their fold through a step instead of straightening.
-const swungBy = (spec: BirdLeg, hip: Point, foot: Point) => degrees(Math.atan2(foot.x - (hip.x + spec.reach), foot.y - hip.y));
-
-// Where the ankle is, the tarsus running up from the metatarsophalangeal
-// joint at `lean` degrees from straight down, its foot end ahead.
-const ankleAbove = (spec: BirdLeg, mtp: Point, lean: number): Point =>
-  ({ x: mtp.x - spec.walksOn.length * Math.sin(rad(lean)), y: mtp.y - spec.walksOn.length * Math.cos(rad(lean)) });
-
 // The two bones above the ankle, the knee forward.
-const kneeOf = (spec: BirdLeg, hip: Point, ankle: Point) => jointBeside(hip, ankle, spec.thigh, spec.shin, KNEE);
+const kneeOf = (spec: HungBirdLeg, hip: Point, ankle: Point) => jointBeside(hip, ankle, spec.thigh, spec.shin, KNEE);
 
 // How far the tarsus may turn from the drumstick (degrees, its foot end
 // forward of the drumstick's line negative): straight at most, for the
@@ -105,42 +105,6 @@ function withinIntertarsal(turnAt: (lean: number) => number, lean: number): numb
   return mended;
 }
 
-// One leg on the ground or stepping, from its hip to where its foot goes
-// (the metatarsophalangeal joint's place before any peel). Given the
-// ground, a swinging foot is lifted as far as it must be for its toes to
-// clear it.
-function birdLimb(spec: BirdLeg, hip: Point, foot: Point, step?: Step, ground?: number): Limb {
-  const peel = spec.peel * peeled(step);
-  // The heel rises about the planted toe tips, which stay where they are.
-  const peeledTo = peel ? rotate(foot, { x: foot.x + spec.toes.x, y: foot.y + spec.toes.y }, peel) : foot;
-  const fold = spec.walksOn.fold * flexion(step);
-  const swung = swungBy(spec, hip, foot);
-  // Planted, the toes lie flat however the tarsus leans over them; lifted,
-  // they hang from it and turn with it, flat again to land. Drawn together,
-  // they are drawn hanging already.
-  const hanging = step && !step.down ? smooth(step.t / 0.3) * (1 - smooth((step.t - 0.7) / 0.3)) : 0;
-  const curled = curledIn(step) && !!spec.art.curled;
-  const paw = curled ? -swung * hanging : peel + fold - swung * hanging;
-  const drawn = (curled && spec.art.curled) || spec.art.foot;
-  const clear = ground === undefined || step?.down !== false ? 0 : Math.max(0, peeledTo.y + depth(drawn, paw) - ground);
-  const mtp = { x: peeledTo.x, y: peeledTo.y - clear };
-  // The tarsus leans as it swings, but never so far back that the joint
-  // above it opens backwards: it turns about its foot end instead.
-  const turnAt = (lean: number) => {
-    const ankle = ankleAbove(spec, mtp, lean);
-    return intertarsalTurn({ knee: kneeOf(spec, hip, ankle), ankle, foot: mtp });
-  };
-  const ankle = ankleAbove(spec, mtp, withinIntertarsal(turnAt, spec.walksOn.lean - fold + swung));
-  return { hip, knee: kneeOf(spec, hip, ankle), ankle, foot: mtp, paw, curled: curledIn(step) };
-}
-
-// A bird's leg bent at relative hinges (skeleton/hinge.ts), as a toe
-// walker's is: the tarsus the bone up from the toes, turned from the
-// drumstick by `paw` (the intertarsal joint, folding it back as the foot
-// swings), its toes hanging free at `digits` from it. Planted, the toes are
-// pinned and the tarsus stands at its lean however the body passes over
-// it, rather than swinging with the leg like a pendulum.
-export type HingedBirdLeg = BirdLeg & { paw: Hinge; digits?: number };
 // How far the intertarsal joint turns from where the leg stands at rest: a
 // swinging foot's tarsus tucks up under the drumstick, and it opens no
 // further than a bird's standing ankle does toward straight.
@@ -149,22 +113,18 @@ export const INTERTARSAL_HINGE: Hinge = { limits: { min: -110, max: 35 }, plante
 // femur and drumstick never fold flat, and never quite straighten, so a
 // planted tarsus can always lean between the hip and its toes.
 export const BIRD_KNEE = { min: 25, max: 178 } as const;
-export const isHingedBird = <L extends Omit<BirdLeg, 'hip' | 'far' | 'fore'>>(leg: L): leg is L & { paw: Hinge; digits?: number } => 'paw' in leg;
-
-type Stood = Omit<HingedBirdLeg, 'hip' | 'far' | 'fore'>;
-const hingedOf = (spec: Stood): HingedLeg => ({
+// The leg as skeleton/hinge.ts bends it.
+export const hingedLegOf = (spec: HungBirdLeg): HingedLeg => ({
   thigh: spec.thigh, shin: spec.shin, reach: spec.reach, side: KNEE, walksOn: spec.walksOn, paw: spec.paw,
   ...(spec.digits === undefined ? {} : { digits: spec.digits }), knee: spec.jointLimits ?? BIRD_KNEE,
 });
-// The leg it is as skeleton/hinge.ts bends it, for the laws.
-export const hingedLegOf = hingedOf;
 
-// One such leg toward its goal. As a foot pushes off, its joint peels up
-// over the toe tips, which stay planted, the toes turning with it as far
-// as they are still pinned; given the ground, a swinging foot is lifted as
-// far as its toes need to clear it.
-export function hingedBirdLimb(spec: Stood, hip: Point, goal: Extract<Goal, { kind: 'plant' | 'reach' }>, target: () => Point, ground?: number): Limb {
-  const leg = hingedOf(spec);
+// One leg on the ground or stepping, toward its goal. As a foot pushes off,
+// its joint peels up over the toe tips, which stay planted, the toes
+// turning with it as far as they are still pinned; given the ground, a
+// swinging foot is lifted as far as its toes need to clear it.
+export function hingedBirdLimb(spec: HungBirdLeg, hip: Point, goal: Extract<Goal, { kind: 'plant' | 'reach' }>, target: () => Point, ground?: number): Limb {
+  const leg = hingedLegOf(spec);
   const peel = spec.peel * peeled(goal.step);
   const pinned = held(goal).contact;
   const curled = curledIn(goal.step);
@@ -183,18 +143,6 @@ export function hingedBirdLimb(spec: Stood, hip: Point, goal: Extract<Goal, { ki
 // the toes' back (the metatarsophalangeal joint), as high above the ground
 // as its foot's picture stands it.
 export const feetLine = (ground: number, foot: Foot) => ground - (foot.height - foot.heel.y);
-
-// Each leg posed from its hip to its foot, as gait.ts's legsTo does for a
-// four-legged animal; `steps` (gait.ts's stepsOf, or stepping's) peel the
-// feet as they push off, fold the ankles and draw the toes together as they
-// swing; `ground`, where the toes stand, keeps every swinging foot's
-// drawing above it.
-export const birdLegsTo = (specs: readonly BirdLeg[], hips: readonly Point[], feet: readonly Point[], steps: readonly Step[] = [], ground?: number): Limb[] =>
-  specs.map((s, i) => birdLimb(s, hips[i], feet[i], steps[i], ground));
-
-// Stood (or taking off before its feet leave the ground, or settled after
-// touchdown): each foot planted under its hip, on the feet's line.
-export const plantedLegs = (specs: readonly BirdLeg[], hips: readonly Point[], feet: number): Limb[] => birdLegsTo(specs, hips, restingFeet(specs, hips, feet));
 
 // A bird's walk: two legs half a cycle apart, each foot down for more than
 // half the stride, so both are down for a moment at each change (Gatesy and
@@ -292,7 +240,7 @@ function airLeg(reach: number, at: AirLegs, standing: number): Required<AirLeg> 
 // One leg in the air, the knee forward of it, the toes drawn together until
 // it reaches to land, their picture turned with the tarsus: as it stands,
 // or as far as the pose turns them.
-function airLimb(spec: BirdLeg, hip: Point, reach: number, at: AirLegs): Limb {
+export function airLimb(spec: HungBirdLeg, hip: Point, reach: number, at: AirLegs = AIR_LEGS): Limb {
   const { ankle: share, lean: posed, toes } = airLeg(reach, at, spec.walksOn.lean - 90);
   const above = spec.thigh + spec.shin;
   const ankle = { x: hip.x + share.x * above, y: hip.y + share.y * above };
@@ -315,15 +263,5 @@ export function rehung(at: AirLegs, was: Hung, now: Hung): AirLegs {
   return { tucked: moved(at.tucked), trailing: moved(at.trailing), reaching: moved(at.reaching) };
 }
 
-// Where a foot in the air is.
-export const airFoot = (spec: BirdLeg, hip: Point, reach: number, at: AirLegs = AIR_LEGS): Point => airLimb(spec, hip, reach, at).foot;
-
-export const airLegsTo = (specs: readonly BirdLeg[], hips: readonly Point[], reach: number, at: AirLegs = AIR_LEGS): Limb[] =>
-  specs.map((s, i) => airLimb(s, hips[i], reach, at));
-
 // The lab's joints view names a bird's joints by these.
 export const BIRD_JOINTS = { hip: 'hip', knee: 'knee', ankle: 'intertarsal joint (ankle)', foot: 'toes (metatarsophalangeal joint)' } as const;
-export const birdJointGuides = (limbs: readonly Limb[]): Guide[] => limbs.flatMap((l) => [
-  { name: BIRD_JOINTS.hip, at: l.hip }, { name: BIRD_JOINTS.knee, at: l.knee },
-  { name: BIRD_JOINTS.ankle, at: l.ankle }, { name: BIRD_JOINTS.foot, at: l.foot },
-]);

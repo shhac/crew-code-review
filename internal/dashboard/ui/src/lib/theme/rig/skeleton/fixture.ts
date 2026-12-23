@@ -2,15 +2,14 @@
 // of attachment (its body and head on joints, a foot on its joint's own
 // frame, its tail rigid on a bone, its neck a span, its legs bars), a head
 // with two variants, curled and spread feet, and a z override that brings
-// its tail over its body. It is also drawn as rigs are drawn today, from
-// the same numbers, so the two can be held to the same rendered plan.
-import { degrees } from '../../math';
+// its tail over its body.
 import type { Point } from '../../pointer';
 import { curledIn } from '../bird';
-import { legsTo, stepping, type QuadLeg, type Step } from '../gait';
+import { stepping, type QuadLeg, type Step } from '../gait';
 import { blinking, breath } from '../life';
-import { turnAbout, turned, type DrawnLeg, type Foot, type Frame, type Layer, type LimbArt, type RigPose, type Turn } from '../rig';
+import { turnAbout, turned, type Foot, type Frame, type LimbArt, type RigPose, type Turn } from '../rig';
 import { compose } from './compose';
+import { restingPaw } from './hinge';
 import type { Body, JointSpec, LimbSpec, Piece, PoseSpec, Role, Skeleton } from './types';
 
 export const SCALE = 1.5;
@@ -47,7 +46,7 @@ export type Mode = 'walk' | 'stand' | 'curl';
 export const MODES: readonly Mode[] = ['walk', 'stand', 'curl'];
 export type Moment = { mode: Mode; now: number; walked: number; still: boolean };
 
-// What it is doing at a moment, in numbers both builds share: the body's
+// What it is doing at a moment, in numbers: the body's
 // turn and breath, the head's nod, the ears' and the tail's turns, where
 // the feet go and how far through its step each is (a foot in the air is
 // drawn curled, as a bird's are), whether it blinks, and whether its tail is over its body.
@@ -80,11 +79,14 @@ const limbJoints = (code: string, pair: 0 | 1, root: Point, names: readonly stri
   derived(`${code}J1`, `${code}J0`, leg(pair)(1), names[1]), derived(`${code}J2`, `${code}J1`, leg(pair)(2), names[2]),
   derived(`${code}J3`, `${code}J2`, leg(pair)(3), names[3]), derived(`${code}J4`, `${code}J3`, leg(pair)(4), 'toe tip', tip),
 ];
-const limbOf = (code: string, pair: 0 | 1, spec: QuadLeg): LimbSpec => ({
-  id: code, pair, side: 'near', ground: FEET, solve: 'quad',
-  joints: { root: `${code}J0`, middle: `${code}J1`, lower: `${code}J2`, end: `${code}J3`, tip: `${code}J4` },
-  leg: { reach: spec.reach, thigh: spec.thigh, shin: spec.shin, bend: spec.bend, walksOn: spec.walksOn },
-});
+const limbOf = (code: string, pair: 0 | 1, spec: QuadLeg): LimbSpec => {
+  const leg = { reach: spec.reach, thigh: spec.thigh, shin: spec.shin, side: spec.bend === 1 ? -1 : 1, walksOn: spec.walksOn } as const;
+  return {
+    id: code, pair, side: 'near', ground: FEET, solve: 'hinged',
+    joints: { root: `${code}J0`, middle: `${code}J1`, lower: `${code}J2`, end: `${code}J3`, tip: `${code}J4` },
+    leg: { ...leg, paw: { rest: restingPaw(leg, spec.hip, FEET), limits: { min: -90, max: 90 } } },
+  };
+};
 const toeTip = (spec: QuadLeg) => ({ x: spec.hip.x + spec.reach + TOES.width - TOES.heel.x, y: GROUND });
 const SKELETON = {
   joints: [
@@ -152,40 +154,3 @@ export function poseOf(at: Moment): PoseSpec {
 }
 
 export const fixtureRig = (at: Moment): RigPose => compose(BODY, (now) => poseOf({ ...at, now }), at.now);
-
-// The same animal drawn as rigs are drawn today: nested groups turned about
-// hand-placed pivots, legs posed by legsTo and drawn by their layers, its
-// rigid tail turned about its root as far as its bone has turned.
-const squashed = (p: Point, pivot: Point, by: number): Point => ({ x: p.x, y: pivot.y + (p.y - pivot.y) * by });
-const picture = (name: string, src: string, box: { x: number; y: number; width: number; height: number }, hidden = false): Layer => ({ kind: 'image', name, src, ...box, hidden });
-const lean = (from: Point, to: Point) => degrees(Math.atan2(to.x - from.x, from.y - to.y));
-const direction = (from: Point, to: Point) => degrees(Math.atan2(to.y - from.y, to.x - from.x));
-
-function neckLayer(nod: Turn, src: string): Layer {
-  const top = turned(nod, NECK_TOP);
-  const length = Math.hypot(NECK_TOP.x - NECK_ROOT.x, NECK_TOP.y - NECK_ROOT.y);
-  const stood: Layer = { kind: 'group', turn: turnAbout(-lean(NECK_ROOT, NECK_TOP), NECK_ROOT), layers: [picture('neck', src, NECK_BOX)] };
-  const stretched: Layer = { kind: 'group', turn: turnAbout(0, { x: NECK_ROOT.x, y: NECK_ROOT.y - NECK_HELD }), foreshorten: (Math.hypot(top.x - NECK_ROOT.x, top.y - NECK_ROOT.y) - NECK_HELD) / (length - NECK_HELD), layers: [stood] };
-  return { kind: 'group', turn: turnAbout(lean(NECK_ROOT, top), NECK_ROOT), layers: [stretched] };
-}
-
-export function legacyFixture(at: Moment): RigPose {
-  const s = stanceOf(at);
-  const hips = LEGS.map((l) => turned(s.body, l.hip));
-  const feet = s.feet(hips);
-  const nodded = (p: Point) => turned(s.body, squashed(turned(s.nod, p), PELVIS, s.breath));
-  const muzzle = nodded(MUZZLE);
-  const posed = legsTo(LEGS, hips, s.reach ? [feet[0], { x: muzzle.x + BY.x, y: muzzle.y + BY.y }] : feet, s.reach ? [s.steps[0], REACHING] : s.steps);
-  const curled = (i: number) => (s.reach && i === 1) || curledIn(s.steps[i]);
-  const legs: DrawnLeg[] = posed.map((limb, i) => ({ limb: { ...limb, curled: curled(i) }, art: ART, width: WIDTH, haunch: HAUNCH, fore: LEGS[i].fore, taper: false }));
-  const tailFrom = turned(s.body, squashed(TAIL, PELVIS, s.breath));
-  const tailTo = turned(s.body, squashed(turned(turnAbout(s.tail, TAIL), TAIL_TIP), PELVIS, s.breath));
-  const tail: Layer = { kind: 'group', turn: turnAbout(direction(tailFrom, tailTo) - direction(TAIL, TAIL_TIP), TAIL, tailFrom.x - TAIL.x, tailFrom.y - TAIL.y), layers: [picture('tail', 'fixture-tail.webp', TAIL_BOX)] };
-  const head: Layer = {
-    kind: 'group', turn: s.nod,
-    layers: [{ kind: 'group', turn: turnAbout(s.ears, EAR), layers: [picture('ears', 'fixture-ears.webp', EARS_BOX)] }, picture('head', 'fixture-head.webp', HEAD_BOX, s.blink), picture('head', 'fixture-head-shut.webp', HEAD_BOX, !s.blink)],
-  };
-  const body: Layer = { kind: 'group', turn: s.body, scaleY: s.breath, layers: [neckLayer(s.nod, 'fixture-neck.webp'), picture('body', 'fixture-body.webp', BODY_BOX), neckLayer(s.nod, 'fixture-neck-fur.webp'), head] };
-  const side = (fur: boolean): Layer => ({ kind: 'legs', name: 'near legs', legs, far: false, fur });
-  return { ...FRAME, layers: s.tailOver ? [side(false), body, side(true), tail] : [tail, side(false), body, side(true)] };
-}

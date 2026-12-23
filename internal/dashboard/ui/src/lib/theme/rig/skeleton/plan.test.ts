@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { turnAbout, type Layer, type RigPose } from '../rig';
+import { NO_BONES } from '../test-rig';
 import { planDiff, planOf } from './plan';
 
-const pose = (layers: readonly Layer[]): RigPose => ({ width: 10, height: 10, anchor: { x: 5, y: 10 }, scale: 2, layers });
+const pose = (layers: readonly Layer[]): RigPose => ({ width: 10, height: 10, anchor: { x: 5, y: 10 }, scale: 2, layers, skeleton: NO_BONES });
 const picture = { kind: 'image', name: 'body', src: 'body.webp', x: 2, y: 3, width: 4, height: 2 } as const;
 
 describe('planOf', () => {
@@ -21,10 +22,10 @@ describe('planOf', () => {
     expect(plan.frame).toEqual({ width: 10, height: 10, anchor: { x: 5, y: 10 }, scale: 2 });
   });
 
-  it('reads a leg piece stretched to its box, a foot keeping its shape, and every guide', () => {
-    const foot = { src: 'foot.webp', fur: 'foot-fur.webp', width: 3, height: 2, heel: { x: 1, y: 0.5 } };
-    const leg = { limb: { hip: { x: 0, y: 0 }, knee: { x: 0, y: 2 }, ankle: { x: 0, y: 4 }, foot: { x: 0, y: 4 }, paw: 0 }, art: { bone: 'bone.webp', boneFur: 'bone-fur.webp', knee: false, foot }, width: 2, haunch: 2, fore: true, taper: false };
-    const plan = planOf({ ...pose([{ kind: 'legs', name: 'near legs', legs: [leg], far: false, fur: false }]), guides: [{ name: 'hip', at: { x: 1, y: 2 } }] });
+  it('reads a bar stretched to its box, a foot keeping its shape, and every guide', () => {
+    const box = { x: 0, y: 0, width: 3, height: 2 };
+    const piece = (id: string, aspect: 'none' | 'default'): Layer => ({ kind: 'piece', id, name: 'near legs', src: `${id}.webp`, box, aspect, matrix: [1, 0, 0, 1, 0, 0] });
+    const plan = planOf({ ...pose([piece('bone', 'none'), piece('foot', 'default')]), guides: [{ name: 'hip', at: { x: 1, y: 2 } }] });
     expect(plan.draws.map((d) => (d.kind === 'image' ? [d.href, d.aspect, d.ratio] : d.kind))).toEqual([['bone.webp', 'none', null], ['foot.webp', 'default', 1.5]]);
     expect(plan.guides).toEqual([{ name: 'hip', at: { x: 1, y: 2 } }]);
   });

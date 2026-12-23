@@ -4,7 +4,7 @@
 // those it authors, a limb's constraint for those the limb owns), and its
 // parts hang from them. See .ai-cache/plan-skeleton-rigs.md.
 import type { Point } from '../../pointer';
-import type { AirLegs, BirdLeg } from '../bird';
+import type { AirLegs, HungBirdLeg } from '../bird';
 import type { SprawledLeg } from '../hexapod';
 import type { Limb, QuadLeg, Step } from '../gait';
 import type { Frame, Layer, Outline, Turn } from '../rig';
@@ -45,11 +45,10 @@ export type BoneSpec = { from: string; to: string; name: string; stretch?: { min
 export type Handle = string | { on: string; at: Point };
 
 // A limb: its root (authored) and the joints its constraint owns, the tip
-// (the toes' end) carried on the foot. `leg` is today's QuadLeg (a bird's
-// BirdLeg) less what the skeleton owns, so the solvers run as they are;
-// `ground` is where its foot stands at rest, `leg.reach` ahead of its root.
+// (the toes' end) carried on the foot. `leg` is what its solver takes of it,
+// less what the skeleton owns; `ground` is where its foot stands at rest,
+// `leg.reach` ahead of its root.
 type Owned = { root: string; middle: string; lower: string; end: string; tip?: string };
-type LimbOf<S extends string, L extends QuadLeg> = { id: string; pair: number; side: Side; joints: Owned; ground: number; solve: S; leg: Omit<L, 'hip' | 'far' | 'fore'> };
 // How far a hinge may turn, in degrees.
 export type Limits = { min: number; max: number };
 // A hinge's turn at rest and how far it may turn from there; `planted`, how
@@ -68,7 +67,7 @@ export type Hinge = { rest?: number; limits: Limits; planted?: Limits };
 // where it does not say, they keep the turn they had planted, so a lifted
 // paw keeps its planted shape. `print`: its foot's picture, which a
 // swinging foot lifts clear of the ground a plant goal gives.
-export type HingedLeg = Omit<QuadLeg, 'hip' | 'far' | 'fore' | 'bend' | 'bendFrame' | 'jointLimits'> & { side: 1 | -1; knee?: Limits; paw: Hinge; digits?: number; print?: Print };
+export type HingedLeg = Omit<QuadLeg, 'hip' | 'far' | 'fore' | 'bend' | 'jointLimits'> & { side: 1 | -1; knee?: Limits; paw: Hinge; digits?: number; print?: Print };
 // A foot's picture's box about its joint, for the ground it must clear.
 export type Print = { width: number; height: number; heel: Point };
 // An arm (a cupid's): two bones from the shoulder to the wrist, the elbow to
@@ -77,7 +76,7 @@ export type Print = { width: number; height: number; heel: Point };
 // its shoulder down to its ground.
 type Arm = { thigh: number; shin: number; reach: number; side?: 1 | -1 };
 type Member<S extends string, L> = { id: string; pair: number; side: Side; joints: Owned; ground: number; solve: S; leg: L };
-export type LimbSpec = LimbOf<'quad', QuadLeg> | LimbOf<'bird', BirdLeg> | Member<'hinged', HingedLeg> | Member<'arm', Arm> | Member<'sprawled', SprawledLeg>;
+export type LimbSpec = Member<'bird', HungBirdLeg> | Member<'hinged', HingedLeg> | Member<'arm', Arm> | Member<'sprawled', SprawledLeg>;
 export type LimbKind = LimbSpec['solve'];
 
 export type Skeleton = { joints: readonly JointSpec[]; bones: readonly BoneSpec[]; limbs: readonly LimbSpec[] };
@@ -90,7 +89,7 @@ export type JointPose = { angle?: number; squash?: { by: number; axis?: number }
 
 // What a limb's constraint reaches for: a foot planted (or stepping, with
 // its step; a bird's kept clear of `ground`), a handle reached, or a bird's
-// legs in the air (bird.ts's airLegsTo `reach`; `carried`, tucked up held
+// legs in the air (bird.ts's airLimb `reach`; `carried`, tucked up held
 // as the body holds them, turning with it, trailing or reaching set
 // against the ground as they were), or a limb
 // swung `swing`

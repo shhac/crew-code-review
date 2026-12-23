@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { legendOf, skeletonFromPosed } from '../../../../lab/skeleton';
-import type { Limb } from '../gait';
-import { legsOf, solesOf } from '../test-rig';
-import { BODY, fixtureRig, legacyFixture, MODES, type Moment } from './fixture';
+import { BODY, fixtureRig, MODES, type Moment } from './fixture';
 import { LAWS, type Seen } from './laws';
-import { planDiff, planOf } from './plan';
+import { planOf } from './plan';
 
 // Its modes over a few seconds, moving and held still, as the lab plays them.
 const MOMENTS: Moment[] = MODES.flatMap((mode) => [false, true].flatMap((still) => Array.from({ length: 120 }, (_, i) => ({ mode, now: i * 40, walked: i * 0.5, still }))));
@@ -21,20 +19,6 @@ describe('the test animal built on a skeleton', () => {
     const order = (mode: Moment['mode']) => fixtureRig({ mode, now: 0, walked: 0, still: false }).layers.map((l) => (l.kind === 'piece' ? l.name : l.kind));
     expect(order('walk')[0]).toBe('tail');
     expect(order('curl').at(-1)).toBe('tail');
-  });
-
-  it('draws exactly what the same animal drawn as rigs are today draws, in every moment', () => {
-    for (const at of MOMENTS) expect(planDiff(drawn(at), { ...planOf(legacyFixture(at)), guides: [] }), `${at.mode} at ${at.now}${at.still ? ', still' : ''}`).toEqual([]);
-  });
-
-  it('has its legs where the solver puts them, read from its skeleton', () => {
-    for (const at of MOMENTS.filter((_, i) => i % 7 === 0)) {
-      const [skeleton, legacy] = [fixtureRig(at), legacyFixture(at)];
-      // The hips found through matrices, not turned(), so to rounding.
-      const numbers = (l: Limb) => [l.hip, l.knee, l.ankle, l.foot].flatMap((p) => [p.x, p.y]).concat(l.paw);
-      expect(legsOf(skeleton).map(numbers)).toEqual(legsOf(legacy).map((l) => numbers(l).map((n) => expect.closeTo(n, 9))));
-      solesOf(skeleton).forEach((sole, i) => expect(sole).toBeCloseTo(solesOf(legacy)[i], 9));
-    }
   });
 
   it('keeps every law', () => {

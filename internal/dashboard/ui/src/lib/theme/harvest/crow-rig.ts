@@ -1,6 +1,6 @@
 import { clamp, rad, smooth } from '../math';
 import type { Point } from '../pointer';
-import { birdStepping, birdWalk, curledIn, feetLine, headBob, INTERTARSAL_HINGE, rehung, stepRise, type AirLegs, type HingedBirdLeg } from '../rig/bird';
+import { birdStepping, birdWalk, curledIn, feetLine, headBob, INTERTARSAL_HINGE, rehung, stepRise, type AirLegs, type BirdLeg } from '../rig/bird';
 import { flightAt, flightsOf, gaitPhase, type Gait } from '../rig/gait';
 import { gazeFrom } from '../rig/gaze';
 import { blinking, breath } from '../rig/life';
@@ -156,7 +156,7 @@ const LEG = {
 // The hips where the femur from each knee puts them, the far well behind
 // the near, as the reference stands them.
 const HIP = { x: 23.39, y: 15.69 };
-const LEGS: HingedBirdLeg[] = [
+const LEGS: BirdLeg[] = [
   { ...LEG, hip: { x: HIP.x - 2.2, y: HIP.y - 0.3 }, reach: 19.8 - (HIP.x - 2.2), far: true },
   { ...LEG, hip: HIP, reach: 23.5 - HIP.x, far: false },
 ];

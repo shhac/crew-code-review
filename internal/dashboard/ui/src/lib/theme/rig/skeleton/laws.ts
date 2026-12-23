@@ -6,7 +6,7 @@ import { degrees } from '../../math';
 import type { Point } from '../../pointer';
 import { intertarsalTurn } from '../bird';
 import type { Limb } from '../gait';
-import { piecesOf, type DrawnLeg, type Layer, type RigPose } from '../rig';
+import type { Layer, RigPose } from '../rig';
 import { flatLayers, pageReach, rigBounds, solesOf } from '../test-rig';
 import { kneeAngle, pawAngle, wrap } from './hinge';
 import { planDiff, type Plan, type PlanDraw } from './plan';
@@ -26,18 +26,14 @@ const length = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y);
 // Each leg as posed, in the order legsOf and solesOf list them, and whether
 // it stands on its toes, a bone rising from them to the hock or wrist.
 type Leg = { limb: Limb; toes: boolean; inAir?: boolean };
-const drawnLegs = (pose: RigPose): DrawnLeg[] => flatLayers(pose.layers).flatMap((l) => (l.kind === 'legs' && !l.fur ? [...l.legs] : []));
-const legsIn = (pose: RigPose): Leg[] => (pose.skeleton
-  ? pose.skeleton.limbs.map(({ limb, inAir }) => ({ limb, toes: length(limb.ankle, limb.foot) > EPSILON, inAir }))
-  : drawnLegs(pose).map(({ limb, art }) => ({ limb, toes: art.knee && length(limb.ankle, limb.foot) > EPSILON })));
+const legsIn = (pose: RigPose): Leg[] => pose.skeleton.limbs.map(({ limb, inAir }) => ({ limb, toes: length(limb.ankle, limb.foot) > EPSILON, inAir }));
 const downIn = (s: Seen) => solesOf(s.pose).map((y) => y >= s.pose.anchor.y - EPSILON);
 // The moments of one mode in turn, each with the one before it.
 const pairs = (seen: readonly Seen[]) => seen.slice(1).flatMap((s, i) => (seen[i].mode === s.mode ? [[seen[i], s] as const] : []));
 const shown = (d: PlanDraw) => d.visible && d.opacity > 0;
 
-// Each bone keeps its length, from the first moment it is drawn: on a
-// skeleton, every bone not declaring a stretch (one that does stays within
-// it); otherwise each leg piece. A skeleton's bones are measured with the
+// Each bone keeps its length, from the first moment it is drawn, or, where
+// it declares a stretch, stays within it. Bones are measured with the
 // squashes of the joints above them taken out: a breath squashes everything
 // hung from the body, the tail's bones with it, but it is not a stretch,
 // and a bone should not have to declare one to breathe; nor is a wing seen
@@ -54,7 +50,7 @@ const bonesKeepLength: Law = ({ moving }) => {
   };
   // A leg sprawled across the view keeps each bone's length in depth,
   // however it is foreshortened.
-  const deep = (s: Seen) => (s.pose.skeleton?.limbs ?? []).forEach(({ code, limb }) => {
+  const deep = (s: Seen) => s.pose.skeleton.limbs.forEach(({ code, limb }) => {
     const { depth } = limb;
     if (!depth) return;
     const span = (a: Point, da: number, b: Point, db: number) => Math.hypot(b.x - a.x, b.y - a.y, db - da);
@@ -64,14 +60,13 @@ const bonesKeepLength: Law = ({ moving }) => {
   });
   moving.forEach((s) => {
     deep(s);
-    if (s.pose.skeleton) return s.pose.skeleton.bones.forEach((b) => keep(`${b.code} (${b.name})`, b.length, s, b.stretch));
-    drawnLegs(s.pose).forEach((leg, i) => piecesOf(leg).forEach((p, k) => keep(`leg ${i} piece ${k} (${p.src.split('/').pop()})`, length(p.from, p.to), s)));
+    s.pose.skeleton.bones.forEach((b) => keep(`${b.code} (${b.name})`, b.length, s, b.stretch));
   });
   return [...broken.values()];
 };
 
 // Every joint with limits keeps its turn within them.
-const limitsHold: Law = ({ moving, still }) => [...moving, ...still].flatMap((s) => (s.pose.skeleton?.joints ?? []).flatMap((j) => {
+const limitsHold: Law = ({ moving, still }) => [...moving, ...still].flatMap((s) => s.pose.skeleton.joints.flatMap((j) => {
   if (!j.limits || (j.angle >= j.limits.min && j.angle <= j.limits.max)) return [];
   return [`${j.code} (${j.name}) turned ${j.angle.toFixed(2)} ${where(s)}`];
 }));
@@ -79,7 +74,7 @@ const limitsHold: Law = ({ moving, still }) => [...moving, ...still].flatMap((s)
 // Every leg bent at hinges keeps its knee and its paw within their limits
 // (types.ts's HingedLeg), whatever its toes are doing; and planted on its
 // toes (flat on the ground), its paw within what it bears.
-const hingesHold: Law = ({ moving, still }) => [...moving, ...still].flatMap((s) => (s.pose.skeleton?.limbs ?? []).flatMap(({ code, limb, hinges }) => {
+const hingesHold: Law = ({ moving, still }) => [...moving, ...still].flatMap((s) => s.pose.skeleton.limbs.flatMap(({ code, limb, hinges }) => {
   if (!hinges) return [];
   const knee = kneeAngle(limb, hinges.side);
   const paw = pawAngle(limb, hinges.toes);
@@ -101,7 +96,7 @@ const hingesHold: Law = ({ moving, still }) => [...moving, ...still].flatMap((s)
 // flat, about square to it, and off the ground they ease toward its line,
 // so a turn past this is the toes doubled back on the foot.
 const TOES_FOLD = 120;
-const toesNeverFoldBack: Law = ({ moving, still }) => [...moving, ...still].flatMap((s) => (s.pose.skeleton?.limbs ?? []).flatMap(({ code, limb, hinges }) => {
+const toesNeverFoldBack: Law = ({ moving, still }) => [...moving, ...still].flatMap((s) => s.pose.skeleton.limbs.flatMap(({ code, limb, hinges }) => {
   if (!hinges?.toes) return [];
   const turn = wrap(limb.paw - degrees(Math.atan2(limb.foot.y - limb.ankle.y, limb.foot.x - limb.ankle.x)));
   return Math.abs(turn) > TOES_FOLD ? [`${code} toes turned ${turn.toFixed(2)} from the bone up to them ${where(s)}`] : [];
@@ -110,7 +105,7 @@ const toesNeverFoldBack: Law = ({ moving, still }) => [...moving, ...still].flat
 // A bird's intertarsal joint (the ankle, taken for a backward knee) never
 // opens backwards past straight, nor folds the tarsus through the
 // drumstick.
-const intertarsalHolds: Law = ({ moving, still }) => [...moving, ...still].flatMap((s) => (s.pose.skeleton?.limbs ?? []).flatMap(({ code, limb, intertarsal }) => {
+const intertarsalHolds: Law = ({ moving, still }) => [...moving, ...still].flatMap((s) => s.pose.skeleton.limbs.flatMap(({ code, limb, intertarsal }) => {
   if (!intertarsal) return [];
   const turn = intertarsalTurn(limb);
   const read = intertarsal.min + ((((turn - intertarsal.min) % 360) + 360) % 360);

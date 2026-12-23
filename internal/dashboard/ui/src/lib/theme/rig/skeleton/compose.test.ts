@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { render } from 'svelte/server';
 import type { Point } from '../../pointer';
-import { legsTo, type QuadLeg } from '../gait';
 import Rig from '../Rig.svelte';
-import { legImages, lidLayers, stillPicture, turnAbout, turned, type ArtLeg, type DrawnLeg, type Frame, type Layer, type LimbArt, type RigPose } from '../rig';
-import { rigBounds } from '../test-rig';
+import { lidLayers, turnAbout, turned, type ArtLeg, type Frame, type Layer, type LimbArt, type RigPose } from '../rig';
+import { NO_BONES, rigBounds } from '../test-rig';
+import { applied } from './affine';
 import { compose } from './compose';
 import { rootsOf } from './forward';
+import { kneeAngle, restingPaw } from './hinge';
 import { standing } from './limbs';
 import { limbPieces } from './tetrapod';
 import { wholePicture } from './picture';
@@ -14,7 +15,7 @@ import { planDiff, planOf } from './plan';
 import type { Body, JointSpec, LimbSpec, Piece, PoseSpec, Skeleton } from './types';
 
 const FRAME: Frame = { width: 30, height: 20, anchor: { x: 15, y: 18 }, scale: 1.5 };
-const drawing = (layers: readonly Layer[]): RigPose => ({ ...FRAME, layers });
+const drawing = (layers: readonly Layer[]): RigPose => ({ ...FRAME, layers, skeleton: NO_BONES });
 const joint = (id: string, parent: string | null, at: Point, more: Partial<JointSpec> = {}): JointSpec =>
   ({ id, parent, at, role: { part: 'spine', index: 0 }, name: id, ...more });
 const posing = (over: Partial<PoseSpec> = {}): PoseSpec => ({ root: turnAbout(0, { x: 0, y: 0 }), joints: {}, limbs: {}, show: {}, z: {}, ...over });
@@ -22,6 +23,19 @@ const drawn = (body: Body, pose: PoseSpec | ((now: number) => PoseSpec), now = 0
 // Two drawings draw the same, guides aside (a composed animal marks its
 // joints).
 const same = (a: RigPose, b: RigPose) => planDiff({ ...planOf(a), guides: [] }, { ...planOf(b), guides: [] });
+const near = (p: Point) => ({ x: expect.closeTo(p.x, 9), y: expect.closeTo(p.y, 9) });
+type PieceLayer = Extract<Layer, { kind: 'piece' }>;
+const pieceOf = (pose: RigPose, id: string): PieceLayer => {
+  const found = pose.layers.find((l): l is PieceLayer => l.kind === 'piece' && l.id === id);
+  if (!found) throw new Error(`no piece ${id}`);
+  return found;
+};
+// Where a point this share of the way along a bar's picture, midway across
+// it, lands; and where a point in a piece's own frame does.
+const alongBar = (p: PieceLayer, share: number) => applied(p.matrix, { x: p.box.x + share * p.box.width, y: p.box.y + p.box.height / 2 });
+const degreesFrom = (a: Point, b: Point) => (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+const turnOf = (p: PieceLayer) => degreesFrom(applied(p.matrix, { x: 0, y: 0 }), applied(p.matrix, { x: 1, y: 0 }));
+const apart = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y);
 
 const box = { x: 4, y: 3, width: 8, height: 5 };
 const picture = (name: string, src: string, b = box, hidden = false): Layer => ({ kind: 'image', name, src, ...b, hidden });
@@ -93,9 +107,9 @@ describe('a piece hung on a bone, or stretched between two handles', () => {
 
   it('measures a bone with the breath above it taken out, though its joints are drawn breathing', () => {
     const breathing = drawn(body, posing({ root: turnAbout(8, { x: 12, y: 9 }), joints: { body: { squash: { by: 1.2 } }, tail: { angle: -25 } } }));
-    const tip = breathing.skeleton?.joints.find((j) => j.id === 'tail tip')?.at;
+    const tip = breathing.skeleton.joints.find((j) => j.id === 'tail tip')?.at;
     expect(tip && turned(turnAbout(8, { x: 12, y: 9 }), turned(turnAbout(-25, tailRoot), { x: 2, y: 6 })).y - tip.y).not.toBeCloseTo(0, 3);
-    expect(breathing.skeleton?.bones.map((b) => b.length)).toEqual([expect.closeTo(Math.hypot(4, 3), 9)]);
+    expect(breathing.skeleton.bones.map((b) => b.length)).toEqual([expect.closeTo(Math.hypot(4, 3), 9)]);
   });
 
   it('stretches a span as the pigeon\'s neck is stood up, stretched from where it is held and leant to the head, breath and all', () => {
@@ -121,13 +135,16 @@ describe('a piece hung on a bone, or stretched between two handles', () => {
 describe('a leg built on a limb', () => {
   const foot = { src: 'foot.webp', fur: 'foot-fur.webp', width: 3, height: 2, heel: { x: 1, y: 1.2 } };
   const curled = { src: 'curled.webp', fur: 'curled-fur.webp', width: 2, height: 2.4, heel: { x: 0.8, y: 0.5 } };
-  const art: LimbArt = { bone: 'bone.webp', boneFur: 'bone-fur.webp', thigh: { src: 'thigh.webp', fur: 'thigh-fur.webp', anchors: { start: 0.2, end: 0.9 } }, knee: true, foot, curled };
-  const leg: QuadLeg = { hip: { x: 8, y: 10 }, reach: 0.5, thigh: 3, shin: 3, bend: 1, fore: false, far: true, walksOn: { kind: 'toes', length: 1.4, lean: 12, fold: 60 } };
-  const limb: LimbSpec = { id: 'hind', pair: 1, side: 'far', joints: { root: 'L3J0', middle: 'L3J1', lower: 'L3J2', end: 'L3J3' }, ground: 15.8, solve: 'quad', leg: { reach: 0.5, thigh: 3, shin: 3, bend: 1, walksOn: leg.walksOn } };
+  const HIP = { x: 8, y: 10 };
+  const bent = { reach: 0.5, thigh: 3, shin: 3, side: -1, walksOn: { kind: 'toes', length: 1.4, lean: 12, fold: 60 } } as const;
+  const limb: LimbSpec = {
+    id: 'hind', pair: 1, side: 'far', joints: { root: 'L3J0', middle: 'L3J1', lower: 'L3J2', end: 'L3J3' }, ground: 15.8, solve: 'hinged',
+    leg: { ...bent, paw: { rest: restingPaw(bent, HIP, 15.8), limits: { min: -90, max: 90 } } },
+  };
   const role = (index: 0 | 1 | 2 | 3) => ({ part: 'limb', pair: 1, side: 'far', index }) as const;
   const skeleton: Skeleton = {
     joints: [
-      joint('body', null, { x: 12, y: 9 }), joint('L3J0', 'body', leg.hip, { role: role(0) }),
+      joint('body', null, { x: 12, y: 9 }), joint('L3J0', 'body', HIP, { role: role(0) }),
       ...(['L3J1', 'L3J2', 'L3J3'] as const).map((id, i) => joint(id, 'L3J0', { x: 0, y: 0 }, { derived: true, role: role(i === 0 ? 1 : i === 1 ? 2 : 3) })),
     ],
     bones: [{ from: 'L3J0', to: 'L3J1', name: 'femur' }, { from: 'L3J1', to: 'L3J2', name: 'tibia' }, { from: 'L3J2', to: 'L3J3', name: 'metatarsus' }],
@@ -141,30 +158,53 @@ describe('a leg built on a limb', () => {
   };
   const body: Body = { frame: FRAME, skeleton, pieces: [bar('thigh', 'L3J0', 'L3J1', 2.4, 'thigh.webp', 'thigh-fur.webp', { start: 0.2, end: 0.9 }), bar('shank', 'L3J1', 'L3J2', 1.6, 'bone.webp', 'bone-fur.webp'), bar('toes', 'L3J2', 'L3J3', 1.6, 'bone.webp', 'bone-fur.webp'), footPiece] };
 
-  it('lays its bars and its foot exactly as legImages does, the far side shaded and the fur pass flush from the hip', () => {
+  it('lays its bars between its joints and its foot on its heel, the far side shaded and the fur over the outlines', () => {
     const root = turnAbout(-6, { x: 12, y: 9 }, 0, -0.4);
     for (const [at, step] of [[{ x: 9, y: 15.8 }, { down: true, t: 0.5 }], [{ x: 10, y: 14.6 }, { down: false, t: 0.4 }]] as const) {
       const curl = !step.down;
-      const pose = posing({ root, joints: { body: { squash: { by: 1.05 } } }, limbs: { hind: { kind: 'plant', at, step } }, show: { foot: curl ? 'curled' : 'toes' } });
-      const hip = turned(root, leg.hip);
-      const [posed] = legsTo([leg], [hip], [at], [step]);
-      const drawnLeg: DrawnLeg = { limb: { ...posed, curled: curl }, art, width: 1.6, haunch: 2.4, fore: false, taper: false };
-      const groups = drawing([false, true].map((fur) => ({ kind: 'legs', name: 'far legs', legs: [drawnLeg], far: true, fur })));
-      expect(legImages(drawnLeg, false).map((i) => i.href)).toEqual(['thigh.webp', 'bone.webp', 'bone.webp', 'foot.webp', 'curled.webp']);
-      expect(same(drawn(body, pose), groups)).toEqual([]);
-      expect(drawn(body, pose).layers.every((l) => l.kind === 'piece' && l.leg)).toBe(true);
+      const pose = drawn(body, posing({ root, joints: { body: { squash: { by: 1.05 } } }, limbs: { hind: { kind: 'plant', at, step } }, show: { foot: curl ? 'curled' : 'toes' } }));
+      const { limb: posed } = pose.skeleton.limbs[0];
+      expect(posed.foot).toEqual(near(at));
+      expect(posed.paw === 0).toBe(step.down);
+      expect(pose.layers.map((l) => (l.kind === 'piece' ? l.id : l.kind))).toEqual([
+        'thigh', 'shank', 'toes', 'foot (toes)', 'foot (curled)', 'thigh, fur', 'shank, fur', 'toes, fur', 'foot, fur (toes)', 'foot, fur (curled)',
+      ]);
+      expect(pose.layers.every((l) => l.kind === 'piece' && l.leg && l.far)).toBe(true);
+      for (const pass of ['', ', fur']) {
+        // The thigh by its registered joint centres, the plain bars half
+        // their thickness past each joint.
+        const thigh = pieceOf(pose, `thigh${pass}`);
+        expect([alongBar(thigh, 0.2), alongBar(thigh, 0.9)]).toEqual([near(posed.hip), near(posed.knee)]);
+        for (const [id, from, to] of [['shank', posed.knee, posed.ankle], ['toes', posed.ankle, posed.foot]] as const) {
+          const bar = pieceOf(pose, `${id}${pass}`);
+          expect([bar.box.x, bar.box.width, bar.box.height]).toEqual([-0.8, expect.closeTo(apart(from, to) + 1.6, 9), 1.6]);
+          expect([alongBar(bar, 0.8 / bar.box.width), alongBar(bar, 1 - 0.8 / bar.box.width)]).toEqual([near(from), near(to)]);
+        }
+        const feet = (['toes', 'curled'] as const).map((k) => pieceOf(pose, `foot${pass} (${k})`));
+        expect(feet.map((p) => p.opacity)).toEqual(curl ? [0, 1] : [1, 0]);
+        for (const p of feet) {
+          expect(applied(p.matrix, { x: 0, y: 0 })).toEqual(near(posed.foot));
+          expect(turnOf(p)).toBeCloseTo(posed.paw, 9);
+        }
+      }
     }
   });
 
   it('places the joints the limb owns where the solver puts them, coded by role, its root turned with the body but never breathing', () => {
     const root = turnAbout(10, { x: 12, y: 9 });
     const pose = drawn(body, posing({ root, joints: { body: { squash: { by: 1.2 } } } }));
-    const hip = turned(root, leg.hip);
-    const [standing] = legsTo([leg], [hip], [{ x: hip.x + 0.5, y: 15.8 }]);
-    expect(pose.skeleton?.limbs.map((l) => [l.code, l.limb])).toEqual([['L3', standing]]);
-    expect(pose.skeleton?.joints.map((j) => [j.code, j.derived, j.far])).toEqual([['SJ0', false, false], ['L3J0', false, true], ['L3J1', true, true], ['L3J2', true, true], ['L3J3', true, true]]);
-    expect(pose.skeleton?.bones.map((b) => b.code)).toEqual(['L3B0', 'L3B1', 'L3B2']);
-    expect(pose.skeleton?.bones.map((b) => b.length)).toEqual([expect.closeTo(3, 9), expect.closeTo(3, 9), expect.closeTo(1.4, 9)]);
+    const hip = turned(root, HIP);
+    expect(pose.skeleton.limbs.map((l) => l.code)).toEqual(['L3']);
+    // Its toes down at its reach, the bone up from them at its lean, its
+    // knee bent forward.
+    const { limb: stood } = pose.skeleton.limbs[0];
+    const lean = (12 * Math.PI) / 180;
+    expect([stood.hip, stood.foot, stood.paw]).toEqual([near(hip), near({ x: hip.x + 0.5, y: 15.8 }), 0]);
+    expect(stood.ankle).toEqual(near({ x: hip.x + 0.5 - 1.4 * Math.sin(lean), y: 15.8 - 1.4 * Math.cos(lean) }));
+    expect(kneeAngle(stood, -1)).toBeLessThan(180);
+    expect(pose.skeleton.joints.map((j) => [j.code, j.derived, j.far])).toEqual([['SJ0', false, false], ['L3J0', false, true], ['L3J1', true, true], ['L3J2', true, true], ['L3J3', true, true]]);
+    expect(pose.skeleton.bones.map((b) => b.code)).toEqual(['L3B0', 'L3B1', 'L3B2']);
+    expect(pose.skeleton.bones.map((b) => b.length)).toEqual([expect.closeTo(3, 9), expect.closeTo(3, 9), expect.closeTo(1.4, 9)]);
   });
 });
 
@@ -223,17 +263,21 @@ describe('shapes, guides and a whole picture', () => {
   });
 
   it('finds each limb\'s root before its goals, turned with the body and never breathing', () => {
-    const limb: LimbSpec = { id: 'hind', pair: 1, side: 'near', joints: { root: 'hip', middle: 'k', lower: 'a', end: 'f' }, ground: 15, solve: 'quad', leg: { reach: 0, thigh: 2, shin: 2, bend: 1 } };
+    const limb: LimbSpec = { id: 'hind', pair: 1, side: 'near', joints: { root: 'hip', middle: 'k', lower: 'a', end: 'f' }, ground: 15, solve: 'hinged', leg: { reach: 0, thigh: 2, shin: 2, side: -1, paw: { limits: { min: 0, max: 0 } } } };
     const legged: Skeleton = { ...skeleton, joints: [...skeleton.joints, joint('hip', 'body', { x: 7, y: 10 })], limbs: [limb] };
     const hip = rootsOf(legged, { root, joints: { body: { squash: { by: 1.3 } } } }).get('hind');
     const want = turned(root, { x: 7, y: 10 });
     expect([hip?.x, hip?.y]).toEqual([expect.closeTo(want.x, 9), expect.closeTo(want.y, 9)]);
   });
 
-  it('draws one breathing picture as stillPicture does, marking only where it stands', () => {
+  it('draws one breathing picture standing on the anchor, marking only where it stands', () => {
     const ball = { name: 'ball', src: 'ball.webp', width: 9, height: 8 };
-    const picture = wholePicture(FRAME, ball);
-    for (const squash of [1, 1.04]) expect(planDiff(planOf(picture(squash)), planOf(stillPicture(FRAME, ball, squash)))).toEqual([]);
+    const whole = wholePicture(FRAME, ball);
+    for (const squash of [1, 1.04]) {
+      const groups = drawing([{ kind: 'group', turn: turnAbout(0, FRAME.anchor), scaleY: squash, layers: [picture('ball', 'ball.webp', { x: 10.5, y: 10, width: 9, height: 8 })] }]);
+      expect(same(whole(squash), groups)).toEqual([]);
+      expect(whole(squash).guides).toEqual([{ name: 'stands here', at: FRAME.anchor }]);
+    }
   });
 });
 
@@ -252,15 +296,20 @@ describe('an arm whose fist is turned at rest', () => {
   const leg: ArtLeg = { hip: SHOULDER, reach: 1, thigh: 2.5, shin: 2.4, bend: 1, fore: true, far: false, art, width: 1.9, haunch: 1.9 };
   const body: Body = { frame: FRAME, skeleton, pieces: limbPieces(leg, 'L0', { outlined: 0, fur: 1 }) };
 
-  it('lays its fist turned with it from its wrist, as a foot\'s box is, and carries its grip along the fist', () => {
+  it('lays its upper arm\'s fur from the shoulder exactly, its fist turned with it from its wrist, and carries its grip along the fist', () => {
     expect(rest.paw).not.toBeCloseTo(0, 1);
     for (const [at, side] of [[{ x: 13, y: 11 }, 1], [{ x: 8, y: 13.5 }, -1]] as const) {
       const pose = drawn(body, posing({ limbs: { L0: { kind: 'plant', at, side } } }));
-      const posed = pose.skeleton?.limbs[0].limb;
-      if (!posed) throw new Error('no arm');
-      const old = drawing([false, true].map((fur) => ({ kind: 'legs', name: 'near arm', legs: [{ limb: posed, art, width: 1.9, haunch: 1.9, fore: true, taper: false }], far: false, fur })));
-      expect(same(pose, old)).toEqual([]);
-      const grip = pose.skeleton?.joints.find((j) => j.id === 'L0J4')?.at;
+      const posed = pose.skeleton.limbs[0].limb;
+      const [upper, upperFur, forearmFur, fist, fistFur] = ['L0B0', 'L0B0, fur', 'L0B1, fur', 'L0 foot', 'L0 foot, fur'].map((id) => pieceOf(pose, id));
+      expect([upper.box.x, upperFur.box.x + 0, forearmFur.box.x]).toEqual([-0.95, 0, -0.95]);
+      expect(alongBar(upperFur, 0)).toEqual(near(SHOULDER));
+      for (const p of [fist, fistFur]) {
+        expect(p.box).toEqual({ x: -0.35, y: -1, width: 2.4, height: 2 });
+        expect(applied(p.matrix, { x: 0, y: 0 })).toEqual(near(at));
+        expect(turnOf(p)).toBeCloseTo(degreesFrom(posed.knee, at), 9);
+      }
+      const grip = pose.skeleton.joints.find((j) => j.id === 'L0J4')?.at;
       const want = { x: posed.foot.x + 1.1 * Math.cos((posed.paw * Math.PI) / 180), y: posed.foot.y + 1.1 * Math.sin((posed.paw * Math.PI) / 180) };
       expect([grip?.x, grip?.y]).toEqual([expect.closeTo(want.x, 9), expect.closeTo(want.y, 9)]);
     }

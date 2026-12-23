@@ -1,17 +1,18 @@
 // Queries over a rig's drawing, shared by the animals' rig tests.
 import type { Point } from '../pointer';
-import { degrees } from '../math';
-import { artCorners, bone, footBox, footInUse, piecesOf, turnAbout, turned, type DrawnLeg, type Layer, type RigPose } from './rig';
+import { artCorners, turned, type Layer, type RigPose } from './rig';
 import { applied } from './skeleton/affine';
+import type { PosedSkeleton } from './skeleton/types';
+
+// What a drawing made up by hand, with no bones in it, has for its skeleton.
+export const NO_BONES: PosedSkeleton = { joints: [], bones: [], limbs: [] };
 
 export const flatLayers = (layers: readonly Layer[]): Layer[] => layers.flatMap((l) => (l.kind === 'group' || l.kind === 'frame' ? [l, ...flatLayers(l.layers)] : [l]));
-// Each leg once (from the outlined pass, not again from the fur over it),
-// in the order the rig lists its legs' layers; or, built on a skeleton, its
-// limbs in the order it lists them.
-export const legsOf = (pose: RigPose) => pose.skeleton?.limbs.map((l) => l.limb) ?? flatLayers(pose.layers).flatMap((l) => (l.kind === 'legs' && !l.fur ? l.legs.map((d) => d.limb) : []));
+// Each limb as posed, in the order its skeleton lists them.
+export const legsOf = (pose: RigPose) => pose.skeleton.limbs.map((l) => l.limb);
 export const lidsOf = (pose: RigPose) => flatLayers(pose.layers).filter((l) => l.kind === 'lid');
 // Every picture drawn besides the legs' (a piece's in each of its draws
-// and variants), as legs drawn by their layers never counted.
+// and variants).
 export const imagesOf = (pose: RigPose) => flatLayers(pose.layers).flatMap((l) => (l.kind === 'image' || (l.kind === 'piece' && !l.leg) ? [l.src] : []));
 
 // The first moment in the first four seconds the eye is shut, if any.
@@ -19,16 +20,8 @@ export const firstShut = (poseAt: (now: number) => RigPose) => Array.from({ leng
 
 const corners = (x0: number, y0: number, x1: number, y1: number): Point[] => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x0, y: y1 }, { x: x1, y: y1 }];
 
-// A foot's box's corners (the one in use, where it has a curled one too),
-// turned as its paw folds or its sole rolls.
-function footCorners(leg: DrawnLeg): Point[] {
-  const b = footBox(leg, footInUse(leg));
-  const turn = turnAbout(leg.limb.paw, leg.limb.foot);
-  return corners(b.x, b.y, b.x + b.width, b.y + b.height).map((p) => turned(turn, p));
-}
-
 // How low each foot reaches, in the order legsOf lists the legs.
-export const solesOf = (pose: RigPose) => pose.skeleton?.limbs.map((l) => l.sole) ?? flatLayers(pose.layers).flatMap((l) => (l.kind === 'legs' && !l.fur ? l.legs.map((leg) => Math.max(...footCorners(leg).map((c) => c.y))) : []));
+export const solesOf = (pose: RigPose) => pose.skeleton.limbs.map((l) => l.sole);
 
 export const guideAt = (pose: RigPose, name: string) => pose.guides?.find((g) => g.name === name)?.at;
 
@@ -40,19 +33,6 @@ function reach(l: Exclude<Layer, { kind: 'group' | 'frame' }>): Point[] {
     case 'piece': return artCorners(l.box, l.outline).map((p) => applied(l.matrix, p));
     case 'lid': return corners(l.at.x - l.r, l.at.y - l.r, l.at.x + l.r, l.at.y + l.r);
     case 'stroke': return [...l.points];
-    case 'legs': {
-      // Each piece runs half its thickness past its joints, every way; each
-      // foot is its own box.
-      const pieces = l.legs.flatMap(piecesOf);
-      const joints = pieces.flatMap((p) => {
-        if (!p.anchors) return [p.from, p.to].flatMap((at) => corners(at.x - p.width / 2, at.y - p.width / 2, at.x + p.width / 2, at.y + p.width / 2));
-        const box = bone(p.from, p.to, p.width, false, p.anchors);
-        const turn = turnAbout(degrees(Math.atan2(p.to.y - p.from.y, p.to.x - p.from.x)), { x: 0, y: 0 }, p.from.x, p.from.y);
-        return corners(box.x, box.y, box.x + box.width, box.y + box.height).map((at) => turned(turn, at));
-      });
-      const feet = l.legs.flatMap(footCorners);
-      return [...joints, ...feet];
-    }
   }
 }
 

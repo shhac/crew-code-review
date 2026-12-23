@@ -6,46 +6,68 @@ import { held, kneeAngle, pawAngle, restingPaw, solveHinged } from './hinge';
 import { planDiff } from './plan';
 import type { Goal, HingedLeg } from './types';
 
-const hinged = ({ hip, far, fore, bend, bendFrame, jointLimits, ...leg }: gait.QuadLeg): HingedLeg =>
+const hinged = ({ hip, far, fore, bend, jointLimits, ...leg }: gait.QuadLeg): HingedLeg =>
   ({ ...leg, side: bend === 1 ? -1 : 1, ...(jointLimits ? { knee: jointLimits } : {}), paw: { rest: 0, limits: { min: -360, max: 360 } } });
 const nowhere = (): Point => {
   throw new Error('no handle here');
 };
-// Legs of every kind a four-legged animal stands on, as legsTo posed them
-// before they were hinged (a fox's toe walkers, a rabbit's forepaw and
-// long hind sole, a hedgehog's short sole), each walked through a stride,
-// every foot stepping, and what legsTo answered for each.
+// Legs of every kind a four-legged animal stands on: a fox's toe walkers,
+// a rabbit's forepaw and its long hind sole.
 const LEGS: readonly gait.QuadLeg[] = [
   { hip: { x: 11.2, y: 11.2 }, reach: -1, thigh: 2.3, shin: 2.1, bend: 1, fore: false, far: false, walksOn: { kind: 'toes', length: 1.5, lean: 10, fold: 70 } },
   { hip: { x: 21, y: 10.4 }, reach: 0.3, thigh: 2.3, shin: 3.6, bend: -1, fore: true, far: false, walksOn: { kind: 'toes', length: 0.7, lean: 8, fold: 100 } },
-  { hip: { x: 15, y: 13 }, reach: 1.8, thigh: 2.6, shin: 2.6, bend: -1, bendFrame: 'limb', fore: true, far: false, jointLimits: { min: 30, max: 175 }, walksOn: { kind: 'toes', length: 0.8, lean: 35, fold: 89 } },
-  { hip: { x: 6.4, y: 11.6 }, reach: -3.1, thigh: 3.3, shin: 3.6, bend: 1, bendFrame: 'limb', fore: false, far: false, jointLimits: { min: 25, max: 180 }, walksOn: { kind: 'sole', toes: { x: 3.8, y: 1.5 }, peel: 62 } },
-  { hip: { x: 5.9, y: 13 }, reach: 0, thigh: 1.1, shin: 1.1, bend: 1, fore: false, far: false, walksOn: { kind: 'sole', toes: { x: 2.84, y: 1.35 }, peel: 30 } },
+  { hip: { x: 15, y: 13 }, reach: 1.8, thigh: 2.6, shin: 2.6, bend: -1, fore: true, far: false, jointLimits: { min: 30, max: 175 }, walksOn: { kind: 'toes', length: 0.8, lean: 35, fold: 89 } },
+  { hip: { x: 6.4, y: 11.6 }, reach: -3.1, thigh: 3.3, shin: 3.6, bend: 1, fore: false, far: false, jointLimits: { min: 25, max: 180 }, walksOn: { kind: 'sole', toes: { x: 3.8, y: 1.5 }, peel: 62 } },
 ];
 const GROUND = 16.8;
-const STRIDE: gait.Gait = { stride: 2.5, lift: 1.2, stance: 0.6, beats: [0, 0.25, 0.5, 0.75, 0.1] };
+const STRIDE: gait.Gait = { stride: 2.5, lift: 1.2, stance: 0.6, beats: [0, 0.25, 0.5, 0.75] };
+// Where each stands planted early, midway and late in its time down: its
+// knee, its ankle, its foot and its paw's turn, as the solver these legs
+// replaced had them, worked out apart from this one.
+const STOOD: readonly (readonly [number, readonly number[]])[][] = [
+  [
+    [0.1, [11.818079383, 13.415395648, 10.939527733, 15.32278837, 11.2, 16.8, 0]],
+    [0.5, [10.960088982, 13.487453323, 9.939527733, 15.32278837, 10.2, 16.8, 0]],
+    [0.9, [10.095539283, 13.217465371, 8.939527733, 15.32278837, 9.2, 16.8, 0]],
+  ],
+  [
+    [0.1, [21.040149662, 12.69964954, 22.202578829, 16.106812352, 22.3, 16.8, 0]],
+    [0.5, [20.355567266, 12.60787374, 21.202578829, 16.106812352, 21.3, 16.8, 0]],
+    [0.9, [20.081948164, 12.508833997, 20.202578829, 16.106812352, 20.3, 16.8, 0]],
+  ],
+  [
+    [0.1, [14.787495595, 15.591301194, 17.32544077, 16.15595533, 17.8, 16.8, 0]],
+    [0.5, [13.868506749, 15.340880822, 16.341138851, 16.144678365, 16.8, 16.8, 0]],
+    [0.9, [13.118954989, 14.794901019, 15.341138851, 16.144678365, 15.8, 16.8, 0]],
+  ],
+  [
+    [0.1, [7.280174105, 14.780454927, 4.3, 16.8, 4.3, 16.8, 0]],
+    [0.5, [6.357607756, 14.899727701, 3.3, 16.8, 3.3, 16.8, 0]],
+    [0.9, [8.553354532, 14.100612777, 4.963888645, 14.37581206, 4.963888645, 14.37581206, 52.3125]],
+  ],
+];
 const asked = () => Array.from({ length: 1500 }, (_, k) => (k / 1500) * 3 * gait.gaitPhase(1, STRIDE) ** -1).flatMap((walked) => {
   const { feet, steps } = gait.stepping(LEGS, walked, GROUND, STRIDE);
-  const hips = LEGS.map((l) => l.hip);
-  const at = feet(hips);
-  const was = gait.legsTo(LEGS, hips, at, steps);
-  return LEGS.map((spec, i) => ({ spec, hip: hips[i], goal: { kind: 'plant', at: at[i], step: steps[i] } satisfies Goal, was: was[i] }));
+  const at = feet(LEGS.map((l) => l.hip));
+  return LEGS.map((spec, i) => ({ spec, hip: spec.hip, goal: { kind: 'plant', at: at[i], step: steps[i] } satisfies Goal }));
 });
 const pose = (leg: HingedLeg, hip: Point, goal: Goal) => solveHinged(leg, hip, goal, () => (goal.kind === 'plant' ? goal.at : nowhere()));
 
 describe('a leg bent at hinges', () => {
-  const legs = asked();
-
-  it('stands every planted foot as legsTo stood it, for legs of every kind four-legged animals stand on, through a stride', () => {
-    const planted = legs.filter(({ goal }) => held(goal).contact === 1);
-    planted.forEach(({ spec, hip, goal, was }) => expect(planDiff(pose(hinged(spec), hip, goal), was, 1e-9)).toEqual([]));
-    expect(planted.length).toBeGreaterThan(2000);
-  }, 60000);
+  it('stands every planted foot where it is put, for legs of every kind four-legged animals stand on', () => {
+    LEGS.forEach((spec, i) => STOOD[i].forEach(([t, want]) => {
+      const at = { x: spec.hip.x + spec.reach + STRIDE.stride * (0.5 - t), y: GROUND };
+      const limb = pose(hinged(spec), spec.hip, { kind: 'plant', at, step: { down: true, t } });
+      expect([limb.knee.x, limb.knee.y, limb.ankle.x, limb.ankle.y, limb.foot.x, limb.foot.y, limb.paw], `leg ${i} at ${t}`).toEqual(want.map((n) => expect.closeTo(n, 8)));
+    }));
+  });
 
   it('comes down onto its planted pose without a jump, as the pin takes its weight', () => {
-    legs.filter(({ goal }) => held(goal).contact === 1).forEach(({ spec, hip, goal, was }) => {
-      expect(planDiff(pose(hinged(spec), hip, { ...goal, contact: 1 - 1e-9 }), was, 1e-6)).toEqual([]);
+    const planted = asked().filter(({ goal }) => held(goal).contact === 1);
+    planted.forEach(({ spec, hip, goal }) => {
+      expect(planDiff(pose(hinged(spec), hip, { ...goal, contact: 1 - 1e-9 }), pose(hinged(spec), hip, goal), 1e-6)).toEqual([]);
     });
+    expect(planted.length).toBeGreaterThan(2000);
   }, 60000);
 
   const fore: HingedLeg = { reach: 1.8, thigh: 2.6, shin: 2.6, side: 1, knee: { min: 30, max: 175 }, walksOn: { kind: 'toes', length: 0.8, lean: 35, fold: 89 }, paw: { limits: { min: -20, max: 95 } } };
@@ -116,6 +138,10 @@ describe('a leg bent at hinges', () => {
     const at = { x: 4, y: 16 };
     const pushing = pose(sole, { x: 7, y: 11 }, { kind: 'plant', at, step: { down: true, t: 0.9 } });
     expect(pushing.paw).toBeCloseTo(62 * gait.roll({ down: true, t: 0.9 }), 9);
+    // Its toe tips stay where they were as the heel lifts.
+    const tips = rotate({ x: pushing.foot.x + 3.8, y: pushing.foot.y + 1.5 }, pushing.foot, pushing.paw);
+    expect(pushing.foot.y).toBeLessThan(at.y - 0.5);
+    expect([tips.x, tips.y]).toEqual([expect.closeTo(at.x + 3.8, 9), expect.closeTo(at.y + 1.5, 9)]);
     const free = pose(sole, { x: 7, y: 11 }, { kind: 'plant', at, contact: 0 });
     expect(pawAngle(free, false)).toBeCloseTo(-70, 9);
     // Its toes go where a flat foot's would.

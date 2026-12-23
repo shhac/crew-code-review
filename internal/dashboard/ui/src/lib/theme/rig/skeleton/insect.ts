@@ -38,7 +38,7 @@ const COXA_TOWARD = 0.25;
 
 // A leg by its bones, its socket where the drawing has it; where its claws
 // stand is the leg's own, from how it sprawls (sprawled).
-type Jointed = Omit<InsectLeg, 'reach' | 'bend' | 'track'>;
+type Jointed = Omit<InsectLeg, 'reach' | 'track'>;
 // Seen from above, which way each pair's femur points from the body's
 // length midway through its stance, degrees from straight ahead: a stick
 // insect's touches down at 36, 76 and 115 and lifts off at 80, 116 and 137,
@@ -63,7 +63,7 @@ function sprawled(leg: Jointed, share: number, ground: number): InsectLeg {
   const length = leg.coxa + leg.femur + leg.tibia + leg.tarsus;
   const out = Math.sqrt(Math.max(0, (share * length) ** 2 - (ground - leg.hip.y) ** 2));
   const heading = rad(HEADING[leg.pair]);
-  return { ...leg, reach: out * Math.cos(heading), track: out * Math.sin(heading), bend: leg.pair === 'fore' ? 1 : -1 };
+  return { ...leg, reach: out * Math.cos(heading), track: out * Math.sin(heading) };
 }
 
 // The codes its legs' joints and bones had, by the codes they have now,
@@ -139,7 +139,7 @@ export function insect(m: InsectMeasured): Insect {
     const { femur, tibia, tarsus, lean, curl, track } = leg;
     return {
       id: codeOfLeg(leg), pair: PAIRS[leg.pair], side: side(leg), solve: 'sprawled', ground: m.ground,
-      leg: { femur, tibia, tarsus, lean, curl, track: track ?? 0, reach: claws(leg).x - trochanter(leg).x, knee: KNEE },
+      leg: { femur, tibia, tarsus, lean, curl, track, reach: claws(leg).x - trochanter(leg).x, knee: KNEE },
       joints: { root: at(leg, 1), middle: at(leg, 2), lower: at(leg, 3), end: at(leg, 4) },
     };
   };

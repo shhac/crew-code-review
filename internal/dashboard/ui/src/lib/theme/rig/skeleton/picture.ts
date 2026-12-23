@@ -1,7 +1,6 @@
 // An animal drawn as one picture (a hedgehog curled into a ball): a
 // skeleton of one joint where it stands, which breathes, and the picture
-// standing on it, as rig.ts's stillPicture draws it. It marks only where it
-// stands.
+// standing on it. It marks only where it stands.
 import { turnAbout, type Frame, type Outline, type RigPose } from '../rig';
 import { compose } from './compose';
 import type { Body, PoseSpec } from './types';
