@@ -13,7 +13,7 @@ import { angleOf, applied, IDENTITY, inverse, linear, product, rotate, scale, tr
 import { frames, local } from './forward';
 import { STRAIGHT } from './hinge';
 import { ownedBy, ownedFrames, ownedPoints, solveLimb, standing } from './limbs';
-import type { Art, Attachment, Body, Draw, Goal, Handle, HingedLeg, JointSpec, Piece, PosedBone, PosedHinges, PosedJoint, PosedLimb, PoseSpec, Role, Shown, Skeleton } from './types';
+import type { Art, Attachment, Body, Draw, Goal, Handle, HingedLeg, JointSpec, LimbSpec, Piece, PosedBone, PosedHinges, PosedJoint, PosedLimb, PoseSpec, Role, Shown, Skeleton } from './types';
 
 type PieceLayer = Extract<Layer, { kind: 'piece' }>;
 
@@ -271,19 +271,29 @@ function layoutOf(body: Body): Layout {
   return layout;
 }
 
-// The animal drawn as `poseAt` has it at `now` (and, for a trailing joint,
-// a moment before).
-export function compose(body: Body, poseAt: (now: number) => PoseSpec, now: number, seed = 0): RigPose {
-  const { skeleton } = body;
+type SolvedLimb = { limb: LimbSpec; goal: Goal; now: Limb; points: ReturnType<typeof ownedPoints>; frames: ReturnType<typeof ownedFrames> };
+// A moment's pose, and where it puts every joint. `steady` and `unsquashed`
+// place a joint as it would be with no squash anywhere above it: what a
+// bone's length is measured between (a limb's own joints are posed from its
+// root, which never takes one).
+type Solved = { pose: PoseSpec; posed: Posed; limbs: readonly SolvedLimb[]; steady: (h: Handle) => Point; unsquashed: (id: string) => Point };
+
+const found = <T>(map: ReadonlyMap<string, T>) => (id: string): T => {
+  const had = map.get(id);
+  if (had === undefined) throw new Error(`skeleton: no joint ${id}`);
+  return had;
+};
+
+// A limb the pose sets no goal for hangs as it was drawn, or stands.
+const restingGoal = (limb: LimbSpec, root: Point): Goal =>
+  (limb.solve === 'hinged' && !limb.leg.walksOn ? { kind: 'angles', swing: 0, bend: 0 } : { kind: 'plant', at: { x: root.x + limb.leg.reach, y: limb.ground } });
+
+function solve({ skeleton }: Body, poseAt: (now: number) => PoseSpec, now: number): Solved {
   const pose = poseAt(now);
   const rest = restOf(skeleton);
   const trails = skeleton.joints.some((j) => j.trail);
   const { world, carried } = frames(skeleton, pose, trails ? trailing(skeleton, poseAt, now) : undefined);
-  const restAt = (id: string) => {
-    const p = rest.points.get(id);
-    if (!p) throw new Error(`skeleton: no joint ${id}`);
-    return p;
-  };
+  const restAt = found(rest.points);
   const on = (frameOf: (id: string) => Affine | undefined) => (h: Handle): Point => {
     const [id, at] = typeof h === 'string' ? [h, restAt(h)] : [h.on, h.at];
     const m = frameOf(id);
@@ -291,53 +301,56 @@ export function compose(body: Body, poseAt: (now: number) => PoseSpec, now: numb
     return applied(m, at);
   };
   const authored = on((id) => world.get(id));
-  const limbs = skeleton.limbs.map((limb) => {
+  const limbs = skeleton.limbs.map((limb): SolvedLimb => {
     const root = authored(limb.joints.root);
     const stood = rest.limbs.get(limb.id);
     if (!stood) throw new Error(`skeleton: ${limb.id} never stood`);
-    const goal = pose.limbs[limb.id] ?? (limb.solve === 'hinged' && !limb.leg.walksOn ? { kind: 'angles', swing: 0, bend: 0 } : { kind: 'plant', at: { x: root.x + limb.leg.reach, y: limb.ground } });
+    const goal = pose.limbs[limb.id] ?? restingGoal(limb, root);
     const limbNow = solveLimb(limb, root, goal, authored, angleOf(world.get(limb.joints.root) ?? IDENTITY));
     return { limb, goal, now: limbNow, points: ownedPoints(skeleton, limb, stood, limbNow), frames: ownedFrames(skeleton, limb, stood, limbNow) };
   });
   const frameMap = new Map([...world, ...limbs.flatMap((l) => [...l.frames])]);
-  const limbOf = (id: string): Limb => {
-    const posedLimb = limbs.find((l) => l.limb.id === id);
-    if (!posedLimb) throw new Error(`skeleton: no limb ${id}`);
-    return posedLimb.now;
+  const pointsBy = (placed: ReadonlyMap<string, Affine>) => new Map([...[...placed].map(([id, m]): [string, Point] => [id, applied(m, restAt(id))]), ...limbs.flatMap((l) => [...l.points])]);
+  return {
+    pose,
+    posed: { frame: found(frameMap), point: found(pointsBy(world)), rest: restAt, turn: (id) => rest.turns.get(id) ?? 0, handle: on((id) => frameMap.get(id)) },
+    limbs,
+    steady: on((id) => carried.get(id) ?? frameMap.get(id)),
+    unsquashed: found(pointsBy(carried)),
   };
-  const pointMap = new Map([...[...world].map(([id, m]): [string, Point] => [id, applied(m, restAt(id))]), ...limbs.flatMap((l) => [...l.points])]);
-  const found = <T>(map: ReadonlyMap<string, T>) => (id: string): T => {
-    const had = map.get(id);
-    if (had === undefined) throw new Error(`skeleton: no joint ${id}`);
-    return had;
-  };
-  const posed: Posed = { frame: found(frameMap), point: found(pointMap), rest: restAt, turn: (id) => rest.turns.get(id) ?? 0, handle: on((id) => frameMap.get(id)) };
-  // Where each joint would be with no squash anywhere above it: what a
-  // bone's length is measured between (a limb's own joints are posed from
-  // its root, which never takes one).
-  const steady = on((id) => carried.get(id) ?? frameMap.get(id));
-  const unsquashed = found(new Map([...[...carried].map(([id, m]): [string, Point] => [id, applied(m, restAt(id))]), ...limbs.flatMap((l) => [...l.points])]));
+}
 
+// A picture of a joint foreshortened one way, posed the other: its joint's
+// frame with the foreshortening's sign turned back, the joint's own frame
+// mirrored across its line (where it sits, along its parent's axis).
+function mirrored(skeleton: Skeleton, { pose, posed }: Solved, seen: Art['seen']): Affine {
+  const f = seen ? pose.joints[seen.from]?.foreshorten ?? 1 : 1;
+  if (!seen || Math.sign(f) !== -seen.sign) return IDENTITY;
+  const joint = skeleton.joints.find((j) => j.id === seen.from);
+  if (!joint) throw new Error(`skeleton: no joint ${seen.from}`);
+  const p = pose.joints[seen.from] ?? {};
+  const above = product(posed.frame(seen.from), inverse(local(joint, p)));
+  const at = { x: joint.at.x + (p.shift?.x ?? 0), y: joint.at.y + (p.shift?.y ?? 0) };
+  return product(above, translate(at.x, at.y), scale(1, -1), translate(-at.x, -at.y), inverse(above));
+}
+
+// Every draw's layers in z order, each a piece's (by its place in the body)
+// or a shape's; and where each piece was put.
+type Painted = { placings: readonly Placing[]; slots: readonly { piece?: number; layers: readonly Layer[] }[] };
+function paint(body: Body, solved: Solved, now: number, seed: number): Painted {
+  const { pose, posed, limbs } = solved;
   const placings = body.pieces.map((piece) => {
     const place = placing(piece.at, posed);
     const extra = piece.extra?.(now, seed);
     return extra ? { ...place, matrix: product(place.matrix, local({ at: place.anchor }, extra)) } : place;
   });
-  const layout = layoutOf(body);
-  // A picture of a joint foreshortened one way, posed the other: its joint's
-  // frame with the foreshortening's sign turned back, the joint's own frame
-  // mirrored across its line (where it sits, along its parent's axis).
-  const mirror = (seen: Art['seen']): Affine => {
-    const f = seen ? pose.joints[seen.from]?.foreshorten ?? 1 : 1;
-    if (!seen || Math.sign(f) !== -seen.sign) return IDENTITY;
-    const joint = skeleton.joints.find((j) => j.id === seen.from);
-    if (!joint) throw new Error(`skeleton: no joint ${seen.from}`);
-    const p = pose.joints[seen.from] ?? {};
-    const above = product(posed.frame(seen.from), inverse(local(joint, p)));
-    const at = { x: joint.at.x + (p.shift?.x ?? 0), y: joint.at.y + (p.shift?.y ?? 0) };
-    return product(above, translate(at.x, at.y), scale(1, -1), translate(-at.x, -at.y), inverse(above));
+  const { legs } = layoutOf(body);
+  const limbOf = (id: string): Limb => {
+    const posedLimb = limbs.find((l) => l.limb.id === id);
+    if (!posedLimb) throw new Error(`skeleton: no limb ${id}`);
+    return posedLimb.now;
   };
-  const painted = orderOf(body, pose.z).map((slot): { piece?: number; layers: readonly Layer[] } => {
+  const slots = orderOf(body, pose.z).map((slot) => {
     if ('shape' in slot) {
       const shape = (body.shapes ?? [])[slot.shape];
       const matrix = posed.frame(shape.on);
@@ -347,16 +360,19 @@ export function compose(body: Body, poseAt: (now: number) => PoseSpec, now: numb
       return { layers: [frame] };
     }
     const p = body.pieces[slot.piece];
-    return { piece: slot.piece, layers: paints(p, p.draws[slot.draw], pose.show[p.id], placings[slot.piece], layout.legs[slot.piece], mirror) };
+    return { piece: slot.piece, layers: paints(p, p.draws[slot.draw], pose.show[p.id], placings[slot.piece], legs[slot.piece], (seen) => mirrored(body.skeleton, solved, seen)) };
   });
-  const layers = painted.flatMap((p) => p.layers);
+  return { placings, slots };
+}
 
-  // A toes' tip is the far corner of its foot's picture under the sole, as
-  // the flat foot stands at rest; where the foot shows another picture (its
-  // toes drawn together), that one's.
-  const tips = new Map(skeleton.limbs.flatMap((limb, n) => {
+// A toes' tip is the far corner of its foot's picture under the sole, as
+// the flat foot stands at rest; where the foot shows another picture (its
+// toes drawn together), that one's.
+function otherTips(body: Body, pose: PoseSpec, placings: readonly Placing[]): ReadonlyMap<string, Point> {
+  const { feet } = layoutOf(body);
+  return new Map(body.skeleton.limbs.flatMap((limb, n) => {
     const { tip } = limb.joints;
-    const shownOther = layout.feet[n].flatMap((i) => {
+    const shownOther = feet[n].flatMap((i) => {
       const piece = body.pieces[i];
       const variants = artOf(piece);
       const shown = pose.show[piece.id];
@@ -367,27 +383,44 @@ export function compose(body: Body, poseAt: (now: number) => PoseSpec, now: numb
     const { box, matrix } = shownOther;
     return [[tip, applied(matrix, { x: box.x + box.width, y: box.y + box.height })] as const];
   }));
-  const joints: PosedJoint[] = skeleton.joints.map((j, i) => ({
+}
+
+// A limb as posed, `feet` the pieces hung on its foot. How low it reaches is
+// its foot's pictures' as seen, or the foot itself where nothing is hung on
+// it. By their boxes, not their art: a box's bottom is the sole a rig stands
+// on the ledge.
+function posedLimb({ limb, goal, now: l }: SolvedLimb, feet: readonly number[], { slots }: Painted): PosedLimb {
+  const onFoot = slots.flatMap(({ piece, layers: drawn }) => (piece !== undefined && feet.includes(piece) ? drawn.flatMap((d) => (d.kind === 'piece' && seenLayer(d) ? [d] : [])) : []));
+  const sole = onFoot.length ? Math.max(...onFoot.flatMap(corners).map((c) => c.y)) : l.foot.y;
+  const stepping = goal.kind === 'plant' || goal.kind === 'reach';
+  const bird = limb.solve === 'bird' ? { intertarsal: INTERTARSAL, ...(stepping ? { hinges: hingesOf(hingedLegOf(limb.leg), goal) } : {}) } : {};
+  const joints = limb.solve === 'hinged' ? { hinges: hingesOf(limb.leg, goal) } : bird;
+  const held = stepping && goal.contact === 0;
+  return { id: limb.id, code: `L${2 * limb.pair + sideCode(limb.side)}`, limb: l, fore: limb.pair === 0, sole, ...joints, ...(goal.kind === 'air' || held ? { inAir: true } : {}) };
+}
+
+// What the lab and the tests read of the pose: its marks, and its joints,
+// bones and limbs.
+function report(body: Body, { pose, posed, limbs, steady, unsquashed }: Solved, painted: Painted): Pick<RigPose, 'guides' | 'skeleton'> {
+  const layout = layoutOf(body);
+  const tips = otherTips(body, pose, painted.placings);
+  const joints: PosedJoint[] = body.skeleton.joints.map((j, i) => ({
     id: j.id, code: layout.joints[i].code, name: j.name, at: tips.get(j.id) ?? posed.point(j.id), derived: !!j.derived, far: layout.joints[i].far, parent: j.parent,
     angle: pose.joints[j.id]?.angle ?? 0, ...(j.limits ? { limits: j.limits } : {}),
   }));
-  // How low a limb's foot reaches: its foot's pictures as seen, or the foot
-  // itself where nothing is hung on it. By their boxes, not their art: a
-  // box's bottom is the sole a rig stands on the ledge.
-  const posedLimbs: PosedLimb[] = limbs.map(({ limb, goal, now: l }, n) => {
-    const feet = layout.feet[n];
-    const onFoot = painted.flatMap(({ piece, layers: drawn }) => (piece !== undefined && feet.includes(piece) ? drawn.flatMap((d) => (d.kind === 'piece' && seenLayer(d) ? [d] : [])) : []));
-    const sole = onFoot.length ? Math.max(...onFoot.flatMap(corners).map((c) => c.y)) : l.foot.y;
-    const stepping = goal.kind === 'plant' || goal.kind === 'reach';
-    const bird = limb.solve === 'bird' ? { intertarsal: INTERTARSAL, ...(stepping ? { hinges: hingesOf(hingedLegOf(limb.leg), goal) } : {}) } : {};
-    const joints = limb.solve === 'hinged' ? { hinges: hingesOf(limb.leg, goal) } : bird;
-    const held = stepping && goal.contact === 0;
-    return { id: limb.id, code: `L${2 * limb.pair + sideCode(limb.side)}`, limb: l, fore: limb.pair === 0, sole, ...joints, ...(goal.kind === 'air' || held ? { inAir: true } : {}) };
-  });
   return {
-    ...body.frame,
-    layers,
     guides: [{ name: body.stands ?? 'stands here', at: body.frame.anchor }, ...(body.guides?.map((g) => ({ name: g.name, at: (g.unsquashed ? steady : posed.handle)(g.at) })) ?? joints.map((j) => ({ name: j.name, at: j.at })))],
-    skeleton: { joints, bones: layout.bones.map((b) => ({ ...b, length: apart(unsquashed(b.from), unsquashed(b.to)) })), limbs: posedLimbs, ...(body.titles ? { titles: body.titles } : {}) },
+    skeleton: {
+      joints, bones: layout.bones.map((b) => ({ ...b, length: apart(unsquashed(b.from), unsquashed(b.to)) })),
+      limbs: limbs.map((l, n) => posedLimb(l, layout.feet[n], painted)), ...(body.titles ? { titles: body.titles } : {}),
+    },
   };
+}
+
+// The animal drawn as `poseAt` has it at `now` (and, for a trailing joint,
+// a moment before).
+export function compose(body: Body, poseAt: (now: number) => PoseSpec, now: number, seed = 0): RigPose {
+  const solved = solve(body, poseAt, now);
+  const painted = paint(body, solved, now, seed);
+  return { ...body.frame, layers: painted.slots.flatMap((s) => s.layers), ...report(body, solved, painted) };
 }
