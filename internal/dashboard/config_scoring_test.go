@@ -60,7 +60,8 @@ func TestScoringRespNamesTheReposItDoesNotDescribe(t *testing.T) {
 	if len(got) != 2 || got[0] != "o/first" || got[1] != "o/second" {
 		t.Errorf("scoped repos = %v, want both, sorted", got)
 	}
-	if other := scoringResp(config.Config{}).ScopedRepos; len(other) != 0 {
-		t.Errorf("scoped repos = %v, want none when nothing is narrowed", other)
+	// Empty rather than nil, which the page would receive as null and fail on.
+	if other := scoringResp(config.Config{}).ScopedRepos; other == nil || len(other) != 0 {
+		t.Errorf("scoped repos = %#v, want an empty list when nothing is narrowed", other)
 	}
 }

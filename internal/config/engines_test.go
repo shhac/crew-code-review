@@ -120,7 +120,7 @@ func TestWithPolicyAppliesOnlyTheResolvedEnginesDials(t *testing.T) {
 	})
 }
 
-func TestReachableEnginesAndTheirUsers(t *testing.T) {
+func TestReachableEngines(t *testing.T) {
 	cfg := groupCfg()
 	cfg.Review.Engine = "codex"
 
@@ -130,13 +130,5 @@ func TestReachableEnginesAndTheirUsers(t *testing.T) {
 	}
 	if !contains(engines, "claude") {
 		t.Errorf("claude is reachable via group core, got %v", engines)
-	}
-
-	users := cfg.GroupsUsing("claude")
-	if len(users) != 1 || users[0] != "group core" {
-		t.Errorf("want claude attributed to group core, got %v", users)
-	}
-	if got := cfg.GroupsUsing("codex"); len(got) != 1 || got[0] != "(default)" {
-		t.Errorf("want codex attributed to the default, got %v", got)
 	}
 }

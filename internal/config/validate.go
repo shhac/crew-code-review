@@ -2,9 +2,9 @@ package config
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 )
@@ -50,7 +50,7 @@ func RepoMatches(list []string, want string) bool {
 // ls` surfaces those by resolving each row.
 func (c Config) ValidateAuthors() []string {
 	var problems []string
-	for _, name := range sortedKeys(c.Authors.Groups) {
+	for _, name := range slices.Sorted(maps.Keys(c.Authors.Groups)) {
 		g := c.Authors.Groups[name]
 		if g.Review != "" && !ValidReviewLevel(g.Review) {
 			problems = append(problems, fmt.Sprintf("authors.groups.%s.review is %q; valid: %s",
@@ -59,7 +59,7 @@ func (c Config) ValidateAuthors() []string {
 		problems = append(problems, engineProblem("authors.groups."+name, g.Engine)...)
 		problems = append(problems, floorProblems("authors.groups."+name, g.UsageFloor)...)
 	}
-	for _, repo := range sortedKeys(c.Authors.Unlisted) {
+	for _, repo := range slices.Sorted(maps.Keys(c.Authors.Unlisted)) {
 		if repo != WildcardRepo && !ValidRepoName(repo) {
 			problems = append(problems, fmt.Sprintf(
 				`authors.unlisted key %q is not a repo; use "owner/name" or "*"`, repo))
@@ -127,7 +127,7 @@ func (c Config) ValidateReview() []string {
 // reaches BelowFloor unexamined, which is exactly why they are checked here.
 func floorProblems(where string, floors map[string]UsageFloorLimits) []string {
 	var problems []string
-	for _, engine := range sortedKeys(floors) {
+	for _, engine := range slices.Sorted(maps.Keys(floors)) {
 		if !slices.Contains(EngineNames, engine) {
 			problems = append(problems, fmt.Sprintf(
 				"%s.usage_floor has a %q section, which is not an engine; valid: %s",
@@ -146,15 +146,6 @@ func floorProblems(where string, floors map[string]UsageFloorLimits) []string {
 		}
 	}
 	return problems
-}
-
-func sortedKeys[T any](m map[string]T) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }
 
 // durationDial is one Go-duration setting as ValidateDurations judges it.

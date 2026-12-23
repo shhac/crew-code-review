@@ -75,7 +75,7 @@ func (e Exclusions) Apply(files []FileStat) Totals {
 	var t Totals
 	for i := range files {
 		files[i].Generated = e.Attrs.IsExcluded(files[i].Path)
-		if files[i].Generated || e.matchesGlob(files[i].Path) {
+		if e.Excludes(files[i].Path) {
 			t.ExcludedFiles++
 			continue
 		}

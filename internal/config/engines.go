@@ -194,24 +194,3 @@ func (c Config) ReachableEngines() []string {
 	}
 	return engines
 }
-
-// GroupsUsing names the groups and overrides that select engine, so a failing
-// engine check can say who depends on it. The default engine is reported as
-// "(default)".
-func (c Config) GroupsUsing(engine string) []string {
-	var users []string
-	if c.Engine() == engine {
-		users = append(users, "(default)")
-	}
-	for _, cohort := range c.Cohorts() {
-		if cohort.Engine == engine {
-			users = append(users, "group "+cohort.Name)
-		}
-	}
-	for _, o := range c.Authors.Overrides {
-		if o.Engine == engine {
-			users = append(users, "override "+o.Handle)
-		}
-	}
-	return users
-}

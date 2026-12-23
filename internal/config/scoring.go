@@ -14,6 +14,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -225,8 +226,13 @@ func floatOr(p *float64, fallback float64) float64 {
 // Surfaced so that anything showing "the" scoring rules can say whose they
 // are. The dashboard resolves the global policy for its ladder and its
 // calculator, which is the right default and a quiet lie for a repo scored
-// under different numbers.
-func (c Config) ScoringScopedRepos() []string { return sortedKeys(c.Scoring.Repos) }
+// under different numbers. Never nil: the page reads the length of what this
+// becomes in JSON, and a nil slice becomes null.
+func (c Config) ScoringScopedRepos() []string {
+	repos := slices.AppendSeq([]string{}, maps.Keys(c.Scoring.Repos))
+	slices.Sort(repos)
+	return repos
+}
 
 // CurrentRuleHashes is the ruleset hash each repo is scored under right now,
 // keyed by repo, with "" holding the hash for any repo that has no override.
@@ -254,7 +260,7 @@ func (c Config) CurrentRuleHashes() map[string]string {
 func (c Config) ValidateScoring() []string {
 	var problems []string
 	problems = append(problems, scoringProblems("scoring", c.Scoring)...)
-	for _, repo := range sortedKeys(c.Scoring.Repos) {
+	for _, repo := range slices.Sorted(maps.Keys(c.Scoring.Repos)) {
 		over := c.Scoring.Repos[repo]
 		prefix := fmt.Sprintf("scoring.repos.%s", repo)
 		if len(over.Repos) > 0 {

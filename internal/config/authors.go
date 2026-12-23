@@ -18,6 +18,7 @@ package config
 // The on-disk structs live in schema.go; this file is the behaviour.
 
 import (
+	"maps"
 	"slices"
 	"sort"
 	"strconv"
@@ -214,9 +215,9 @@ type Cohort struct {
 
 // Cohorts lists every group that can be referenced, declared and built-in,
 // sorted by name. It is the one enumeration of "what cohorts exist": doctor's
-// reachable-engine sweep, ReachableEngines, GroupsUsing, and `authors groups`
-// all walk this rather than pairing GroupNames with Group themselves, so a new
-// consumer cannot quietly forget the built-ins or drop the not-found case.
+// reachable-engine sweep, ReachableEngines, and `authors groups` all walk this
+// rather than pairing GroupNames with Group themselves, so a new consumer
+// cannot quietly forget the built-ins or drop the not-found case.
 func (c Config) Cohorts() []Cohort {
 	cohorts := make([]Cohort, 0, len(c.Authors.Groups)+len(builtinGroups))
 	for name, g := range c.Authors.Groups {
@@ -280,7 +281,7 @@ func setField(steps []PolicyStep, dst *string, value, field, source string) []Po
 // must leave claude's 5h floor as the layer beneath wrote it, exactly as an
 // unset scalar field inherits.
 func (p *Policy) patchFloors(steps []PolicyStep, floors map[string]UsageFloorLimits, source string) []PolicyStep {
-	for _, engine := range sortedKeys(floors) { // sorted: the trace is read by humans
+	for _, engine := range slices.Sorted(maps.Keys(floors)) { // sorted: the trace is read by humans
 		src := floors[engine]
 		var stated bool
 		for _, w := range src.windows() {
