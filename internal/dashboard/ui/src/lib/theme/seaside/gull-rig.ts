@@ -2,9 +2,10 @@ import type { Footprint } from '../floors';
 import { clamp, mix, smooth } from '../math';
 import type { Point } from '../pointer';
 import { gazeFrom } from '../rig/gaze';
-import { birdStepping, birdWalk, curledIn, feetLine, headBob, INTERTARSAL_HINGE, rehung, stepRise, type AirLegs, type BirdLeg } from '../rig/bird';
+import { birdStepping, birdWalk, feetLine, headBob, INTERTARSAL_HINGE, rehung, stepRise, type AirLegs, type BirdLeg } from '../rig/bird';
 import { blinking, breath } from '../rig/life';
 import { lidLayers, turnAbout, turned, type Frame, type Fur, type Layer, type LimbArt, type RigPose, type Turn } from '../rig/rig';
+import { feetShown, flightGoals, isTucked, legGuides, standingGoals, steppingGoals, wingGuides } from '../rig/skeleton/bird-legs';
 import { compose } from '../rig/skeleton/compose';
 import { BIRD, head, picture, spine, tetrapod } from '../rig/skeleton/tetrapod';
 import type { Goal, JointPose, PoseSpec } from '../rig/skeleton/types';
@@ -211,11 +212,7 @@ function callPose(t: number): { angle: number; lift: number; open: number } {
   return { angle: mix(CALL_UP, 0, u), lift: 1 - u, open: 1 - smooth(u / 0.6) };
 }
 
-// Stood on the ledge (or taking off before its feet leave it, or settled
-// after touchdown): each foot planted under where its hip stands at rest,
-// not where the turning body carries it, so a foot never slides as the
-// body pitches, crouches or rises over it.
-const planted = (): Goal[] => LEGS.map((leg) => ({ kind: 'plant', at: { x: leg.hip.x + leg.reach, y: FEET } }));
+const planted = () => standingGoals(LEGS, FEET);
 
 // How it stands on the ledge: the body's turn; the neck's, which nods,
 // stretches and bobs the head from its base; the head's own small turns on
@@ -260,7 +257,7 @@ function onGround(gull: RigGull, look: GullLook): Ground {
     neck: { angle: forage ? 6 : 0, shift: { x: forage ? 0.6 * headBob(walked, gait, THRUST) : 0, y: rise } },
     skull: {},
     open: 0,
-    goals: (hips) => feet(hips).map((at, i) => ({ kind: 'plant', at, step: steps[i], ground: GROUND })),
+    goals: (hips) => steppingGoals(feet(hips), steps, GROUND),
   };
 }
 
@@ -323,17 +320,13 @@ const gullOf = (air: boolean) => tetrapod(BIRD, {
     : [picture('body', 'body', bodyArt, BODY, GULL_BODY), ...HEAD_PARTS],
   shapes: [{ id: 'gape', on: 'skull' }, { id: 'eyelid', on: 'skull' }],
   guides: (at) => [
-    ...(air ? [{ name: 'shoulder', at: NEAR_WING.ids.shoulder }, { name: 'wrist', at: NEAR_WING.ids.wrist }, { name: 'wingtip', at: NEAR_WING.ids.tip }] : [{ name: 'eye', at: 'eye' }, { name: 'gape', at: 'jaw' }]),
-    ...LEGS.flatMap((leg) => [0, 1, 2, 3].map((k) => ({ name: BIRD.legs.hind.joints[k], at: at(leg, k) }))),
+    ...(air ? wingGuides(NEAR_WING) : [{ name: 'eye', at: 'eye' }, { name: 'gape', at: 'jaw' }]),
+    ...legGuides(LEGS, at),
   ],
 });
 const ON_GROUND = gullOf(false);
 const IN_AIR = gullOf(true);
 
-// Its toes drawn together while a foot swings (bird.ts's curledIn), or
-// while a leg in the air is not reaching to land.
-const curled = (goal: Goal) => (goal.kind === 'air' ? goal.reach < 0.6 : curledIn(goal.kind === 'plant' ? goal.step : undefined));
-const feetShown = (goals: readonly Goal[]) => ON_GROUND.feet((_, i) => (curled(goals[i]) ? 'curled' : 'toes'));
 const shapesOf = (gull: RigGull, look: GullLook, open: number) => ({ gape: gapeOf(open), eyelid: lidLayers(!look.still && blinking(gull.seed, look.now), EYE, 0.28, FACE) });
 
 function flying(gull: RigGull, look: GullLook): RigPose {
@@ -342,21 +335,15 @@ function flying(gull: RigGull, look: GullLook): RigPose {
   const folded = pose.wings.fold > 120;
   const [far, near] = [FAR_WING.pose(pose.wings, !folded), NEAR_WING.pose(pose.wings, !folded)];
   const joints = { ...far.joints, ...near.joints, 'tail fan': { angle: -10 * pose.tail } };
-  const hips = IN_AIR.hips({ root: body, joints });
-  // Down until its feet leave; then stretched down and back as they push
-  // off (GULL_AIR), close to where they stood, tucked, or reaching to land.
-  const goals: Goal[] = pose.airborne ? LEGS.map(() => ({ kind: 'air', reach: pose.legs, legs: GULL_AIR, carried: true })) : planted();
+  const goals = flightGoals(pose, LEGS, GULL_AIR, FEET);
   // The body with its wing folded has its own tail, tucked under the
   // primaries: the flight tail behind it would show above them.
   const seen = (shown: boolean) => (shown ? 'drawn' : false);
   const show: PoseSpec['show'] = {
-    ...far.show, ...near.show, ...feetShown(goals),
+    ...far.show, ...near.show, ...feetShown(IN_AIR, goals),
     tail: seen(!folded && pose.tail < 0.5), 'tail, fanned': seen(!folded && pose.tail >= 0.5), body: seen(folded), 'body in flight': seen(!folded),
   };
-  // Tucked up in flight, a gull's legs are hidden in its belly feathers
-  // (the seaside note), so even the near leg's fur goes behind the body.
-  const tucked = pose.airborne && Math.abs(pose.legs) < 0.25;
-  return compose(IN_AIR.body, () => ({ root: body, joints, limbs: IN_AIR.limbs(goals), show, z: tucked ? IN_AIR.furUnder('near') : {}, shapes: shapesOf(gull, look, 0) }), look.now);
+  return compose(IN_AIR.body, () => ({ root: body, joints, limbs: IN_AIR.limbs(goals), show, z: isTucked(pose) ? IN_AIR.furUnder('near') : {}, shapes: shapesOf(gull, look, 0) }), look.now);
 }
 
 const GROUNDED = new Set<GullPose>(['stand', 'strut', 'forage', 'eye', 'call']);
@@ -365,7 +352,7 @@ function standing(gull: RigGull, look: GullLook): RigPose {
   const { body, neck, skull, open, goals: goalsAt } = onGround(gull, look);
   const joints = { 'neck base': neck, skull, jaw: jawOf(open) };
   const goals = goalsAt(ON_GROUND.hips({ root: body, joints }));
-  return compose(ON_GROUND.body, () => ({ root: body, joints, limbs: ON_GROUND.limbs(goals), show: feetShown(goals), z: {}, shapes: shapesOf(gull, look, open) }), look.now);
+  return compose(ON_GROUND.body, () => ({ root: body, joints, limbs: ON_GROUND.limbs(goals), show: feetShown(ON_GROUND, goals), z: {}, shapes: shapesOf(gull, look, open) }), look.now);
 }
 
 export function gullRig(gull: RigGull, look: GullLook): RigPose {

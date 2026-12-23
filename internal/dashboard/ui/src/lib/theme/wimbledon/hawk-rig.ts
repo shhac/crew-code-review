@@ -1,6 +1,7 @@
 import type { Footprint } from '../floors';
 import { blinking } from '../rig/life';
 import { lidLayers, turnAbout, type Frame, type Fur, type RigPose } from '../rig/rig';
+import { wingGuides } from '../rig/skeleton/bird-legs';
 import { compose } from '../rig/skeleton/compose';
 import { BIRD, head, picture, spine, tetrapod } from '../rig/skeleton/tetrapod';
 import { wingOf } from '../rig/skeleton/wing';
@@ -84,7 +85,7 @@ const HAWK = tetrapod(BIRD, {
   order: [FAR_WING.pieces, picture('tail', 'body', tailArt, TAIL, HAWK_TAIL), picture('body', 'body', bodyArt, BODY, HAWK_BODY), picture('head', 'skull', headArt, HEAD, HAWK_HEAD), 'eyelid', NEAR_WING.pieces],
   shapes: [{ id: 'eyelid', on: 'skull' }],
   stands: 'belly line',
-  guides: () => [{ name: 'eye', at: 'eye' }, { name: 'shoulder', at: NEAR_WING.ids.shoulder }, { name: 'wrist', at: NEAR_WING.ids.wrist }, { name: 'wingtip', at: NEAR_WING.ids.tip }],
+  guides: () => [{ name: 'eye', at: 'eye' }, ...wingGuides(NEAR_WING)],
 });
 
 export function hawkRig(hawk: RigHawk, look: HawkLook): RigPose {

@@ -1,11 +1,12 @@
 import type { Footprint } from '../floors';
 import { apart, mix, smooth } from '../math';
 import type { Point } from '../pointer';
-import { AIR_LEGS, birdStepping, birdWalk, curledIn, feetLine, headBob, INTERTARSAL_HINGE, rehung, stepRise, type AirLegs, type BirdLeg } from '../rig/bird';
+import { AIR_LEGS, birdStepping, birdWalk, feetLine, headBob, INTERTARSAL_HINGE, rehung, stepRise, type AirLegs, type BirdLeg } from '../rig/bird';
 import type { Step } from '../rig/gait';
 import { gazeFrom } from '../rig/gaze';
 import { blinking, breath } from '../rig/life';
 import { lidLayers, turnAbout, type Frame, type Fur, type LimbArt, type RigPose, type Turn } from '../rig/rig';
+import { feetShown, flightGoals, isTucked, legGuides, standingGoals, steppingGoals, wingGuides } from '../rig/skeleton/bird-legs';
 import { compose } from '../rig/skeleton/compose';
 import { BIRD, head, picture, spine, tetrapod } from '../rig/skeleton/tetrapod';
 import type { Goal, JointPose, Piece, PoseSpec } from '../rig/skeleton/types';
@@ -217,11 +218,7 @@ function pecking(t: number): { body: number; head: number; down: number } {
 // or, pecking, the head and neck's together (at the neck's base), each
 // foot's goal from where its hip is, and the tail's turn.
 type Ground = { body: Turn; skull: JointPose; neck: JointPose; goals: (hips: readonly Point[]) => Goal[]; tail: number };
-// Stood on the ledge (or taking off before its feet leave it, or settled
-// after touchdown): each foot planted under where its hip stands at rest,
-// not where the turning body carries it, so a foot never slides as the
-// body pitches, crouches or rises over it.
-const planted = (): Goal[] => LEGS.map((leg) => ({ kind: 'plant', at: { x: leg.hip.x + leg.reach, y: FEET } }));
+const planted = () => standingGoals(LEGS, FEET);
 
 // On the ledge: standing, walking with the head bob, pecking or alert.
 function onGround(pigeon: RigPigeon, look: PigeonLook): Ground {
@@ -254,7 +251,7 @@ function onGround(pigeon: RigPigeon, look: PigeonLook): Ground {
     body: turnAbout(0, MIDDLE, 0, -rise),
     skull: { angle: 0, shift: { x: headBob(walked, gait, thrust), y: rise } },
     neck: {},
-    goals: (hips) => feet(hips).map((at, i) => ({ kind: 'plant', at, step: steps[i], ground: GROUND })),
+    goals: (hips) => steppingGoals(feet(hips), steps, GROUND),
     tail: 0,
   };
 }
@@ -311,17 +308,13 @@ const pigeonOf = (wings: boolean) => tetrapod(BIRD, {
   pieces: [NECK_SPAN],
   shapes: [{ id: 'eyelid', on: 'skull' }],
   guides: (at) => [
-    ...(wings ? [{ name: 'shoulder', at: NEAR_WING.ids.shoulder }, { name: 'wrist', at: NEAR_WING.ids.wrist }, { name: 'wingtip', at: NEAR_WING.ids.tip }] : [{ name: 'eye', at: 'eye' }]),
-    ...LEGS.flatMap((leg) => [0, 1, 2, 3].map((k) => ({ name: BIRD.legs.hind.joints[k], at: at(leg, k) }))),
+    ...(wings ? wingGuides(NEAR_WING) : [{ name: 'eye', at: 'eye' }]),
+    ...legGuides(LEGS, at),
   ],
 });
 const ON_GROUND = pigeonOf(false);
 const IN_AIR = pigeonOf(true);
 
-// Its toes drawn together while a foot swings (bird.ts's curledIn), or
-// while a leg in the air is not reaching to land.
-const curled = (goal: Goal) => (goal.kind === 'air' ? goal.reach < 0.6 : curledIn(goal.kind === 'plant' ? goal.step : undefined));
-const feetShown = (goals: readonly Goal[]) => ON_GROUND.feet((_, i) => (curled(goals[i]) ? 'curled' : 'toes'));
 const eyelid = (pigeon: RigPigeon, look: PigeonLook) => ({ eyelid: lidLayers(!look.still && blinking(pigeon.seed, look.now), EYE, 0.45, MEMBRANE) });
 
 function flying(pigeon: RigPigeon, look: PigeonLook): RigPose {
@@ -333,11 +326,9 @@ function flying(pigeon: RigPigeon, look: PigeonLook): RigPose {
   // all of it), so a body swung up to brake keeps its tail out over the
   // ledge rather than through it, and fanned as far as the pose has it.
   const joints = { ...far.joints, ...near.joints, tail: { angle: 1.3 * pose.pitch }, 'tail fan': { angle: -2 * pose.tail } };
-  const hips = IN_AIR.hips({ root: body, joints });
-  const goals: Goal[] = pose.airborne ? LEGS.map(() => ({ kind: 'air', reach: pose.legs, legs: PIGEON_AIR, carried: true })) : planted();
-  const tucked = pose.airborne && Math.abs(pose.legs) < 0.25;
-  const show: PoseSpec['show'] = { ...far.show, ...near.show, ...feetShown(goals), tail: pose.tail >= 0.5 ? false : 'drawn', 'tail, fanned': pose.tail < 0.5 ? false : 'drawn', 'folded wing': folded ? 'drawn' : false };
-  return compose(IN_AIR.body, () => ({ root: body, joints, limbs: IN_AIR.limbs(goals), show, z: tucked ? IN_AIR.furUnder('near') : {}, shapes: eyelid(pigeon, look) }), look.now);
+  const goals = flightGoals(pose, LEGS, PIGEON_AIR, FEET);
+  const show: PoseSpec['show'] = { ...far.show, ...near.show, ...feetShown(IN_AIR, goals), tail: pose.tail >= 0.5 ? false : 'drawn', 'tail, fanned': pose.tail < 0.5 ? false : 'drawn', 'folded wing': folded ? 'drawn' : false };
+  return compose(IN_AIR.body, () => ({ root: body, joints, limbs: IN_AIR.limbs(goals), show, z: isTucked(pose) ? IN_AIR.furUnder('near') : {}, shapes: eyelid(pigeon, look) }), look.now);
 }
 
 export function pigeonRig(pigeon: RigPigeon, look: PigeonLook): RigPose {
@@ -346,7 +337,7 @@ export function pigeonRig(pigeon: RigPigeon, look: PigeonLook): RigPose {
   const { body, skull, neck, goals: goalsAt, tail } = onGround(pigeon, look);
   const joints = { 'neck base': neck, skull, tail: { angle: tail } };
   const goals = goalsAt(ON_GROUND.hips({ root: body, joints }));
-  const show: PoseSpec['show'] = { ...feetShown(goals), 'tail, fanned': false };
+  const show: PoseSpec['show'] = { ...feetShown(ON_GROUND, goals), 'tail, fanned': false };
   return compose(ON_GROUND.body, () => ({ root: body, joints, limbs: ON_GROUND.limbs(goals), show, z: {}, shapes: eyelid(pigeon, look) }), look.now);
 }
 

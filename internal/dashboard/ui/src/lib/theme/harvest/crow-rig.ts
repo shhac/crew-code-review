@@ -1,11 +1,12 @@
 import type { Footprint } from '../floors';
 import { clamp, fract, rad, smooth } from '../math';
 import type { Point } from '../pointer';
-import { birdStepping, birdWalk, curledIn, feetLine, headBob, INTERTARSAL_HINGE, rehung, stepRise, type AirLegs, type BirdLeg } from '../rig/bird';
+import { birdStepping, birdWalk, feetLine, headBob, INTERTARSAL_HINGE, rehung, stepRise, type AirLegs, type BirdLeg } from '../rig/bird';
 import { flightAt, flightsOf, gaitPhase, type Gait } from '../rig/gait';
 import { gazeFrom } from '../rig/gaze';
 import { blinking, breath } from '../rig/life';
 import { lidLayers, turnAbout, type Frame, type Fur, type LimbArt, type RigPose, type Turn } from '../rig/rig';
+import { feetShown, flightGoals, isTucked, legGuides, standingGoals, steppingGoals, wingGuides } from '../rig/skeleton/bird-legs';
 import { compose } from '../rig/skeleton/compose';
 import { BIRD, head, picture, spine, tetrapod } from '../rig/skeleton/tetrapod';
 import type { Goal, JointPose, Piece, PoseSpec } from '../rig/skeleton/types';
@@ -238,11 +239,7 @@ type CrowLook = { now: number; still: boolean; gaze: number };
 // The tail about its root: lifted (degrees, up positive) and fanned.
 const tailOf = (lift: number, fan: number): JointPose => ({ angle: lift, squash: { by: 1 + 0.4 * fan } });
 
-// Stood on the ledge (or taking off before its feet leave it, or settled
-// after touchdown): each foot planted under where its hip stands at rest,
-// not where the turning body carries it, so a foot never slides as the
-// body pitches, crouches or rises over it.
-const planted = (): Goal[] => LEGS.map((leg) => ({ kind: 'plant', at: { x: leg.hip.x + leg.reach, y: FEET } }));
+const planted = () => standingGoals(LEGS, FEET);
 
 // How it stands on the ledge: the body's turn; the neck's, which reaches
 // down to peck from its base; the head's on the neck's top, which bobs,
@@ -282,7 +279,7 @@ function onGround(crow: RigCrow, look: CrowLook): Ground {
     body: turnAbout(0, MIDDLE, 0, -rise),
     ...bobbing(gaze, { x: headBob(walked, WALK, THRUST), y: rise }),
     tail: 0,
-    goals: (hips) => feet(hips).map((at, i) => ({ kind: 'plant', at, step: steps[i], ground: GROUND })),
+    goals: (hips) => steppingGoals(feet(hips), steps, GROUND),
   };
 }
 
@@ -301,7 +298,7 @@ function skipping(walked: number, gaze: number): Ground {
     body: turnAbout(0, MIDDLE, 0, -rise),
     ...bobbing(gaze, { x: reach, y: 0 }),
     tail: 0,
-    goals: (hips) => feet(hips).map((at, i) => ({ kind: 'plant', at, step: steps[i], ground: GROUND })),
+    goals: (hips) => steppingGoals(feet(hips), steps, GROUND),
   };
 }
 
@@ -386,18 +383,14 @@ const crowOf = (air: boolean) => tetrapod(BIRD, {
   shapes: [{ id: 'eyelid', on: 'skull' }],
   guides: (at) => [
     ...(air
-      ? [{ name: 'shoulder', at: NEAR_WING.ids.shoulder }, { name: 'wrist', at: NEAR_WING.ids.wrist }, { name: 'wingtip', at: NEAR_WING.ids.tip }, { name: 'eye', at: 'eye' }]
+      ? [...wingGuides(NEAR_WING), { name: 'eye', at: 'eye' }]
       : [{ name: 'eye', at: 'eye' }, { name: 'bill', at: 'bill' }]),
-    ...LEGS.flatMap((leg) => [0, 1, 2, 3].map((k) => ({ name: BIRD.legs.hind.joints[k], at: at(leg, k) }))),
+    ...legGuides(LEGS, at),
   ],
 });
 const ON_GROUND = crowOf(false);
 const IN_AIR = crowOf(true);
 
-// Its toes drawn together while a foot swings (bird.ts's curledIn), or
-// while a leg in the air is not reaching to land.
-const curled = (goal: Goal) => (goal.kind === 'air' ? goal.reach < 0.6 : curledIn(goal.kind === 'plant' ? goal.step : undefined));
-const feetShown = (goals: readonly Goal[]) => ON_GROUND.feet((_, i) => (curled(goals[i]) ? 'curled' : 'toes'));
 const eyelid = (crow: RigCrow, look: CrowLook) => ({ eyelid: lidLayers(!look.still && blinking(crow.seed, look.now), EYE, 0.62, MEMBRANE) });
 
 function flying(crow: RigCrow, look: CrowLook): RigPose {
@@ -410,13 +403,9 @@ function flying(crow: RigCrow, look: CrowLook): RigPose {
   // ledge, fanned and pressed down a little against the air; the head held
   // level as the body tips forward under it.
   const joints = { ...far.joints, ...near.joints, tail: tailOf(0.75 * Math.max(0, pose.pitch - level) - 4 * pose.tail, pose.tail), ...nodding({ angle: -0.8 * level }) };
-  const hips = IN_AIR.hips({ root: body, joints });
-  const goals: Goal[] = pose.airborne ? LEGS.map(() => ({ kind: 'air', reach: pose.legs, legs: CROW_AIR, carried: true })) : planted();
-  const show: PoseSpec['show'] = { ...far.show, ...near.show, ...feetShown(goals), 'folded wing': folded ? 'drawn' : false };
-  // Tucked up in flight, the legs are hidden in the belly feathers, so even
-  // the near leg's fur goes behind the body.
-  const tucked = pose.airborne && Math.abs(pose.legs) < 0.25;
-  return compose(IN_AIR.body, () => ({ root: body, joints, limbs: IN_AIR.limbs(goals), show, z: tucked ? IN_AIR.furUnder('near') : {}, shapes: eyelid(crow, look) }), look.now);
+  const goals = flightGoals(pose, LEGS, CROW_AIR, FEET);
+  const show: PoseSpec['show'] = { ...far.show, ...near.show, ...feetShown(IN_AIR, goals), 'folded wing': folded ? 'drawn' : false };
+  return compose(IN_AIR.body, () => ({ root: body, joints, limbs: IN_AIR.limbs(goals), show, z: isTucked(pose) ? IN_AIR.furUnder('near') : {}, shapes: eyelid(crow, look) }), look.now);
 }
 
 export const grounded = (pose: CrowPose) => GROUND_POSES.includes(pose);
@@ -426,7 +415,7 @@ export function crowRig(crow: RigCrow, look: CrowLook): RigPose {
   const { body, neck, head: skull, tail, goals: goalsAt } = onGround(crow, look);
   const joints = { ...nodding(neck), skull, tail: tailOf(tail, 0) };
   const goals = goalsAt(ON_GROUND.hips({ root: body, joints }));
-  return compose(ON_GROUND.body, () => ({ root: body, joints, limbs: ON_GROUND.limbs(goals), show: feetShown(goals), z: {}, shapes: eyelid(crow, look) }), look.now);
+  return compose(ON_GROUND.body, () => ({ root: body, joints, limbs: ON_GROUND.limbs(goals), show: feetShown(ON_GROUND, goals), z: {}, shapes: eyelid(crow, look) }), look.now);
 }
 
 // How far the head turns toward a cursor: at most 14 degrees, from 160px.
