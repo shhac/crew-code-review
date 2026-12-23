@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Box } from './box';
 import type { Ledge, Obstacle, PageMap } from './floors';
-import { courts, gapDepth, gapRuns, gapSeed, measureGaps, type Gap } from './gaps';
+import { courts, gapDepth, gapRuns, measureGaps, type Gap } from './gaps';
 
 // Pages as the survey measured them on the running dashboard (rounded px):
 // the heading's box (its rule is its bottom), then each card's box, numbered
@@ -140,14 +140,6 @@ describe('gapDepth and gapRuns', () => {
     expect(gapRuns(g, OVERVIEW_1440.obstacles, 120)).toEqual([{ lo: 0, hi: 22 }]);
     expect(gapRuns(g, [box([1000, 1004, 250, 260])], 60)).toEqual([{ lo: 0, hi: 22 }]);
     expect(gapRuns(g, [box([1000, 1004, 250, 260])], 80)).toEqual([]);
-  });
-});
-
-describe('gapSeed', () => {
-  it('is the same for the same gap and differs between gaps', () => {
-    const [a, b, c] = measureGaps(OVERVIEW_1440);
-    expect(gapSeed(a)).toBe(gapSeed(measureGaps(OVERVIEW_1440)[0]));
-    expect(new Set([gapSeed(a), gapSeed(b), gapSeed(c)]).size).toBe(3);
   });
 });
 

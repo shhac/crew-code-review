@@ -110,10 +110,6 @@ export function gapRuns(g: Gap, obstacles: readonly Obstacle[], depth: number, {
   return runsAlong(width, inset, step, (x) => gapDepth(g, obstacles, x - step / 2, x + step / 2) >= depth);
 }
 
-// One number for seed.ts's hash, from the gap's id (its two ledges and its
-// kind), so it is the same on every measurement.
-export const gapSeed = (g: Gap) => [...g.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 1_000_003, 7);
-
 // July's courts: side gaps between two card tops level within 2px, 8 to 48px
 // apart. A filter on the gaps, not a second measurement.
 const COURT_SPAN = 48;
